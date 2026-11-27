@@ -54,6 +54,7 @@ object PerformancePolicy {
     private fun refreshLimit()=if(displayHz>0f)kotlin.math.round(displayHz).toInt().coerceAtLeast(1) else 120
     fun fps(requested:Int)=minOf(requested,when {economy->30;balanced->45;else->120},refreshLimit()).coerceAtLeast(1)
     fun glassFps()=minOf(120,refreshLimit())
+    fun wallpaperCaptureFps()=fps(if(thermal>=PowerManager.THERMAL_STATUS_MODERATE)45 else 120)
     // Limit copied backdrop frames separately. Compositor-driven glass and
     // position/shape animation still follow the display refresh rate.
     fun captureFps()=minOf(glassFps(),when {

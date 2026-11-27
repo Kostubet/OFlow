@@ -22,7 +22,7 @@ internal object FolderPresentation {
             override fun afterHookedMethod(param: MethodHookParam) {
                 val folder = param.thisObject as? View ?: return
                 centeredFolders.remove(folder)
-                if (!FolderSettings.centered || param.hasThrowable() || folder.javaClass != folderType) return
+                if (!FolderSettings.centered || param.hasThrowable() || !folderType.isInstance(folder)) return
                 runCatching {
                     if (NativeIconAccess.field(folder, "mDragInProgress") == true) return
                     val info = NativeIconAccess.field(folder, "mInfo") ?: return
@@ -33,18 +33,24 @@ internal object FolderPresentation {
                     if (!paramsType.isInstance(params) || params.height <= 0) return
                     val launcher = NativeIconAccess.call(folder, "getLauncher") ?: return
                     val dragLayer = NativeIconAccess.call(launcher, "getDragLayer") as? View ?: return
-                    val nativeInsets = NativeIconAccess.call(dragLayer, "getInsets") as? Rect ?: return
+                    val nativeInsets = NativeIconAccess.call(dragLayer, "getInsets") as? Rect
                     val safeInsets = dragLayer.rootWindowInsets?.getInsets(
                         WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout(),
                     )
-                    val top = maxOf(nativeInsets.top, safeInsets?.top ?: 0)
-                    val bottom = maxOf(nativeInsets.bottom, safeInsets?.bottom ?: 0)
-                    val remaining = dragLayer.height - top - bottom - params.height
-                    if (remaining < 0) return
+                    val top = maxOf(nativeInsets?.top ?: 0, safeInsets?.top ?: 0)
+                    val bottom = maxOf(nativeInsets?.bottom ?: 0, safeInsets?.bottom ?: 0)
+                    val available = dragLayer.height - top - bottom
+                    if (available < params.height) return
+                    val panel = NativeIconAccess.field(folder, "mFolderContentRoot") as? View
+                    val panelCenter = panel?.takeIf { it.height > 0 }?.let { it.top + it.height / 2 }
+                        ?: params.height / 2
+                    val nextY = (top + available / 2 - panelCenter).coerceIn(top, top + available - params.height)
 
                     // The native animator reads the destination from these layout params.
-                    y.setInt(params, top + remaining / 2)
+                    val oldY = y.getInt(params)
+                    y.setInt(params, nextY)
                     centeredFolders[folder] = true
+                    GlassLogger.limited("FolderPresentation", "centered-folder") { "Native folder destination y=$oldY -> $nextY" }
                 }.onFailure { error ->
                     GlassLogger.limited("FolderPresentation", "placement") { "Centering unavailable: $error" }
                 }
@@ -63,14 +69,19 @@ internal object FolderPresentation {
                     if (centeredFolders[folder] != true || NativeIconAccess.field(folder, "mDragInProgress") == true) return
                     val opening = NativeIconAccess.field(animator, "mIsOpening") as? Boolean ?: return
                     val springs = NativeIconAccess.field(animator, "mRtSpringAnimatorMap") as? Map<*, *> ?: return
-                    val bounce = if (opening) .10f else .04f
-                    val response = if (opening) .42f else .32f
+                    val bounce = if (opening) .16f else .07f
+                    val response = if (opening) .41f else .34f
+                    var tuned = 0
                     for ((tag, spring) in springs) {
                         if (tag !is String || spring == null) continue
                         if (tag.startsWith("child-transXAnim-") || tag.startsWith("child-transYAnim-") ||
                             tag.startsWith("child-scaleAnim-")
-                        ) XposedHelpers.callMethod(spring, "setBounceAndResponse", bounce, response)
+                        ) {
+                            XposedHelpers.callMethod(spring, "setBounceAndResponse", bounce, response)
+                            tuned++
+                        }
                     }
+                    GlassLogger.limited("FolderPresentation", "centered-folder-springs") { "Native springs tuned=$tuned opening=$opening" }
                 }.onFailure { error ->
                     GlassLogger.limited("FolderPresentation", "spring") { "Folder spring tuning unavailable: $error" }
                 }

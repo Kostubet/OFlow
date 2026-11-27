@@ -284,8 +284,7 @@ object IconMaterialRenderer {
     private fun recordFolderSample(sampler:Sampler,view:View,style:GlassStyle):Boolean {
         val crop=RectF(sampler.local)
         val panel=FolderMaterialHook.backdrop(view,crop)
-        if(panel!=null && !crop.isEmpty && crop.centerX() in 0f..panel.width.toFloat() &&
-            crop.centerY() in 0f..panel.height.toFloat()){
+        if(panel!=null && !crop.isEmpty){
             val finish=opticalKey()
             if(sampler.folderPanel===panel && sampler.folderCrop==crop && sampler.appliedStyle==style &&
                 sampler.finishKey==finish && sampler.node.hasDisplayList())return true

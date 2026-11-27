@@ -4,6 +4,12 @@
 
 ## Русский
 
+### Сборка 479
+
+- Иконки в «Категориях» автоматически применяют выбранные цвета после фоновой подготовки слоёв.
+- У открытых папок стекло рисуется на контейнере содержимого и плавно уходит при закрытии. Иконки сохраняют выборку фона папки во время перехода.
+- Захват живых обоев допускает частоту до 120 кадров в секунду. Совпадающие параметры размытия используют одну текстуру, а отдельный фон закрытой папки не рассчитывается в каждом кадре.
+
 ### Сборка 478
 
 - Прокрутка меню приложений переиспользует готовые слои иконок. Преломление карточек «Категорий» рассчитывается в фоне после остановки прокрутки.
@@ -417,6 +423,12 @@
 - Основная конфигурация разработки — **OnePlus 13, ColorOS 17**. Набор системных эффектов зависит от версии System UI и лаунчера. Стекло обеих шторок рассчитано на ColorOS 17. Для его работы включите **System UI** в области LSPosed, а для стекла иконок выберите **Flux** в ColorOS. [Инструкция по установке](https://github.com/Kostubet/CPI-Kostubet-Edition/blob/main/INSTALL.md#русский)
 
 ## English
+
+### Build 479
+
+- App drawer category icons apply the selected colors as soon as their layers are ready.
+- Expanded folders render glass on the content container and fade it out on close. Icons keep sampling the folder surface during the transition.
+- Live wallpaper capture allows up to 120 FPS. Surfaces with identical blur settings share textures, and the expanded folder backdrop is skipped while closed.
 
 ### Build 478
 

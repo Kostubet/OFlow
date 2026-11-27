@@ -579,6 +579,7 @@ object IconGlassHook {
                     val shape = WallpaperHelper.forSoftwareCanvas(mask)
                     if (shape != null) return ProcessedIcon(mono, shape, color, glyphTint = tint)
                 }
+                if(drawer)return null
                 val output = Bitmap.createBitmap(mono.width, mono.height, Bitmap.Config.ARGB_8888)
                 val paint = Paint(foreground ?: Paint()).apply {
                     alpha = 255
@@ -596,7 +597,78 @@ object IconGlassHook {
     }
     private data class LayerCache(val revision:Long,val source:Bitmap?,val generation:Int,val palette:IconPalette,val layers:ProcessedIcon?,val width:Int,val height:Int,val compatibility:Long,val specialPackage:String?)
     private val layerCache=WeakHashMap<Drawable,LayerCache>()
-    private fun cachedLayers(drawable:Drawable, drawer:Boolean=false):ProcessedIcon? {
+    private val drawerLayers=WeakHashMap<Drawable,LayerCache>()
+    private val drawerPending=WeakHashMap<Drawable,LayerCache>()
+    private val drawerDeferred=WeakHashMap<View,Boolean>()
+    private val drawerWorker=java.util.concurrent.Executors.newSingleThreadExecutor { work ->
+        Thread({
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+            work.run()
+        }, "CpiDrawerIcons")
+    }
+    private var drawerInFlight=0
+
+    private fun prepareDrawerLayers(drawable: Drawable, owner: View, key: LayerCache) {
+        if(drawerPending.containsKey(drawable))return
+        if(drawerInFlight>=24) {
+            drawerDeferred[owner]=true
+            return
+        }
+        val mono=NativeIconAccess.field(drawable,"mMonoIcon") as? Bitmap
+        val mask=NativeIconAccess.field(drawable,"mBgBitmap") as? Bitmap
+        val background=(NativeIconAccess.field(drawable,"mBgPaint") as? Paint)?.color ?: Color.TRANSPARENT
+        val foreground=(NativeIconAccess.field(drawable,"mMonoPaint") as? Paint)?.let(::Paint)
+        val opacity=PrefsHelper.bgOpacity
+        val classic=PrefsHelper.nativeClassicIcons
+        drawerPending[drawable]=key
+        drawerInFlight++
+        drawerWorker.execute {
+            val palette=key.palette
+            val tint=palette.filter.takeIf {palette.custom || palette.whiteGlyph}
+            val parts=runCatching {
+                if(mono!=null && mask!=null && key.specialPackage==null) {
+                    val shape=WallpaperHelper.forSoftwareCanvas(mask) ?: return@runCatching null
+                    val glyph=WallpaperHelper.forSoftwareCanvas(mono) ?: return@runCatching null
+                    val paint=(foreground ?: Paint()).apply {
+                        alpha=255
+                        if(tint!=null)colorFilter=tint
+                    }
+                    val output=Bitmap.createBitmap(glyph.width,glyph.height,Bitmap.Config.ARGB_8888)
+                    Canvas(output).drawBitmap(glyph,null,Rect(0,0,output.width,output.height),paint)
+                    ProcessedIcon(output,shape,if(palette.custom)palette.background else background)
+                } else {
+                    val source=key.source?.takeUnless {it.isRecycled} ?: return@runCatching null
+                    val original=if(key.specialPackage=="com.geteit.andwobble")SpecialIconSupport.legacyLayers(source)
+                        else IconBitmapProcessor.drawerLayers(source,opacity,classic,key.specialPackage!=null)
+                    original?.let { icon ->
+                        val color=if(palette.custom)palette.background else icon.bgColor
+                        if(tint!=null && icon.artwork) {
+                            val glyph=Bitmap.createBitmap(icon.glyphBitmap.width,icon.glyphBitmap.height,Bitmap.Config.ARGB_8888)
+                            val paint=Paint(Paint.FILTER_BITMAP_FLAG).apply {colorFilter=shadedIconGlyph(palette.foreground,.32f)}
+                            Canvas(glyph).drawBitmap(icon.glyphBitmap,0f,0f,paint)
+                            icon.copy(glyphBitmap=glyph,bgColor=color)
+                        } else icon.copy(bgColor=color,glyphTint=tint)
+                    }
+                }
+            }.getOrNull()
+            appearanceHandler.post {
+                drawerInFlight--
+                drawerPending.remove(drawable)
+                if(PrefsHelper.iconsFeatureEnabled && PrefsHelper.iconPalette==palette) {
+                    drawerLayers[drawable]=key.copy(layers=parts)
+                }
+                owner.postInvalidateOnAnimation()
+                drawable.invalidateSelf()
+                if(drawerInFlight<=12 && drawerDeferred.isNotEmpty()){
+                    val deferred=drawerDeferred.keys.toList()
+                    drawerDeferred.clear()
+                    deferred.forEach {it.postInvalidateOnAnimation()}
+                }
+            }
+        }
+    }
+    private fun cachedLayers(drawable:Drawable, drawerOwner:View?=null):ProcessedIcon? {
+        val drawer=drawerOwner!=null
         val source=(NativeIconAccess.field(drawable,"mBitmap") as? Bitmap) ?: (drawable as? BitmapDrawable)?.bitmap
         val specialTick=SpecialIconSupport.tick(drawable)
         val dynamic=specialTick!=null || drawable.javaClass.name.contains("Clock") || drawable.javaClass.name.contains("Calendar")
@@ -605,10 +677,14 @@ object IconGlassHook {
         val palette=PrefsHelper.iconPalette
         val compatibility=Oxygen16IconSupport.stamp(drawable)
         val specialPackage=SpecialIconSupport.packageOf(drawable)
-        layerCache[drawable]?.takeIf {it.revision==stamp && it.source===source && it.generation==(source?.generationId ?: 0) && it.palette==palette && it.width==drawable.bounds.width() && it.height==drawable.bounds.height() && it.compatibility==compatibility && it.specialPackage==specialPackage}?.let {return it.layers}
+        val key=LayerCache(stamp,source,source?.generationId ?: 0,palette,null,drawable.bounds.width(),drawable.bounds.height(),compatibility,specialPackage)
+        val cache=if(drawer)drawerLayers else layerCache
+        cache[drawable]?.let {if(it.copy(layers=null)==key)return it.layers}
+        if(drawer)layerCache[drawable]?.let {if(it.layers!=null && it.copy(layers=null)==key)return it.layers}
         val result=layers(drawable,drawer)
         if(result!=null && specialPackage==null)SpecialIconSupport.rememberMask(result.plateMaskBitmap)
-        if(result!=null || (!gpuDynamic && !drawer))layerCache[drawable]=LayerCache(stamp,source,source?.generationId ?: 0,palette,result,drawable.bounds.width(),drawable.bounds.height(),compatibility,specialPackage)
+        if(result!=null || (!gpuDynamic && !drawer))cache[drawable]=key.copy(layers=result)
+        else if(drawerOwner!=null)prepareDrawerLayers(drawable,drawerOwner,key)
         return result
     }
     private fun sourceRect(bitmap:Bitmap,a:Anchor?):RectF {
@@ -795,10 +871,11 @@ object IconGlassHook {
                 // Only the recording canvas may reject its own local content.
                 val sourceIcon=surfaceSource?.let {try {XposedHelpers.callMethod(it,"getIcon") as? Drawable}catch(_:Throwable){null}} ?: identity
                 if(SpecialIconSupport.isContainer(sourceIcon))return false
-                val drawer = owner != null && surfaceSource == null && isDrawerIcon(owner)
-                if(drawer && !NativeSurfaceLive.recordingMaterial && !DragPreviewMaterial.captures(canvas)){
+                val drawerOwner = owner?.takeIf {surfaceSource==null && isDrawerIcon(it)}
+                val drawer = drawerOwner!=null
+                if(drawerOwner!=null && !NativeSurfaceLive.recordingMaterial && !DragPreviewMaterial.captures(canvas)){
                     if(SpecialIconSupport.dynamic(sourceIcon))return false
-                    val parts=cachedLayers(sourceIcon,drawer=true) ?: return false
+                    val parts=cachedLayers(sourceIcon,drawerOwner) ?: return false
                     val alpha=drawable.alpha
                     val layer=if(alpha<255)canvas.saveLayerAlpha(RectF(bounds),alpha)else canvas.save()
                     try {render(canvas,bounds,parts,null,null,drawer=true)}finally{canvas.restoreToCount(layer)}

@@ -1,5 +1,9 @@
 package com.cosmod.launcherglass.xposed
 
+import android.animation.Animator
+import com.cosmod.launcherglass.util.WallpaperHelper
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.*
 import android.graphics.drawable.Drawable
@@ -69,42 +73,55 @@ internal object FolderMaterialHook {
     private val backgrounds=WeakHashMap<Any,State>()
     private val panels=Collections.newSetFromMap(WeakHashMap<ImageView,Boolean>())
     private val openPanels=WeakHashMap<View,List<WeakReference<ImageView>>>()
+    private class OpenPlate(root: View) {
+        val root = WeakReference(root)
+        val material = Material(this.root, null, root.background, openPanel = true, dedicatedPlate = true)
+        var motion: ValueAnimator? = null
+        var nativeAnimation: Animator? = null
+    }
+    private val openPlates=WeakHashMap<View,OpenPlate>()
+    private val plateHosts=WeakHashMap<ImageView,WeakReference<View>>()
     private class PanelFrame(val node:RenderNode, var time:Long=Long.MIN_VALUE)
-    private val panelFrames=WeakHashMap<ImageView,PanelFrame>()
+    private val panelFrames=WeakHashMap<View,PanelFrame>()
     private val panelTransform=Matrix()
 
-    private fun openFolderPanels(icon:View):List<WeakReference<ImageView>>? {
+    private fun openFolder(icon:View):View? {
         var ancestor=icon.parent as? View
         while(ancestor!=null){
-            openPanels[ancestor]?.let {return it}
+            if(openPanels.containsKey(ancestor))return ancestor
             ancestor=ancestor.parent as? View
         }
         return null
     }
 
-    fun ownsBackdrop(icon:View)=openFolderPanels(icon)!=null
+    fun ownsBackdrop(icon:View)=openFolder(icon)!=null
 
     @androidx.annotation.RequiresApi(33)
     fun backdrop(icon:View,crop:RectF):RenderNode? {
-        var panel:ImageView?=null
-        for(reference in openFolderPanels(icon) ?: return null){
+        val folder=openFolder(icon) ?: return null
+        val dedicated=openPlates[folder]?.root?.get()?.takeIf {it.background is Material &&
+            it.isShown && it.isHardwareAccelerated && it.width>0 && it.height>0}
+        var panel:View?=dedicated
+        if(dedicated==null)for(reference in openPanels[folder].orEmpty()){
             val candidate=reference.get() ?: continue
             if(!candidate.isShown || !candidate.isHardwareAccelerated || candidate.width<=0 ||
                 candidate.height<=0 || candidate.alpha<=.01f || (candidate.background==null && candidate.drawable==null))continue
             if(candidate.alpha>(panel?.alpha ?: 0f))panel=candidate
         }
-        panel ?: return null
+        val source=panel ?: return null
         panelTransform.reset()
         icon.transformMatrixToGlobal(panelTransform)
-        panel.transformMatrixToLocal(panelTransform)
+        source.transformMatrixToLocal(panelTransform)
         panelTransform.mapRect(crop)
-        val frame=panelFrames.getOrPut(panel){PanelFrame(RenderNode("CherryPick.openFolderBackdrop"))}
+        val frame=panelFrames.getOrPut(source){PanelFrame(RenderNode("CherryPick.openFolderBackdrop"))}
         val node=frame.node
         val time=android.view.animation.AnimationUtils.currentAnimationTimeMillis()
-        if(frame.time!=time || !node.hasDisplayList() || node.width!=panel.width || node.height!=panel.height){
-            node.setPosition(0,0,panel.width,panel.height)
+        if(frame.time!=time || !node.hasDisplayList() || node.width!=source.width || node.height!=source.height){
+            node.setPosition(0,0,source.width,source.height)
             val target=node.beginRecording()
-            try {panel.draw(target)}finally{node.endRecording()}
+            try {
+                if(source===dedicated)source.background?.draw(target) else source.draw(target)
+            }finally{node.endRecording()}
             frame.time=time
         }
         return node
@@ -155,7 +172,7 @@ internal object FolderMaterialHook {
         null
     }
     private class Material(val source:WeakReference<View>,val owner:WeakReference<Any>?,val fallback:Drawable?,
-        val openPanel:Boolean=false):Drawable(){
+        val openPanel:Boolean=false,private val dedicatedPlate:Boolean=false):Drawable(){
         private var opacity=255
         private var logged=false
         private val cachedBounds=Rect()
@@ -180,6 +197,9 @@ internal object FolderMaterialHook {
             val view=drawingHost ?: host?.takeIf {it.background===this || (it as? ImageView)?.drawable===this} ?: source.get() ?: host ?: return
             val active = if (openPanel) openGlassEnabled() else enabled(source.get())
             if(!active) {fallback?.bounds=bounds;fallback?.draw(canvas);return}
+            if(openPanel && !dedicatedPlate && view is ImageView &&
+                plateHosts[view]?.get()?.let(openPlates::get)?.root?.get()?.background is Material)return
+            if(opacity==0)return
             val native=owner?.get()
             val old=fallback?.bounds?.let(::Rect)
             val outline=Outline()
@@ -213,15 +233,19 @@ internal object FolderMaterialHook {
             if(!logged){logged=true;GlassLogger.i("FolderMaterial","Native shape: radius=$radius, path=${!path.isEmpty}, bounds=$bounds, callback=${callback?.javaClass?.simpleName}")}
             val materialStyle = if (openPanel && FolderSettings.openMaterial == OpenFolderSettings.CUSTOM)
                 FolderSettings.openStyle ?: return else style(source.get() ?: view,native!=null && sx>1 && sy>1)
-            val panelRadius = if (openPanel && !radius.isFinite()) {
-                minOf(bounds.width(), bounds.height()) * .1f
+            val panelRadius = if (openPanel && (!radius.isFinite() || radius<=0f)) {
+                minOf(minOf(bounds.width(), bounds.height()) * .15f, 34f * view.resources.displayMetrics.density)
             } else radius
-            fun drawPanel(target:Canvas){
-                if(!SurfaceMaterial.draw(target,bounds,view,this,panelRadius,path.takeUnless {it.isEmpty},alpha=opacity,style=materialStyle,nativeShape=if(path.isEmpty)fallback else null,pathFingerprint=pathFingerprint,fallback=fallback)){
-                    fallback?.bounds=bounds;fallback?.draw(target)
+            val save=canvas.save()
+            try {
+                if(dedicatedPlate && opacity<255 && FolderSettings.centered) {
+                    val scale=.82f+.18f*opacity/255f
+                    canvas.scale(scale,scale,bounds.exactCenterX(),bounds.exactCenterY())
                 }
-            }
-            drawPanel(canvas)
+                if(!SurfaceMaterial.draw(canvas,bounds,view,this,panelRadius,path.takeUnless {it.isEmpty},alpha=opacity,style=materialStyle,nativeShape=if(path.isEmpty)fallback else null,pathFingerprint=pathFingerprint,fallback=fallback)){
+                    fallback?.bounds=bounds;fallback?.draw(canvas)
+                }
+            } finally { canvas.restoreToCount(save) }
         }
         override fun setAlpha(alpha:Int){if(opacity!=alpha){opacity=alpha;invalidateSelf()}}
         override fun getAlpha()=opacity
@@ -235,6 +259,39 @@ internal object FolderMaterialHook {
                 view.background = Material(WeakReference(view), null, current, openPanel = true)
             }
         } else if (current is Material && current.openPanel) view.background = current.fallback
+    }
+    private fun updateOpenPlate(folder: View) {
+        val root=field(folder,"mFolderContentRoot") as? View ?: return
+        val old=openPlates[folder]
+        val usePlate=openGlassEnabled() && (FolderSettings.centered || FolderSettings.openMaterial==OpenFolderSettings.CUSTOM)
+        if(usePlate && old==null){
+            val plate=OpenPlate(root)
+            plate.material.alpha=if(folder.isAttachedToWindow)255 else 0
+            openPlates[folder]=plate
+            root.background=plate.material
+            if(folder.isAttachedToWindow)WallpaperHelper.openFolderVisible=true
+        } else if(!usePlate && old!=null){
+            old.motion?.cancel()
+            if(root.background===old.material)root.background=old.material.fallback
+            openPlates.remove(folder)
+            WallpaperHelper.openFolderVisible=false
+        }
+    }
+    private fun animateOpenPlate(plate: OpenPlate, opening: Boolean) {
+        plate.motion?.cancel()
+        val target=if(opening)255 else 0
+        plate.motion=ValueAnimator.ofInt(plate.material.alpha,target).apply {
+            duration=if(opening)245L else 205L
+            interpolator=android.view.animation.PathInterpolator(.25f,0f,.30f,1f)
+            addUpdateListener { animation ->
+                val root=plate.root.get()
+                if(root?.isAttachedToWindow==true && root.background===plate.material) {
+                    plate.material.alpha=animation.animatedValue as Int
+                    IconGlassHook.requestLiveFrame()
+                } else cancel()
+            }
+            start()
+        }
     }
     private fun replace(owner:Any,view:View):Boolean {
         if(field(owner,"mBgDrawable") is Material)return true
@@ -281,6 +338,7 @@ internal object FolderMaterialHook {
             updatePanel(view)
             if (!IconGlassHook.isAppearanceRedrawPending(view)) view.invalidate()
         }
+        for(folder in openPanels.keys.toList())updateOpenPlate(folder)
     }
     fun install(loader:ClassLoader){
         val type=XposedHelpers.findClassIfExists("com.android.launcher3.folder.OplusPreviewBackground",loader) ?: return
@@ -381,10 +439,12 @@ internal object FolderMaterialHook {
                 for(name in listOf("mContentBackground","mContentAnimationBackground")){
                     val view=field(param.thisObject,name) as? ImageView ?: continue
                     panels.add(view)
+                    plateHosts[view]=WeakReference(container)
                     installed.add(WeakReference(view))
                     updatePanel(view)
                 }
                 if(installed.isNotEmpty())openPanels[container]=installed
+                updateOpenPlate(container)
             }
         })
         if(folder!=null) {
@@ -393,9 +453,38 @@ internal object FolderMaterialHook {
                     if (param.hasThrowable()) return
                     val container = param.thisObject as? View ?: return
                     for (panel in openPanels[container].orEmpty()) panel.get()?.let(::updatePanel)
+                    updateOpenPlate(container)
                 }
             })
             FolderPresentation.install(loader, folder)
+        }
+        XposedHelpers.findClassIfExists("com.android.launcher3.folder.FolderExtImplV2",loader)?.let {type ->
+            ModuleHooks.hookAllMethods(type,"getFolderAnimator",object:XC_MethodHook(){
+                override fun afterHookedMethod(param:MethodHookParam){
+                    if(param.hasThrowable())return
+                    val folder=NativeIconAccess.call(param.thisObject,"getHostView") as? View ?: return
+                    val plate=openPlates[folder] ?: return
+                    val opening=param.args.firstOrNull() as? Boolean ?: return
+                    val animator=param.result as? Animator ?: return
+                    animator.addListener(object:AnimatorListenerAdapter(){
+                        override fun onAnimationStart(animation:Animator) {
+                            plate.nativeAnimation=animation
+                            if(opening)WallpaperHelper.openFolderVisible=true
+                            animateOpenPlate(plate,opening)
+                        }
+                        override fun onAnimationEnd(animation:Animator){
+                            animation.removeListener(this)
+                            if(plate.nativeAnimation!==animation)return
+                            plate.nativeAnimation=null
+                            if(!opening){
+                                plate.motion?.cancel()
+                                plate.material.alpha=0
+                                WallpaperHelper.openFolderVisible=false
+                            }
+                        }
+                    })
+                }
+            })
         }
         // Full-workspace blur belongs to the launcher transition controller.
         // Only folder plate producers above are replaced by our material.

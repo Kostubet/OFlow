@@ -69,6 +69,7 @@ internal object FolderSettings {
             openFolderBackdrop = true,
         ) else null
         val signature=ArrayList<Any>()
+        signature.add(centered)
         signature.add(mode)
         signature.add(custom ?: false)
         val sharedSaturation=if(bundle.getBoolean(SettingsProvider.KEY_BLUR_TONE_ENABLED))

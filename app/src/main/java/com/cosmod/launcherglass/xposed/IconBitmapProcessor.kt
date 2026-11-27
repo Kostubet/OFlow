@@ -70,18 +70,19 @@ object IconBitmapProcessor {
     }
 
     @Synchronized
-    fun previewLayers(src:Bitmap,opacity:Int):ProcessedIcon?=processIcon(src,opacity)
+    fun previewLayers(src:Bitmap,opacity:Int):ProcessedIcon?=processIcon(src,opacity,layered=layeredSources[src]==true)
 
     @Synchronized
     fun getOrProcess(src: Bitmap, bgOpacity: Int): ProcessedIcon? {
         if (src.isRecycled) return null
-        val classic = PrefsHelper.nativeClassicIcons && layeredSources[src] != true
+        val layered = layeredSources[src] == true
+        val classic = PrefsHelper.nativeClassicIcons && !layered
         val cached = cache[src]
         if (cached != null && cached.generation == src.generationId && cached.classic == classic) {
             return applyPalette(cached)
         }
 
-        val processed = processIcon(src, bgOpacity, classic)
+        val processed = processIcon(src, bgOpacity, classic, layered)
         val entry = CachedIcon(src.generationId, classic, processed)
         cache[src] = entry
         return applyPalette(entry)
@@ -107,7 +108,10 @@ object IconBitmapProcessor {
             Color.rgb(46, 46, 49), artwork = extracted == null)
     }
 
-    private fun processIcon(src: Bitmap, bgOpacity: Int, classic: Boolean = false): ProcessedIcon? {
+    internal fun drawerLayers(src: Bitmap, opacity: Int, classic: Boolean, layered: Boolean): ProcessedIcon? =
+        processIcon(src, opacity, classic && !layered, layered)
+
+    private fun processIcon(src: Bitmap, bgOpacity: Int, classic: Boolean = false, layered: Boolean = false): ProcessedIcon? {
         if (src.isRecycled) return null
         val width = src.width
         val height = src.height
@@ -159,7 +163,7 @@ object IconBitmapProcessor {
         }
         // Only the three native layered-icon exceptions use a rim-derived
         // plate. Ordinary Flux processing remains the 0.1.64 algorithm.
-        if(layeredSources[src]==true) {
+        if(layered) {
             buckets.fill(0);opaqueCount=0
             for(y in height/4 until height*3/4) {
                 val left=(0 until width).firstOrNull {pixels[y*width+it] ushr 24>=240} ?: continue
@@ -171,7 +175,7 @@ object IconBitmapProcessor {
                 }
             }
         }
-        if (opaqueCount < if(layeredSources[src]==true)8 else 50) return null
+        if (opaqueCount < if(layered)8 else 50) return null
         var maxBucketCount = 0
         var topKey = -1
         for (i in buckets.indices) {

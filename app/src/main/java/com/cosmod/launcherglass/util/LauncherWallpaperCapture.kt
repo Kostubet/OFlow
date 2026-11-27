@@ -261,7 +261,7 @@ object LauncherWallpaperCapture {
                         val time = SystemClock.uptimeMillis()
                         if (epoch == motionEpoch && frame != null && !frame.isRecycled &&
                             frameBusy.compareAndSet(false, true)) {
-                            if (!pacing.ready(System.nanoTime(),PerformancePolicy.captureFps(),PerformancePolicy.capturePacingHz)) {
+                            if (!pacing.ready(System.nanoTime(),PerformancePolicy.wallpaperCaptureFps(),PerformancePolicy.capturePacingHz)) {
                                 frameBusy.set(false)
                                 return@newProxyInstance null
                             }

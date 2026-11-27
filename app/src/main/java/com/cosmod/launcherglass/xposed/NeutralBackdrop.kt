@@ -8,10 +8,10 @@ import kotlin.math.roundToInt
 /** Neutral dock source, produced on the existing wallpaper worker before icon color processing. */
 internal object NeutralBackdrop {
     data class Images(val dock:Bitmap?=null,val indicator:Bitmap?=null,private val cached:Boolean=false) {
-        fun discard() {
+        fun discard(released:MutableSet<Bitmap>) {
             if(cached)return
-            dock?.recycle()
-            if(indicator!==dock)indicator?.recycle()
+            if(dock!=null && released.add(dock))dock.recycle()
+            if(indicator!=null && released.add(indicator))indicator.recycle()
         }
     }
 
@@ -40,7 +40,7 @@ internal object NeutralBackdrop {
         }
         return true
     }
-    fun prepare(raw:Bitmap,heightLimit:Int,reuseStatic:Boolean):Images {
+    fun prepare(raw:Bitmap,heightLimit:Int,reuseStatic:Boolean,renderGpu:((Int,Int,Float,Int)->Bitmap)?=null):Images {
         if(!PrefsHelper.enabled)return Images()
         val indicator=PageIndicatorGlass.profile
         val input=StaticInput(
@@ -57,7 +57,7 @@ internal object NeutralBackdrop {
         fun render(surface:SurfaceBlur):Bitmap? {
             if(surface.mode==0)return null
             return runCatching {
-                blur(raw,surface.radius,surface.mode==2,input.height,surface.opacity,input.gpu)
+                blur(raw,surface.radius,surface.mode==2,input.height,surface.opacity,input.gpu,renderGpu)
             }.onFailure {
                 GlassLogger.limited("NeutralBackdrop","wallpaper-processing"){"Neutral glass backdrop unavailable: $it"}
             }.getOrNull()
@@ -77,11 +77,14 @@ internal object NeutralBackdrop {
         if(next.indicator!==previous.indicator)main.post {PageIndicatorGlass.onBackdropChanged()}
     }
 
-    private fun blur(raw:Bitmap,requested:Int,liquid:Boolean,height:Int,opacity:Int,gpu:Boolean):Bitmap? {
+    private fun blur(raw:Bitmap,requested:Int,liquid:Boolean,height:Int,opacity:Int,gpu:Boolean,
+        renderGpu:((Int,Int,Float,Int)->Bitmap)?):Bitmap? {
         val width=(raw.width.toFloat()*height/raw.height).roundToInt().coerceAtLeast(1)
         val radius=requested*(height/800f)*(if(liquid).28f else 1f)
         if(gpu){
-            val result=runCatching {GpuWallpaperBlur.blurDock(raw,width,height,radius,opacity)}.getOrNull()
+            val result=runCatching {
+                renderGpu?.invoke(width,height,radius,opacity) ?: GpuWallpaperBlur.blurDock(raw,width,height,radius,opacity)
+            }.getOrNull()
             if(result!=null)return result
         }
         val scaled=Bitmap.createScaledBitmap(raw,width,height,true)
