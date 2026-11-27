@@ -1,7 +1,5 @@
 package com.cosmod.launcherglass.xposed
 
-import android.animation.Animator
-import de.robv.android.xposed.XposedHelpers
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
@@ -11,10 +9,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.widget.TextView
-import com.cosmod.launcherglass.util.GlassLogger
 import java.lang.ref.WeakReference
 
-/** Positions the native pager and title around the same frame as the glass. */
+/** Maps the native pager, title and indicator onto a single animated frame. */
 internal class FolderPresentation(
     private val pager: Position,
     private val header: Position,
@@ -30,6 +27,7 @@ internal class FolderPresentation(
     private val headerOffset = IntArray(2)
     private val indicatorOffset = IntArray(2)
     val bounds = Rect()
+    val frame = RectF()
     val clipPath = Path()
     var radius = 0f
         private set
@@ -43,54 +41,54 @@ internal class FolderPresentation(
     fun prepare(root: View): Boolean {
         val content = pager.view.get() ?: return false
         val titleBar = header.view.get() ?: return false
+        val name = title.get() ?: return false
         val window = root.rootView
         val page = NativeIconAccess.call(content, "getCurrentCellLayout") as? ViewGroup ?: return false
         val cells = NativeIconAccess.call(page, "getShortcutsAndWidgets") as? View ?: return false
-        if (cells.width == 0 || cells.height == 0 || titleBar.height == 0 || window.height == 0) return false
+        val cellWidth = (NativeIconAccess.call(page, "getCellWidth") as? Number)?.toFloat() ?: return false
+        val cellHeight = (NativeIconAccess.call(page, "getCellHeight") as? Number)?.toFloat() ?: return false
+        if (cells.width == 0 || cellWidth <= 0f || cellHeight <= 0f || titleBar.height == 0 || window.height == 0) return false
+        val headerParent = titleBar.parent as? View ?: return false
+        if (!offsetIn(root, window, rootOffset) || !offsetIn(headerParent, window, headerOffset) ||
+            !offsetIn(cells, content, pageOffset, ignoreHorizontalScroll = true)
+        ) return false
 
         val insets = root.rootWindowInsets?.getInsets(
             WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout(),
         )
-        if (!offsetIn(root, window, rootOffset) || !offsetIn(cells, content, pageOffset, ignoreScroll = true)) return false
         val screenHeight = window.height - (insets?.top ?: 0) - (insets?.bottom ?: 0)
-        val size = (root.width * .86f).toInt().coerceAtMost(root.height)
-            .coerceAtMost(screenHeight - titleBar.height)
-        if (size <= 0) return false
-
-        val left = (root.width - size) / 2
+        val aspectRatio = 1.14f
+        val width = minOf(window.width * .76f, root.width.toFloat(), root.height / aspectRatio,
+            (screenHeight - titleBar.height) / aspectRatio).toInt()
+        if (width <= 0) return false
+        val height = (width * aspectRatio).toInt()
+        val left = (window.width / 2 - rootOffset[0] - width / 2).coerceIn(0, root.width - width)
         val centerY = (insets?.top ?: 0) + screenHeight / 2 - rootOffset[1]
-        val top = (centerY - size / 2).coerceIn(0, root.height - size)
-        bounds.set(left, top, left + size, top + size)
-        radius = minOf(size * .14f, root.resources.displayMetrics.density * 36)
-        clipPath.rewind()
-        clipPath.addRoundRect(RectF(bounds), radius, radius, Path.Direction.CW)
+        val top = (centerY - height / 2).coerceIn(0, root.height - height)
+        bounds.set(left, top, left + width, top + height)
+        radius = width * .125f
 
-        val padding = size * .07f
-        // Page width repeats horizontally. Ignore the current page's strip
-        // offset, which changes while swiping even though the cell grid does not.
+        val columns = ((NativeIconAccess.field(content, "mGridCountX") as? Number)?.toInt() ?: 3).coerceAtLeast(3)
+        val rows = ((NativeIconAccess.field(content, "mGridCountY") as? Number)?.toInt() ?: 3).coerceAtLeast(3)
+        val gridWidth = columns * cellWidth
+        pagerScale = minOf(width * .90f / gridWidth, height * .87f / (rows * cellHeight), 1f)
+        // Page offsets repeat across the horizontal strip. Use the strip's
+        // stable inset so a swipe never moves the panel or its visible aperture.
         val cellInsetX = (content.width - cells.width) / 2f
-        pagerScale = minOf(
-            (size - padding * 2) / cells.width,
-            (size - padding * 2.5f) / cells.height,
-            1f,
-        )
-        pagerX = bounds.exactCenterX() - content.left - (cellInsetX + cells.width / 2f) * pagerScale
-        pagerY = top + padding - content.top - pageOffset[1] * pagerScale
+        pagerX = bounds.exactCenterX() - (cellInsetX + gridWidth / 2f) * pagerScale
+        pagerY = top + height * .075f - pageOffset[1] * pagerScale
 
-        val name = title.get() ?: return false
-        val headerParent = titleBar.parent as? View ?: return false
-        if (!offsetIn(headerParent, window, headerOffset)) return false
+        val padding = width * .075f
         val rtl = titleBar.layoutDirection == View.LAYOUT_DIRECTION_RTL
-        val nameInset =
-            if (rtl) name.right - name.totalPaddingRight else name.left + name.totalPaddingLeft
+        val nameInset = if (rtl) name.right - name.totalPaddingRight else name.left + name.totalPaddingLeft
         val titleStart = if (rtl) bounds.right - padding else left + padding
         headerX = rootOffset[0] + titleStart - headerOffset[0] - titleBar.left - nameInset
-        headerY = rootOffset[1] + top - padding * .35f - headerOffset[1] - titleBar.bottom
+        headerY = rootOffset[1] + top - height * .04f - headerOffset[1] - titleBar.bottom
 
         indicator?.view?.get()?.let { dots ->
             val parent = dots.parent as? View
             if (parent != null && offsetIn(parent, window, indicatorOffset)) {
-                indicatorY = rootOffset[1] + bounds.bottom - padding * .48f -
+                indicatorY = rootOffset[1] + bounds.bottom - height * .05f -
                     indicatorOffset[1] - dots.top - dots.height / 2f
             }
         }
@@ -102,13 +100,38 @@ internal class FolderPresentation(
         return true
     }
 
-    fun setProgress(progress: Float) {
-        pager.apply(progress, pagerX, pagerY, pagerScale)
-        header.apply(progress, headerX, headerY)
-        indicator?.apply(progress, y = indicatorY)
+    fun setProgress(progress: Float, origin: RectF) {
+        frame.set(bounds)
+        if (!origin.isEmpty && progress < 1f) {
+            frame.set(
+                origin.left + (bounds.left - origin.left) * progress,
+                origin.top + (bounds.top - origin.top) * progress,
+                origin.right + (bounds.right - origin.right) * progress,
+                origin.bottom + (bounds.bottom - origin.bottom) * progress,
+            )
+        }
+        val scaleX = frame.width() / bounds.width()
+        val scaleY = frame.height() / bounds.height()
+        val corner = radius * minOf(scaleX, scaleY)
+        clipPath.rewind()
+        clipPath.addRoundRect(frame, corner, corner, Path.Direction.CW)
+        val content = pager.view.get()
+        if (content != null) {
+            val scale = pagerScale * minOf(scaleX, scaleY)
+            val x = frame.left + (pagerX - bounds.left) * scaleX
+            val y = frame.top + (pagerY - bounds.top) * scaleY
+            pager.apply(x - content.left - content.pivotX * (1f - scale),
+                y - content.top - content.pivotY * (1f - scale), scale)
+        }
+        val caption = ((progress - .32f) / .58f).coerceIn(0f, 1f)
+        header.apply(headerX, headerY + (frame.top - bounds.top) * .22f, alpha = caption)
+        indicator?.apply(y = indicatorY + (frame.bottom - bounds.bottom), alpha = caption)
     }
 
     fun restore() {
+        bounds.setEmpty()
+        frame.setEmpty()
+        clipPath.rewind()
         pager.restore()
         header.restore()
         indicator?.restore()
@@ -125,19 +148,18 @@ internal class FolderPresentation(
         private val y = view.translationY
         private val scaleX = view.scaleX
         private val scaleY = view.scaleY
-        private val pivotX = view.pivotX
-        private val pivotY = view.pivotY
+        private val alpha = view.alpha
 
-        fun apply(progress: Float, x: Float = 0f, y: Float = 0f, scale: Float = 1f) {
+        fun apply(x: Float = 0f, y: Float = 0f, scale: Float = 1f, alpha: Float = 1f) {
             val target = view.get() ?: return
-            val factor = 1f + (scale - 1f) * progress
-            target.translationX = this.x + (x - pivotX * (1f - scale)) * progress
-            target.translationY = this.y + (y - pivotY * (1f - scale)) * progress
-            target.scaleX = scaleX * factor
-            target.scaleY = scaleY * factor
+            target.translationX = this.x + x
+            target.translationY = this.y + y
+            target.scaleX = scaleX * scale
+            target.scaleY = scaleY * scale
+            target.alpha = this.alpha * alpha
         }
 
-        fun restore() = apply(0f)
+        fun restore() = apply()
     }
 
     companion object {
@@ -151,31 +173,19 @@ internal class FolderPresentation(
             return FolderPresentation(Position(pager), Position(header), indicator?.let(::Position), title)
         }
 
-        private fun offsetIn(view: View, ancestor: View, out: IntArray, ignoreScroll: Boolean = false): Boolean {
+        private fun offsetIn(view: View, ancestor: View, out: IntArray, ignoreHorizontalScroll: Boolean = false): Boolean {
             var child = view
             var x = 0
             var y = 0
             while (child !== ancestor) {
                 val parent = child.parent as? View ?: return false
-                x += child.left - if (ignoreScroll) 0 else parent.scrollX
+                x += child.left - if (ignoreHorizontalScroll) 0 else parent.scrollX
                 y += child.top - parent.scrollY
                 child = parent
             }
             out[0] = x
             out[1] = y
             return true
-        }
-
-        fun tune(animator: Animator, opening: Boolean) {
-            val springs = NativeIconAccess.field(animator, "rtSpringAnimatorList") as? List<*> ?: return
-            val response = if (opening) .42f else .39f
-            for (spring in springs.filterNotNull()) {
-                val tag = NativeIconAccess.call(spring, "getUniqueTag") as? String ?: continue
-                if (tag.startsWith("child-transXAnim-") || tag.startsWith("child-transYAnim-") ||
-                    tag.startsWith("child-scaleAnim-")
-                ) XposedHelpers.callMethod(spring, "setBounceAndResponse", 0f, response)
-            }
-            GlassLogger.limited("FolderPresentation", "motion:$opening") { "Using native folder springs, response=$response" }
         }
     }
 }

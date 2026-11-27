@@ -5,13 +5,11 @@ import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.ComposeShader
 import android.graphics.Matrix
 import android.graphics.Outline
 import android.graphics.drawable.Drawable
 import android.graphics.Paint
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffColorFilter
+import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
@@ -50,12 +48,11 @@ internal object DrawerGlass {
         val location = IntArray(2)
         val crop = RectF()
         val sampleMatrix = Matrix()
-        var mask: Shader? = null
+        val silhouette = Path()
         var lens: LiquidGlassShader? = null
         val appliedCrop = RectF()
         var image: Bitmap? = null
         var imageShader: Shader? = null
-        var composite: Shader? = null
         var corner = -1f
         var smooth = false
         val outline = Outline()
@@ -72,7 +69,6 @@ internal object DrawerGlass {
         val columns: Method,
         val padding: Method,
         val radius: Method,
-        val smoothDraw: Method?,
     )
 
     fun update(settings: Bundle, enabled: Boolean) {
@@ -126,13 +122,6 @@ internal object DrawerGlass {
                 category.getDeclaredMethod("getColumn").apply { isAccessible = true },
                 dimensions.getDeclaredMethod("getCategoryFolderPaddingStart", Resources::class.java),
                 dimensions.getDeclaredMethod("getCategoryBgRadius", Resources::class.java),
-                runCatching {
-                    loader.loadClass("com.android.launcher3.util.SmoothRoundedManager").getDeclaredMethod(
-                        "createSmoothCanvas", Canvas::class.java, RectF::class.java,
-                        Float::class.javaPrimitiveType, Float::class.javaPrimitiveType, Paint::class.java,
-                        Float::class.javaPrimitiveType,
-                    )
-                }.getOrNull(),
             )
             val draw = category.getDeclaredMethod("onDraw", Canvas::class.java)
             XposedBridge.hookMethod(draw, object : XC_MethodHook() {
@@ -198,23 +187,20 @@ internal object DrawerGlass {
         val fallbackRadius = if (circle) edge / 2f else
             (access.radius.invoke(null, view.resources) as Number).toFloat()
         val corner = (outlineRadius ?: fallbackRadius).coerceIn(0f, edge / 2f)
-        val smooth = nativeBounds == null && !circle && access.smoothDraw != null
+        val smooth = nativeBounds == null && !circle
         val bounds = card.bounds
-        if (card.mask == null || bounds.width() != width.toFloat() || bounds.height() != height.toFloat() ||
+        if (bounds.width() != width.toFloat() || bounds.height() != height.toFloat() ||
             card.corner != corner || card.smooth != smooth) {
             bounds.set(0f, 0f, width.toFloat(), height.toFloat())
-            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ALPHA_8)
-            card.paint.color = Color.WHITE
-            val maskCanvas = Canvas(bitmap)
-            if (smooth) access.smoothDraw?.invoke(null, maskCanvas, bounds, corner, corner, card.paint, 3f)
-            else maskCanvas.drawRoundRect(bounds, corner, corner, card.paint)
-            card.mask = GlassGeometry.wallpaperShader(bitmap)
+            card.silhouette.rewind()
+            if (smooth) com.cosmod.launcherglass.ui.onextbox.addOplusSmoothRoundRect(
+                card.silhouette, bounds, corner, 3f,
+            )
+            if (card.silhouette.isEmpty) card.silhouette.addRoundRect(bounds, corner, corner, Path.Direction.CW)
             card.appliedCrop.setEmpty()
-            card.composite = null
             card.corner = corner
             card.smooth = smooth
         }
-        val mask = card.mask ?: return false
         view.getLocationOnScreen(card.location)
         val left = card.location[0] + inset
         val top = card.location[1] + localTop
@@ -225,14 +211,13 @@ internal object DrawerGlass {
             card.lens ?: LiquidGlassShader.create().also { card.lens = it }
         } else null
         if (lens != null) {
-            paint.shader = lens.update(image, mask, card.crop, width, height, style.backdropFilter, corner / edge, style)
+            paint.shader = lens.update(image, opaqueMask, card.crop, width, height, style.backdropFilter, corner / edge, style)
             paint.colorFilter = null
         } else {
             if (card.image !== image) {
                 card.image = image
                 card.imageShader = GlassGeometry.wallpaperShader(image)
                 card.appliedCrop.setEmpty()
-                card.composite = null
             }
             val source = checkNotNull(card.imageShader)
             if (card.appliedCrop != card.crop) {
@@ -240,7 +225,7 @@ internal object DrawerGlass {
                 source.setLocalMatrix(card.sampleMatrix)
                 card.appliedCrop.set(card.crop)
             }
-            paint.shader = card.composite ?: ComposeShader(source, mask, PorterDuff.Mode.DST_IN).also { card.composite = it }
+            paint.shader = source
             paint.colorFilter = style.backdropFilter
         }
         if (!reportedCategory) {
@@ -251,16 +236,13 @@ internal object DrawerGlass {
         try {
             canvas.translate(inset, localTop)
             paint.alpha = 80
-            canvas.drawRect(bounds, paint)
+            canvas.drawPath(card.silhouette, paint)
             if (style.opacity > 0) {
                 val night = view.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
                     Configuration.UI_MODE_NIGHT_YES
-                card.paint.shader = mask
-                card.paint.colorFilter = if (night) DARK_TINT else LIGHT_TINT
+                card.paint.color = if (night) 0xff141414.toInt() else Color.WHITE
                 card.paint.alpha = 255 * style.opacity / 100
-                canvas.drawRect(bounds, card.paint)
-                card.paint.shader = null
-                card.paint.colorFilter = null
+                canvas.drawPath(card.silhouette, card.paint)
             }
         } finally {
             canvas.restoreToCount(saved)
@@ -268,6 +250,8 @@ internal object DrawerGlass {
         return true
     }
 
-    private val DARK_TINT = PorterDuffColorFilter(0xff141414.toInt(), PorterDuff.Mode.SRC_IN)
-    private val LIGHT_TINT = PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN)
+    // Canvas supplies the silhouette for both the refracted texture and tint.
+    private val opaqueMask by lazy {
+        GlassGeometry.wallpaperShader(Bitmap.createBitmap(intArrayOf(Color.WHITE), 1, 1, Bitmap.Config.ARGB_8888))
+    }
 }
