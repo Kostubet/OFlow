@@ -74,6 +74,7 @@ object WallpaperHelper {
     private var drawerBlur: DrawerBlur? = null
     private var drawerBackdrop: Bitmap? = null
     private var drawerRequestPending = false
+    private var drawerRetryAt = 0L
 
     @Synchronized
     internal fun getDrawerBackdrop(context: Context, radiusPx: Float, opacity: Int): Bitmap? {
@@ -81,7 +82,7 @@ object WallpaperHelper {
         val height = metrics.heightPixels.coerceIn(1, 1080)
         val blur = DrawerBlur(sourceRevision, height, radiusPx * height / metrics.heightPixels.coerceAtLeast(1), opacity)
         if (drawerBlur == blur) return drawerBackdrop
-        if (drawerRequestPending) return drawerBackdrop
+        if (drawerRequestPending || SystemClock.uptimeMillis() < drawerRetryAt) return drawerBackdrop
         drawerRequestPending = true
         val ctx = context.applicationContext ?: context
         loader.execute {
@@ -101,38 +102,33 @@ object WallpaperHelper {
             }.getOrNull()
             synchronized(this) {
                 drawerRequestPending = false
-                if (drawerBlur != blur && blur.revision == sourceRevision && DrawerGlass.categoriesEnabled) {
+                if (prepared == null) drawerRetryAt = SystemClock.uptimeMillis() + 500L
+                if (prepared != null && drawerBlur != blur && blur.revision == sourceRevision && DrawerGlass.categoriesEnabled) {
                     drawerBlur = blur
                     drawerBackdrop = prepared
                 }
             }
-            mainHandler.post { DrawerGlass.invalidateCards() }
+            if (prepared != null) mainHandler.post { DrawerGlass.invalidateCards() }
         }
         return drawerBackdrop
-    }
-
-    internal fun prepareDrawerLens(render: () -> Bitmap?, onReady: (Bitmap?) -> Unit) {
-        loader.execute {
-            val bitmap = runCatching(render).onFailure {
-                GlassLogger.limited("DrawerGlass", "optics") { "Using unwarped category backdrop: ${it.message}" }
-            }.getOrNull()
-            mainHandler.post { onReady(bitmap) }
-        }
     }
 
     @Synchronized
     internal fun clearDrawerBackdrop() {
         drawerBlur = null
         drawerBackdrop = null
+        drawerRetryAt = 0L
     }
 
     private data class Backdrops(val icons:Bitmap?,val folder:Bitmap?,val widgets:Bitmap?,val largeFolder:Bitmap?,
         val neutral:NeutralBackdrop.Images,val openFolder:Bitmap?=null){
-        fun discard(){
+        fun discard(previous: Backdrops? = null){
             // The widget cache can still reference a texture also used by
             // the dock or indicator.
             val released=hashSetOf<Bitmap>()
             widgets?.let(released::add)
+            if (previous != null) released.addAll(listOfNotNull(previous.icons, previous.folder, previous.widgets,
+                previous.largeFolder, previous.openFolder, previous.neutral.dock, previous.neutral.indicator))
             for(image in listOfNotNull(icons,folder,largeFolder,openFolder)) {
                 if(released.add(image))image.recycle()
             }
@@ -294,6 +290,11 @@ object WallpaperHelper {
 
 
     @Volatile private var lastLiveFingerprint = 0L
+    // Accessed by the single wallpaper worker. Keep previous auxiliary
+    // textures alive while processing the next primary frame.
+    private var liveBackdrops: Backdrops? = null
+    private var liveBackdropRevision = -1L
+    private var liveAuxiliaryFrame = 0
     private val notifyWallpaperFrame=Runnable {
         if(PrefsHelper.enabled && ((LiveBlurEngine.isResumed && !LiveBlurEngine.isAppLaunchInProgress) ||
                 com.cosmod.launcherglass.xposed.NativeSurfaceLive.active))refreshLiveFrame()
@@ -305,7 +306,7 @@ object WallpaperHelper {
 
 
 
-    fun processLiveFrame(frame: Bitmap, valid:()->Boolean, finished: (Long?) -> Unit) {
+    fun processLiveFrame(frame: Bitmap, movingWallpaper: Boolean, valid:()->Boolean, finished: (Long?) -> Unit) {
 
         loader.execute {
 
@@ -322,7 +323,7 @@ object WallpaperHelper {
                 val now = SystemClock.uptimeMillis()
                 // The thumbnail reads GPU pixels back to the CPU. Only motion
                 // detection needs that readback; rendering uses the current frame.
-                if ((PrefsHelper.idlePause || PerformancePolicy.economy) && now - lastLiveFingerprint >= 240L) {
+                if (!movingWallpaper && (PrefsHelper.idlePause || PerformancePolicy.economy) && now - lastLiveFingerprint >= 240L) {
                     lastLiveFingerprint = now
                     signature = runCatching {GpuWallpaperBlur.fingerprint(frame)}.onFailure {
                         GlassLogger.limited("WallpaperHelper","live-fingerprint") {"Live wallpaper motion probe unavailable"}
@@ -335,7 +336,9 @@ object WallpaperHelper {
 
                 if (signature == null || signature != liveFrameSignature || cachedBlurRadius != radius || cachedRevision != revision) {
 
-                    val candidate = if (appContext != null) loadAndBlurWallpaper(radius, frame, live = true) else null
+                    val previous = liveBackdrops.takeIf { movingWallpaper && liveBackdropRevision == revision }
+                    val candidate = if (appContext != null) loadAndBlurWallpaper(radius, frame, live = true,
+                        previous = previous, auxiliaryFrame = liveAuxiliaryFrame) else null
 
                     if (candidate != null) synchronized(this) {
 
@@ -350,6 +353,9 @@ object WallpaperHelper {
                             retained = true
 
                             publishBackdrops(candidate)
+                            liveBackdrops = candidate
+                            liveBackdropRevision = revision
+                            liveAuxiliaryFrame = (liveAuxiliaryFrame + 1) % 3
 
                             cachedBlurRadius = radius
 
@@ -362,7 +368,7 @@ object WallpaperHelper {
                             mainHandler.removeCallbacks(notifyWallpaperFrame)
                             mainHandler.post(notifyWallpaperFrame)
 
-                        } else candidate.discard()
+                        } else candidate.discard(previous)
 
                     }
 
@@ -815,7 +821,8 @@ object WallpaperHelper {
         WallpaperInputKey(id, metrics.widthPixels, metrics.heightPixels, scroll, systemEffect)
     }.getOrNull()
 
-    private fun loadAndBlurWallpaper(radius: Int, rawBitmap: Bitmap, live: Boolean, reuseStatic: Boolean = false): Backdrops? {
+    private fun loadAndBlurWallpaper(radius: Int, rawBitmap: Bitmap, live: Boolean, reuseStatic: Boolean = false,
+        previous: Backdrops? = null, auxiliaryFrame: Int = 0): Backdrops? {
 
         try {
 
@@ -833,10 +840,6 @@ object WallpaperHelper {
                     textures.getOrPut(NeutralBlur(w,h,r,opacity)) {GpuWallpaperBlur.blurDock(rawBitmap,w,h,r,opacity)}
                 }
             }
-            val widgets=runCatching {widgetBackdrop(rawBitmap,PrefsHelper.widgets,heightLimit,renderNeutral)}.onFailure {
-                GlassLogger.limited("PhotoWidget","backdrop") {"Widget wallpaper processing failed: $it"}
-            }.getOrNull()
-            val neutral=NeutralBackdrop.prepare(rawBitmap,heightLimit,reuseStatic,renderNeutral)
             val folderTextures=HashMap<Pair<FolderSettings.Processing,Int>,Bitmap?>(3)
             fun renderFolder(settings:FolderSettings.Processing,opacity:Int):Bitmap? {
                 val key=settings to opacity
@@ -846,15 +849,21 @@ object WallpaperHelper {
                     }.getOrNull()
                 }
             }
-            val openFolder=FolderSettings.openStyle?.takeIf {!live || openFolderVisible}?.let { style ->
-                renderFolder(FolderSettings.Processing(style.radius,0,0,50,style.liquid),style.engineOptics.blur.opacity)
-            }
-            if(!PrefsHelper.blurEnabled)return Backdrops(null,null,widgets,null,neutral,openFolder).takeIf {
-                widgets!=null || neutral.indicator!=null || neutral.dock!=null || openFolder!=null
-            }
-
-            fun withFolders(icons:Bitmap):Backdrops {
-                if(!PrefsHelper.folderBlurEnabled || !PrefsHelper.enabled)return Backdrops(icons,null,widgets,null,neutral,openFolder)
+            fun withSurfaces(icons:Bitmap?):Backdrops {
+                val openFolder=FolderSettings.openStyle?.takeIf {!live || openFolderVisible}?.let { style ->
+                    renderFolder(FolderSettings.Processing(style.radius,0,0,50,style.liquid),style.engineOptics.blur.opacity)
+                }
+                val stagger=previous!=null && icons!=null
+                val widgets=if(stagger && auxiliaryFrame!=0)previous.widgets else
+                    runCatching {widgetBackdrop(rawBitmap,PrefsHelper.widgets,heightLimit,renderNeutral)}.onFailure {
+                        GlassLogger.limited("PhotoWidget","backdrop") {"Widget wallpaper processing failed: $it"}
+                    }.getOrNull()
+                val neutral=if(stagger && auxiliaryFrame!=1)previous.neutral else
+                    NeutralBackdrop.prepare(rawBitmap,heightLimit,reuseStatic,renderNeutral)
+                if(icons==null || !PrefsHelper.folderBlurEnabled || !PrefsHelper.enabled)
+                    return Backdrops(icons,null,widgets,null,neutral,openFolder)
+                if(stagger && auxiliaryFrame!=2)
+                    return Backdrops(icons,previous.folder,widgets,previous.largeFolder,neutral,openFolder)
                 val folder=FolderSettings.backdrop()
                 val separate=FolderSettings.own
                 val opacity=KyantGlassEngine.optics(if(separate)GlassSurface.FOLDERS else 0).blur.opacity
@@ -866,6 +875,9 @@ object WallpaperHelper {
                     else renderFolder(settings,largeOpacity)
                 }
                 return Backdrops(icons,normal,widgets,large,neutral,openFolder)
+            }
+            if(!PrefsHelper.blurEnabled)return withSurfaces(null).takeIf {
+                it.widgets!=null || it.neutral.indicator!=null || it.neutral.dock!=null || it.openFolder!=null
             }
 
             // Never upscale the already downsampled live capture just to blur it.
@@ -886,7 +898,7 @@ object WallpaperHelper {
 
                     if(it !== gpu)gpu.recycle()
 
-                }).let(::withFolders)
+                }).let(::withSurfaces)
 
             } catch (t: Throwable) {
 
@@ -942,7 +954,7 @@ object WallpaperHelper {
             val processed=ColorDepthEffect.atCpu(toned,ColorDepthEffect.AFTER_BLUR)
             if(toned!==blurred && processed!==toned)toned.recycle()
             if(processed!==blurred)blurred.recycle()
-            return withFolders(processed)
+            return withSurfaces(processed)
 
         } catch (t: Throwable) {
 

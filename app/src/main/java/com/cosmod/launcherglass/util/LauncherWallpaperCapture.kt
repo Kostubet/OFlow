@@ -127,6 +127,7 @@ object LauncherWallpaperCapture {
     private var surfaceRetries = 0
     private var awaitingUnlock=false
     private var staticMotionUntilMs=0L
+    private var activeLiveWallpaper=false
 
     fun onScreenOff() {
         GlassLogger.i("WallpaperCapture","Screen off -> pause capture")
@@ -155,7 +156,8 @@ object LauncherWallpaperCapture {
         override fun run() {
             if (motionFactory == null) return
             val now = SystemClock.uptimeMillis()
-            if (((PrefsHelper.idlePause || PerformancePolicy.economy) && motionState.isSettled(now)) ||
+            if ((!activeLiveWallpaper && now>=staticMotionUntilMs) ||
+                (!activeLiveWallpaper && (PrefsHelper.idlePause || PerformancePolicy.economy) && motionState.isSettled(now)) ||
                 (now - watchStartedMs > 2500L && lastFrameMs < watchStartedMs)) {
                 stopMotionWatch()
             } else main.postDelayed(this, 100L)
@@ -227,7 +229,8 @@ object LauncherWallpaperCapture {
         val now = SystemClock.uptimeMillis()
         // Static ImageWallpaper also moves during ColorOS unlock. Capture that
         // short transition, without running a permanent static-wallpaper watch.
-        if(now>=staticMotionUntilMs && try { WallpaperManager.getInstance(context).wallpaperInfo == null } catch (_: Throwable) { true }) return
+        val liveWallpaper=runCatching { WallpaperManager.getInstance(context).wallpaperInfo != null }.getOrDefault(false)
+        if(now>=staticMotionUntilMs && !liveWallpaper)return
         val api=api(context) ?: return
         if (motionFactory != null) {
             motionState.wake(now)
@@ -246,6 +249,7 @@ object LauncherWallpaperCapture {
             val type = api.type
             val callback = api.callback
             val epoch = ++motionEpoch
+            activeLiveWallpaper = liveWallpaper
             watchStartedMs = now
             lastFrameMs = 0L
             motionState = WallpaperMotionState().apply { wake(now) }
@@ -270,7 +274,7 @@ object LauncherWallpaperCapture {
                             try {
                                 val copy = frame.copy(Bitmap.Config.HARDWARE, false)
                                 if (copy == null) frameBusy.set(false)
-                                else WallpaperHelper.processLiveFrame(copy,{epoch==motionEpoch}) { signature ->
+                                else WallpaperHelper.processLiveFrame(copy,liveWallpaper,{epoch==motionEpoch}) { signature ->
                                     frameBusy.set(false)
                                     if(signature!=null)main.post {
                                         if (epoch == motionEpoch && motionFactory != null) {

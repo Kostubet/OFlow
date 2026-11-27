@@ -147,6 +147,8 @@ object IconGlassHook {
         liveViews.clear();liveSnapshot=emptyList();liveSnapshotDirty=true
         pendingIconBackdrops.clear()
         pendingAppearanceItems.clear()
+        drawerSharedLayers.evictAll()
+        drawerLayers.clear()
         appearanceRefresh++
         ForeignDraw.reset()
         IconMaterialRenderer.clear();DynamicIconForeground.clear()
@@ -598,6 +600,13 @@ object IconGlassHook {
     private data class LayerCache(val revision:Long,val source:Bitmap?,val generation:Int,val palette:IconPalette,val layers:ProcessedIcon?,val width:Int,val height:Int,val compatibility:Long,val specialPackage:String?)
     private val layerCache=WeakHashMap<Drawable,LayerCache>()
     private val drawerLayers=WeakHashMap<Drawable,LayerCache>()
+    private data class DrawerLayerKey(val icon: LayerCache, val logo: Bitmap?, val mask: Bitmap?)
+    private val drawerSharedLayers=object:android.util.LruCache<DrawerLayerKey,ProcessedIcon>(12*1024*1024){
+        override fun sizeOf(key:DrawerLayerKey,value:ProcessedIcon) =
+            value.glyphBitmap.allocationByteCount + value.plateMaskBitmap.allocationByteCount +
+                (key.icon.source?.allocationByteCount ?: 0)
+    }
+    private data class DrawerPaints(val foreground: Paint, val filter: ColorFilter?, val background: Paint?, val color: Int?)
     private val drawerPending=WeakHashMap<Drawable,LayerCache>()
     private val drawerDeferred=WeakHashMap<View,Boolean>()
     private val drawerWorker=java.util.concurrent.Executors.newSingleThreadExecutor { work ->
@@ -616,6 +625,11 @@ object IconGlassHook {
         }
         val mono=NativeIconAccess.field(drawable,"mMonoIcon") as? Bitmap
         val mask=NativeIconAccess.field(drawable,"mBgBitmap") as? Bitmap
+        val sharedKey=DrawerLayerKey(key, mono, mask)
+        if (key.source != null || mono != null) drawerSharedLayers.get(sharedKey)?.let {
+            drawerLayers[drawable] = key.copy(layers=it)
+            return
+        }
         val background=(NativeIconAccess.field(drawable,"mBgPaint") as? Paint)?.color ?: Color.TRANSPARENT
         val foreground=(NativeIconAccess.field(drawable,"mMonoPaint") as? Paint)?.let(::Paint)
         val opacity=PrefsHelper.bgOpacity
@@ -656,6 +670,7 @@ object IconGlassHook {
                 drawerPending.remove(drawable)
                 if(PrefsHelper.iconsFeatureEnabled && PrefsHelper.iconPalette==palette) {
                     drawerLayers[drawable]=key.copy(layers=parts)
+                    if (parts != null && (key.source != null || mono != null)) drawerSharedLayers.put(sharedKey,parts)
                 }
                 owner.postInvalidateOnAnimation()
                 drawable.invalidateSelf()
@@ -684,7 +699,10 @@ object IconGlassHook {
         val result=layers(drawable,drawer)
         if(result!=null && specialPackage==null)SpecialIconSupport.rememberMask(result.plateMaskBitmap)
         if(result!=null || (!gpuDynamic && !drawer))cache[drawable]=key.copy(layers=result)
-        else if(drawerOwner!=null)prepareDrawerLayers(drawable,drawerOwner,key)
+        else if(drawerOwner!=null){
+            prepareDrawerLayers(drawable,drawerOwner,key)
+            return drawerLayers[drawable]?.takeIf { it.copy(layers=null)==key }?.layers
+        }
         return result
     }
     private fun sourceRect(bitmap:Bitmap,a:Anchor?):RectF {
@@ -877,6 +895,7 @@ object IconGlassHook {
                     if(SpecialIconSupport.dynamic(sourceIcon))return false
                     val parts=cachedLayers(sourceIcon,drawerOwner) ?: return false
                     val alpha=drawable.alpha
+                    if(alpha<=0)return true
                     val layer=if(alpha<255)canvas.saveLayerAlpha(RectF(bounds),alpha)else canvas.save()
                     try {render(canvas,bounds,parts,null,null,drawer=true)}finally{canvas.restoreToCount(layer)}
                     return true
@@ -910,6 +929,7 @@ object IconGlassHook {
                     GlassLogger.i("MaterialEngine","Scroll sample: host=${owner?.javaClass?.simpleName}, anchor=$a")
                 if(surfaceSource==null && a!=null && !drawer)NativeSurfaceLive.prewarm(parts.plateMaskBitmap.width,a.screenW)
                 val materialAlpha=drawable.alpha
+                if(materialAlpha<=0)return true
                 if(NativeSurfaceLive.recordingMaterial){
                     val materialBounds=Rect(bounds)
                     NativeSurfaceLive.capture(canvas,parts.plateMaskBitmap.width,parts.plateMaskBitmap.height) { target ->
@@ -928,16 +948,19 @@ object IconGlassHook {
                     val mini=MiniIconRefresh.isMini(preview,rect.width(),rect.height(),bounds.width(),bounds.height())
                     if(preview && PrefsHelper.optimizeMiniIcons && previewSizeLogs.add("${owner.javaClass.name}:${owner.width}x${owner.height}:$mini:${folderPreview.get()==true}"))
                         GlassLogger.i("MaterialEngine","Folder preview pacing: host=${owner.javaClass.simpleName}/${owner.width}x${owner.height}, local=${rect.width()}x${rect.height()}, native=${bounds.width()}x${bounds.height()}, mini=$mini, limit=${MiniIconRefresh.fps(PrefsHelper.liveFps,mini,PrefsHelper.optimizeMiniIcons)} FPS")
-                    IconMaterialRenderer.Binding(owner,identity,rect,a.screenW,a.screenH,mini,materialAlpha,lift=!drawer,foreign=foreign,drawer=drawer)
+                    IconMaterialRenderer.Binding(owner,identity,rect,a.screenW,a.screenH,mini,materialAlpha,
+                        lift=!a.folder && !drawer,foreign=foreign,drawer=drawer)
                 }else null
                 val layer=if(materialAlpha<255)canvas.saveLayerAlpha(RectF(bounds),materialAlpha)else canvas.save()
-                try {render(canvas,bounds,parts,a,wallpaper(a),binding)}finally{canvas.restoreToCount(layer)}
-                if(gpuDynamic) {
-                    DynamicIconForeground.draw(sourceIcon,canvas,bounds,nativeParts.bgColor,bitmap ?: return true,reuse=foreign) {target ->
-                        val prior=recording.get();recording.set(true)
-                        try {sourceIcon.draw(target)}finally{recording.set(prior)}
+                try {
+                    render(canvas,bounds,parts,a,wallpaper(a),binding)
+                    if(gpuDynamic && bitmap!=null) {
+                        DynamicIconForeground.draw(sourceIcon,canvas,bounds,nativeParts.bgColor,bitmap,reuse=foreign) {target ->
+                            val prior=recording.get();recording.set(true)
+                            try {sourceIcon.draw(target)}finally{recording.set(prior)}
+                        }
                     }
-                }
+                } finally {canvas.restoreToCount(layer)}
                 return true
     }
     /**
@@ -1134,7 +1157,8 @@ object IconGlassHook {
                 override fun beforeHookedMethod(param:MethodHookParam){
                     if(!PrefsHelper.enabled || !PrefsHelper.blurEnabled)return
                     val owner=NativeIconAccess.field(param.thisObject,"mIcon") as? View ?: return
-                    if(NativeIconAccess.field(owner,"mIsScrolling")==true) param.result=false
+                    if(NativeIconAccess.field(owner,"mIsScrolling")==true || FolderMaterialHook.isAnimatingPreview(owner))
+                        param.result=false
                 }
             })
             ModuleHooks.hookAllMethods(manager,"drawParams",object:XC_MethodHook(){
@@ -1200,15 +1224,45 @@ object IconGlassHook {
                     catch(t:Throwable){if(preparationFailures.add(t.javaClass.name+":"+t.message))GlassLogger.e("MaterialEngine","Drag preview material failed",t)}
                 }
             })
-            ModuleHooks.hookAllMethods(cls,"drawInternal",hook {param ->
-                val drawable=param.thisObject as? Drawable ?: return@hook
-                if(DragPreviewMaterial.isPreview(drawable))return@hook
-                // Keep the 16.6.8 cover's native clipping/shine. Replace its
-                // base bitmap below, leaving independent sub-layer motion intact.
-                if(name=="com.oplus.icons.OplusFastBitmapDrawable" && Oxygen16IconSupport.background(drawable)!=null)return@hook
-                val canvas=param.args.firstOrNull() as? Canvas ?: return@hook
-                val bounds=param.args.getOrNull(1) as? Rect ?: drawable.bounds
-                if(drawMaterial(drawable,canvas,bounds))param.result=null
+            ModuleHooks.hookAllMethods(cls,"drawInternal",object:XC_MethodHook(){
+                override fun beforeHookedMethod(param:MethodHookParam){
+                    if (!PrefsHelper.enabled || recording.get()==true) return
+                    val drawable=param.thisObject as? Drawable ?: return
+                    if (DragPreviewMaterial.isPreview(drawable)) return
+                    // Keep the cover's native clipping and independent sub-layer motion on 16.6.8.
+                    if (name=="com.oplus.icons.OplusFastBitmapDrawable" && Oxygen16IconSupport.background(drawable)!=null) return
+                    val canvas=param.args.firstOrNull() as? Canvas ?: return
+                    val bounds=param.args.getOrNull(1) as? Rect ?: drawable.bounds
+                    try {
+                        if (drawMaterial(drawable,canvas,bounds)) {
+                            param.result=null
+                            return
+                        }
+                        val palette=PrefsHelper.iconPalette
+                        if (!PrefsHelper.iconsFeatureEnabled || !(palette.custom || palette.whiteGlyph)) return
+                        val owner=host(drawable) ?: return
+                        if (!isDrawerIcon(owner)) return
+                        // Apply the appearance to the native layers while the
+                        // worker prepares glass, including recycled holders.
+                        val foreground=NativeIconAccess.field(drawable,"mMonoPaint") as? Paint ?: return
+                        val background=NativeIconAccess.field(drawable,"mBgPaint") as? Paint
+                        val saved=DrawerPaints(foreground,foreground.colorFilter,background,background?.color)
+                        param.setObjectExtra("cpiDrawerPaints",saved)
+                        foreground.colorFilter=palette.filter
+                        if (palette.custom && background!=null) {
+                            background.color=(background.color and -0x1000000) or
+                                (PrefsHelper.iconPlateColor(palette.background) and 0xffffff)
+                        }
+                    } catch(t:Throwable){
+                        if(preparationFailures.add(t.javaClass.name+":"+t.message))
+                            GlassLogger.e("MaterialEngine","Material preparation failed",t)
+                    }
+                }
+                override fun afterHookedMethod(param:MethodHookParam){
+                    val saved=param.getObjectExtra("cpiDrawerPaints") as? DrawerPaints ?: return
+                    saved.foreground.colorFilter=saved.filter
+                    saved.color?.let { saved.background?.color=it }
+                }
             })
         }
         // Keep OEM placement and morphing. Its edge extensions stretch a single

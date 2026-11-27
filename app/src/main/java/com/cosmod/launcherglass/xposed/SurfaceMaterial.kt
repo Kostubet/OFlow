@@ -134,7 +134,7 @@ internal object SurfaceMaterial {
      * [fallback] is the native plate a drag preview draws if no material can.
      */
     fun draw(canvas:Canvas,bounds:Rect,view:View,identity:android.graphics.drawable.Drawable,radius:Float,path:Path?=null,decorate:Boolean=true,alpha:Int=255,style:GlassStyle=GlassStyle.icons(),nativeShape:android.graphics.drawable.Drawable?=null,nativeMask:Bitmap?=null,pathFingerprint:Long?=null,
-             local:RectF?=null,fallback:android.graphics.drawable.Drawable?=null):Boolean {
+             local:RectF?=null,fallback:android.graphics.drawable.Drawable?=null,allowLift:Boolean=true):Boolean {
         if(bounds.isEmpty)return false
         if(canvas.quickReject(bounds.left.toFloat(),bounds.top.toFloat(),bounds.right.toFloat(),bounds.bottom.toFloat()))return true
         val sourceWallpaper=when {
@@ -171,7 +171,7 @@ internal object SurfaceMaterial {
             val maskBounds=Rect(0,0,shape.mask.width,shape.mask.height)
             IconMaterialRenderer.draw(canvas,maskBounds,shape.mask,emptyGlyph,style.plateColor ?: PrefsHelper.iconPalette.background,
                 style.opacity*255/100,!decorate,wallpaper,source,
-                IconMaterialRenderer.Binding(view,identity,RectF(footprint),metrics.widthPixels,metrics.heightPixels,alpha=alpha,
+                IconMaterialRenderer.Binding(view,identity,RectF(footprint),metrics.widthPixels,metrics.heightPixels,alpha=alpha,lift=allowLift,
                     foreign=ForeignDraw.isForeign(view),dragPreview=local!=null),decorate,style) {target,rect,_ ->
                 val rim=style.rimOpacity ?: if(PrefsHelper.iconStroke)PrefsHelper.strokeOpacity else 0
                 if(decorate && rim>0)

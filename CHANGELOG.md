@@ -4,6 +4,12 @@
 
 ## Русский
 
+### Сборка 480
+
+- Стекло открытой папки принимает квадратную форму и меняет размер от границ закрытой папки. Отрисовка иконок во время перехода следует штатной прозрачности лаунчера.
+- Карточки «Категорий» сохраняют системное размытие меню приложений. Оптический слой рисуется на GPU без отдельных снимков, а иконки применяют палитру «Оформления» во время подготовки стекла.
+- Захват живых обоев продолжает обновляться при малозаметных изменениях. Дополнительные текстуры размытия распределены между кадрами, чтобы уменьшить нагрузку на основной поток захвата.
+
 ### Сборка 479
 
 - Иконки в «Категориях» автоматически применяют выбранные цвета после фоновой подготовки слоёв.
@@ -423,6 +429,12 @@
 - Основная конфигурация разработки — **OnePlus 13, ColorOS 17**. Набор системных эффектов зависит от версии System UI и лаунчера. Стекло обеих шторок рассчитано на ColorOS 17. Для его работы включите **System UI** в области LSPosed, а для стекла иконок выберите **Flux** в ColorOS. [Инструкция по установке](https://github.com/Kostubet/CPI-Kostubet-Edition/blob/main/INSTALL.md#русский)
 
 ## English
+
+### Build 480
+
+- Open-folder glass morphs from the closed folder bounds into a square. Icon rendering follows the launcher's opacity throughout the transition.
+- App drawer category cards retain the system backdrop. The optical layer is rendered on the GPU without per-card snapshots, and native icon layers use the Appearance palette while glass is being prepared.
+- Live wallpaper capture continues through subtle motion and spreads secondary blur work across frames to reduce load on the main capture path.
 
 ### Build 479
 
