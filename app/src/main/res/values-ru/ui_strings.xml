@@ -534,5 +534,6 @@
     <string name="ui_open_folder_material">Фон папки</string>
     <string name="ui_open_folder_inherit">Как у закрытых папок</string>
     <string name="ui_open_folder_stock">Системный</string>
-    <string name="ui_open_folder_custom">Своё стекло</string>
+    <string name="ui_open_folder_custom">Отдельные настройки стекла</string>
+    <string name="ui_open_folder_glass_hint">Выбери отдельный стиль, чтобы настроить размытие, прозрачность и линзу открытой папки.</string>
 </resources>

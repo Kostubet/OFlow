@@ -851,7 +851,7 @@ object WallpaperHelper {
             }
             fun withSurfaces(icons:Bitmap?):Backdrops {
                 val openFolder=FolderSettings.openStyle?.takeIf {!live || openFolderVisible}?.let { style ->
-                    renderFolder(FolderSettings.Processing(style.radius,0,0,50,style.liquid),style.engineOptics.blur.opacity)
+                    renderFolder(FolderSettings.Processing(style.radius,0,0,50,false),style.engineOptics.blur.opacity)
                 }
                 val stagger=previous!=null && icons!=null
                 val widgets=if(stagger && auxiliaryFrame!=0)previous.widgets else

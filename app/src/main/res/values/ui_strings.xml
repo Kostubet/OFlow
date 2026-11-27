@@ -522,7 +522,8 @@
     <string name="ui_open_folder_material">Folder background</string>
     <string name="ui_open_folder_inherit">Same as closed folders</string>
     <string name="ui_open_folder_stock">System default</string>
-    <string name="ui_open_folder_custom">Custom glass</string>
+    <string name="ui_open_folder_custom">Separate glass settings</string>
+    <string name="ui_open_folder_glass_hint">Choose a separate style to adjust the blur, transparency and lens of the open folder.</string>
     <string name="ui_haptic_studio">Haptic Studio</string>
     <string name="ui_haptic_studio_keywords">vibration haptics pattern ringtone waveform</string>
     <string name="ui_drawer_folders_title">App drawer folders</string>

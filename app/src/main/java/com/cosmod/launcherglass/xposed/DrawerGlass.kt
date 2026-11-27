@@ -7,6 +7,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ComposeShader
 import android.graphics.Matrix
+import android.graphics.Outline
+import android.graphics.drawable.Drawable
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
@@ -55,10 +57,15 @@ internal object DrawerGlass {
         var imageShader: Shader? = null
         var composite: Shader? = null
         var corner = -1f
+        var smooth = false
+        val outline = Outline()
+        val outlineRect = Rect()
     }
 
     private class CategoryContract(
         val circle: Field,
+        val blurDrawable: Field,
+        val blurBounds: Field,
         val tablet: Field,
         val iconWidth: Field,
         val startPadding: Field,
@@ -80,7 +87,7 @@ internal object DrawerGlass {
                 radius = number("drawer_folders_glass_blur"),
                 opacity = number("drawer_folders_glass_opacity"),
                 filter = null,
-                extendedLens = true,
+
                 surfaceScope = GlassSurface.DRAWER_FOLDERS,
                 dispersion = number("drawer_folders_glass_dispersion"),
                 newEngine = settings.getBoolean(scope) && !settings.getBoolean(GlassEngineSettings.softKey(scope)),
@@ -111,6 +118,8 @@ internal object DrawerGlass {
             fun field(name: String) = category.getDeclaredField(name).apply { isAccessible = true }
             val access = CategoryContract(
                 field("mNeedCircleBg"),
+                field("mBlurDrawable"),
+                field("mBlurRect"),
                 field("mIsSupportNewTabletLayout"),
                 field("mIconWidth"),
                 field("mStartPadding"),
@@ -160,7 +169,9 @@ internal object DrawerGlass {
         val card = cards.getOrPut(view, ::Card)
         val circle = access.circle.getBoolean(view)
         val tablet = !circle && access.tablet.getBoolean(view)
-        val inset = if (tablet) {
+        val native = access.blurDrawable.get(view) as? Drawable
+        val nativeBounds = (access.blurBounds.get(view) as? Rect)?.takeIf { native != null && !it.isEmpty }
+        val inset = if (nativeBounds != null) nativeBounds.left.toFloat() else if (tablet) {
             val columns = (access.columns.invoke(view) as Number).toInt()
             val pad = (view.width - access.iconWidth.getInt(view) * columns - view.paddingStart * 2) / 2
             access.startPadding.setInt(view, pad)
@@ -168,34 +179,45 @@ internal object DrawerGlass {
         } else {
             (access.padding.invoke(null, view.resources) as Number).toInt() / 2f
         }
-        val width = (view.width - 2 * inset).toInt()
-        val height = view.height
-        if (width <= 0 || canvas.quickReject(inset, 0f, inset + width, height.toFloat())) return false
+        val localTop = nativeBounds?.top?.toFloat() ?: 0f
+        val width = nativeBounds?.width() ?: (view.width - 2 * inset).toInt()
+        val height = nativeBounds?.height() ?: view.height
+        if (width <= 0 || height <= 0 || canvas.quickReject(inset, localTop, inset + width, localTop + height)) return false
         val metrics = view.resources.displayMetrics
         val blur = style.engineOptics.blur
         val image = WallpaperHelper.getDrawerBackdrop(view.context, style.radius * metrics.density, blur.opacity)
         if (image == null) return false
         val edge = minOf(width, height)
-        val corner = if (circle) edge / 2f else
-            (access.radius.invoke(null, view.resources) as Number).toFloat().coerceIn(0f, edge / 2f)
+        // Use the compositor's bounds and round-rect when native window blur is
+        // active. The smooth path belongs to the launcher's paint fallback.
+        card.outline.setEmpty()
+        native?.getOutline(card.outline)
+        val outlineRadius = card.outline.radius.takeIf {
+            it >= 0f && card.outline.getRect(card.outlineRect) && card.outlineRect == nativeBounds
+        }
+        val fallbackRadius = if (circle) edge / 2f else
+            (access.radius.invoke(null, view.resources) as Number).toFloat()
+        val corner = (outlineRadius ?: fallbackRadius).coerceIn(0f, edge / 2f)
+        val smooth = nativeBounds == null && !circle && access.smoothDraw != null
         val bounds = card.bounds
         if (card.mask == null || bounds.width() != width.toFloat() || bounds.height() != height.toFloat() ||
-            card.corner != corner) {
+            card.corner != corner || card.smooth != smooth) {
             bounds.set(0f, 0f, width.toFloat(), height.toFloat())
             val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ALPHA_8)
             card.paint.color = Color.WHITE
             val maskCanvas = Canvas(bitmap)
-            if (circle || access.smoothDraw == null) maskCanvas.drawRoundRect(bounds, corner, corner, card.paint)
-            else access.smoothDraw.invoke(null, maskCanvas, bounds, corner, corner, card.paint, 3f)
+            if (smooth) access.smoothDraw?.invoke(null, maskCanvas, bounds, corner, corner, card.paint, 3f)
+            else maskCanvas.drawRoundRect(bounds, corner, corner, card.paint)
             card.mask = GlassGeometry.wallpaperShader(bitmap)
             card.appliedCrop.setEmpty()
             card.composite = null
             card.corner = corner
+            card.smooth = smooth
         }
         val mask = card.mask ?: return false
         view.getLocationOnScreen(card.location)
         val left = card.location[0] + inset
-        val top = card.location[1].toFloat()
+        val top = card.location[1] + localTop
         card.crop.set(left, top, left + width, top + height)
         WallpaperFootprint.source(image, metrics.widthPixels, metrics.heightPixels, card.crop, card.crop)
         val paint = card.backdropPaint
@@ -227,7 +249,7 @@ internal object DrawerGlass {
         }
         val saved = canvas.save()
         try {
-            canvas.translate(inset, 0f)
+            canvas.translate(inset, localTop)
             paint.alpha = 80
             canvas.drawRect(bounds, paint)
             if (style.opacity > 0) {

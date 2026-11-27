@@ -3001,6 +3001,9 @@ class MainActivity : AppCompatActivity() {
         add(general,card(switchRow(getString(R.string.ui_folder_centered), OpenFolderSettings.CENTERED,
             getString(R.string.ui_folder_centered_hint)).also { gate(it, ::master) }),bottom=8)
         val openFolder = column()
+        add(openFolder, text(getString(R.string.ui_open_folder_glass_hint), 14f, true).apply {
+            setPadding(dp(15), dp(7), dp(15), dp(8))
+        })
         val openModes = listOf(R.string.ui_open_folder_inherit, R.string.ui_open_folder_stock,
             R.string.ui_open_folder_custom).map(::getString)
         modeChoice(openFolder,R.string.ui_open_folder_material,OpenFolderSettings.MATERIAL,openModes,allowed=::master)

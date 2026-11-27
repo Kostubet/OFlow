@@ -4,6 +4,12 @@
 
 ## Русский
 
+### Сборка 481
+
+- Стекло папки раскрывается из иконки. Содержимое синхронно перемещается внутрь квадратной плашки, а при перелистывании иконки скрываются за её границами.
+- Размытие открытой папки имеет свой диапазон в каждом из четырёх стилей.
+- Оптический слой карточек «Категорий» использует размеры и скругление штатного фона.
+
 ### Сборка 480
 
 - Стекло открытой папки принимает квадратную форму и меняет размер от границ закрытой папки. Отрисовка иконок во время перехода следует штатной прозрачности лаунчера.
@@ -429,6 +435,12 @@
 - Основная конфигурация разработки — **OnePlus 13, ColorOS 17**. Набор системных эффектов зависит от версии System UI и лаунчера. Стекло обеих шторок рассчитано на ColorOS 17. Для его работы включите **System UI** в области LSPosed, а для стекла иконок выберите **Flux** в ColorOS. [Инструкция по установке](https://github.com/Kostubet/CPI-Kostubet-Edition/blob/main/INSTALL.md#русский)
 
 ## English
+
+### Build 481
+
+- Folder glass expands from the icon. Contents move into a square panel and stay clipped to it while paging.
+- Open-folder blur applies the selected radius in all four glass styles.
+- The Categories glass layer follows the system background bounds and corner radius.
 
 ### Build 480
 
