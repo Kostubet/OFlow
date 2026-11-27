@@ -53,7 +53,6 @@ object IconGlassHook {
     private val hosts=WeakHashMap<Drawable,WeakReference<View>>()
     private val liveViews=WeakHashMap<View,WeakReference<ViewTreeObserver>?>()
     private val pendingIconBackdrops=WeakHashMap<View,Boolean>()
-    private var drawerBakeDeadline = 0L
     private var liveSnapshot=emptyList<WeakReference<View>>()
     private var liveSnapshotDirty=true
     internal fun registeredViews():List<WeakReference<View>> {
@@ -111,7 +110,6 @@ object IconGlassHook {
         val listener=ViewTreeObserver.OnPreDrawListener {
             val current=weak.get()
             var recovered=0
-            drawerBakeDeadline = 0L
             if(current!=null && PrefsHelper.enabled && PrefsHelper.wallpaperEffectsEnabled) {
                 val deferSampling=LiveBlurEngine.deferWorkspaceSampling
                 val liveSampling=!deferSampling && !LiveBlurEngine.drawerOccludesWorkspace &&
@@ -553,8 +551,9 @@ object IconGlassHook {
         }
         return output
     }
-    private fun layers(drawable:Drawable):ProcessedIcon? {
+    private fun layers(drawable:Drawable, drawer:Boolean):ProcessedIcon? {
         SpecialIconSupport.packageOf(drawable)?.let {pkg ->
+            if(drawer)return null
             val bitmap=raw(drawable) ?: return null
             if(pkg=="com.geteit.andwobble")return SpecialIconSupport.legacyLayers(bitmap)
             IconBitmapProcessor.markLayeredSource(bitmap)
@@ -562,11 +561,12 @@ object IconGlassHook {
                 else IconBitmapProcessor.getOrProcess(bitmap,PrefsHelper.bgOpacity)
         }
         try {
-            val mono=XposedHelpers.getObjectField(drawable,"mMonoIcon") as? Bitmap
-            val mask=XposedHelpers.getObjectField(drawable,"mBgBitmap") as? Bitmap
-            val bg=XposedHelpers.getObjectField(drawable,"mBgPaint") as? Paint
-            val foreground=XposedHelpers.getObjectField(drawable,"mMonoPaint") as? Paint
+            val mono=NativeIconAccess.field(drawable,"mMonoIcon") as? Bitmap
+            val mask=NativeIconAccess.field(drawable,"mBgBitmap") as? Bitmap
+            val bg=NativeIconAccess.field(drawable,"mBgPaint") as? Paint
+            val foreground=NativeIconAccess.field(drawable,"mMonoPaint") as? Paint
             if(mono!=null && mask!=null && !mono.isRecycled && !mask.isRecycled){
+                if(drawer && (mono.config==Bitmap.Config.HARDWARE || mask.config==Bitmap.Config.HARDWARE))return null
                 val palette = PrefsHelper.iconPalette
                 val color = if (palette.custom) palette.background else bg?.color ?: Color.TRANSPARENT
                 val tint = palette.filter.takeIf { palette.custom || palette.whiteGlyph }
@@ -589,13 +589,15 @@ object IconGlassHook {
                 return ProcessedIcon(output, WallpaperHelper.forCanvas(mask, target), color)
             }
         }catch(_:Throwable){}
+        // Keep the OEM drawable when its layers would require synchronous GPU readback.
+        if(drawer)return null
         Oxygen16IconSupport.background(drawable)?.let {return it}
         return raw(drawable)?.let {IconBitmapProcessor.getOrProcess(it,PrefsHelper.bgOpacity)}
     }
     private data class LayerCache(val revision:Long,val source:Bitmap?,val generation:Int,val palette:IconPalette,val layers:ProcessedIcon?,val width:Int,val height:Int,val compatibility:Long,val specialPackage:String?)
     private val layerCache=WeakHashMap<Drawable,LayerCache>()
-    private fun cachedLayers(drawable:Drawable):ProcessedIcon? {
-        val source=try {XposedHelpers.getObjectField(drawable,"mBitmap") as? Bitmap}catch(_:Throwable){(drawable as? BitmapDrawable)?.bitmap}
+    private fun cachedLayers(drawable:Drawable, drawer:Boolean=false):ProcessedIcon? {
+        val source=(NativeIconAccess.field(drawable,"mBitmap") as? Bitmap) ?: (drawable as? BitmapDrawable)?.bitmap
         val specialTick=SpecialIconSupport.tick(drawable)
         val dynamic=specialTick!=null || drawable.javaClass.name.contains("Clock") || drawable.javaClass.name.contains("Calendar")
         val gpuDynamic=PrefsHelper.gpuEffects && SpecialIconSupport.dynamic(drawable) && android.os.Build.VERSION.SDK_INT>=33
@@ -604,9 +606,9 @@ object IconGlassHook {
         val compatibility=Oxygen16IconSupport.stamp(drawable)
         val specialPackage=SpecialIconSupport.packageOf(drawable)
         layerCache[drawable]?.takeIf {it.revision==stamp && it.source===source && it.generation==(source?.generationId ?: 0) && it.palette==palette && it.width==drawable.bounds.width() && it.height==drawable.bounds.height() && it.compatibility==compatibility && it.specialPackage==specialPackage}?.let {return it.layers}
-        val result=layers(drawable)
-        if(result!=null && SpecialIconSupport.packageOf(drawable)==null)SpecialIconSupport.rememberMask(result.plateMaskBitmap)
-        if(result!=null || !gpuDynamic)layerCache[drawable]=LayerCache(stamp,source,source?.generationId ?: 0,palette,result,drawable.bounds.width(),drawable.bounds.height(),compatibility,specialPackage)
+        val result=layers(drawable,drawer)
+        if(result!=null && specialPackage==null)SpecialIconSupport.rememberMask(result.plateMaskBitmap)
+        if(result!=null || (!gpuDynamic && !drawer))layerCache[drawable]=LayerCache(stamp,source,source?.generationId ?: 0,palette,result,drawable.bounds.width(),drawable.bounds.height(),compatibility,specialPackage)
         return result
     }
     private fun sourceRect(bitmap:Bitmap,a:Anchor?):RectF {
@@ -614,7 +616,8 @@ object IconGlassHook {
         val footprint=RectF(a.x,a.y,a.x+a.iconW,a.y+a.iconH)
         return WallpaperFootprint.source(bitmap,a.screenW,a.screenH,footprint,footprint)
     }
-    private fun render(canvas:Canvas,bounds:Rect,parts:ProcessedIcon,a:Anchor?,wallpaper:Bitmap?,binding:IconMaterialRenderer.Binding?=null) {
+    private fun render(canvas:Canvas,bounds:Rect,parts:ProcessedIcon,a:Anchor?,wallpaper:Bitmap?,
+        binding:IconMaterialRenderer.Binding?=null,drawer:Boolean=a?.drawer==true || binding?.drawer==true) {
         // The native surface can be screen-wide. Reuse the desktop material
         // texture and let the GPU scale it, instead of rebuilding all effects
         // into a 1200px CPU bitmap for every new native drawable.
@@ -624,7 +627,7 @@ object IconGlassHook {
             val save=canvas.save()
             canvas.translate(bounds.left.toFloat(),bounds.top.toFloat())
             canvas.scale(bounds.width().toFloat()/width,bounds.height().toFloat()/height)
-            try {render(canvas,Rect(0,0,width,height),parts,a,wallpaper,binding)}finally{canvas.restoreToCount(save)}
+            try {render(canvas,Rect(0,0,width,height),parts,a,wallpaper,binding,drawer)}finally{canvas.restoreToCount(save)}
             return
         }
         val compatible=wallpaper?.takeUnless {it.isRecycled}?.let {WallpaperHelper.forCanvas(it,canvas)}
@@ -650,13 +653,12 @@ object IconGlassHook {
         val folderBackdrop=PrefsHelper.folderIconsBlurEnabled &&
             (binding?.view?.let(FolderMaterialHook::ownsBackdrop)==true || a?.openFolder==true)
         val style=GlassStyle.icons().copy(folderBackdrop=folderBackdrop)
-        val lighterDrawer=(a?.drawer==true || binding?.view?.let(::isDrawerIcon)==true) &&
-            com.cosmod.launcherglass.util.PerformancePolicy.lightDrawer
+        val lighterDrawer=drawer && com.cosmod.launcherglass.util.PerformancePolicy.lightDrawer
         IconMaterialRenderer.draw(canvas,bounds,plateMask,parts.glyphBitmap,plateColor,
             plateOpacity*255/100,false,compatible,source,binding,
             style=style.copy(liquid=style.liquid && !lighterDrawer,extendedLens=width!=height,
                 newEngine=style.newEngine && !lighterDrawer),
-            glyphTint=parts.glyphTint,drawer=a?.drawer==true || binding?.drawer==true){target,local,blurred ->
+            glyphTint=parts.glyphTint,drawer=drawer){target,local,blurred ->
             if(!blurred){
                 val save=target.saveLayer(RectF(local),null)
                 val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply {colorFilter=PorterDuffColorFilter((plateOpacity*255/100 shl 24) or (plateColor and 0xffffff),PorterDuff.Mode.SRC_IN)}
@@ -794,15 +796,13 @@ object IconGlassHook {
                 val sourceIcon=surfaceSource?.let {try {XposedHelpers.callMethod(it,"getIcon") as? Drawable}catch(_:Throwable){null}} ?: identity
                 if(SpecialIconSupport.isContainer(sourceIcon))return false
                 val drawer = owner != null && surfaceSource == null && isDrawerIcon(owner)
-                // Spread first-time icon processing over frames while RecyclerView binds a page.
-                if (drawer && owner != null && owner.isAttachedToWindow && canvas.isHardwareAccelerated &&
-                    layerCache[sourceIcon]?.revision != revision) {
-                    val now = System.nanoTime()
-                    if (drawerBakeDeadline == 0L) drawerBakeDeadline = now + 2_000_000L
-                    else if (now >= drawerBakeDeadline) {
-                        owner.postInvalidateOnAnimation()
-                        return false
-                    }
+                if(drawer && !NativeSurfaceLive.recordingMaterial && !DragPreviewMaterial.captures(canvas)){
+                    if(SpecialIconSupport.dynamic(sourceIcon))return false
+                    val parts=cachedLayers(sourceIcon,drawer=true) ?: return false
+                    val alpha=drawable.alpha
+                    val layer=if(alpha<255)canvas.saveLayerAlpha(RectF(bounds),alpha)else canvas.save()
+                    try {render(canvas,bounds,parts,null,null,drawer=true)}finally{canvas.restoreToCount(layer)}
+                    return true
                 }
                 val nativeParts=cachedLayers(sourceIcon) ?: return false
                 // Native drag preview Picture: leave this plate's footprint

@@ -138,12 +138,16 @@ internal object SurfaceMaterial {
         if(bounds.isEmpty)return false
         if(canvas.quickReject(bounds.left.toFloat(),bounds.top.toFloat(),bounds.right.toFloat(),bounds.bottom.toFloat()))return true
         val sourceWallpaper=when {
+            style.openFolderBackdrop->WallpaperHelper.getOpenFolderWallpaper(view.context)
             style.surfaceScope==GlassSurface.WIDGETS->WallpaperHelper.getWidgetWallpaper(view.context)
             style.surfaceScope==GlassSurface.PAGE_INDICATOR->PageIndicatorGlass.wallpaper(view)
             style.neutral->WallpaperHelper.getNeutralWallpaper(view.context)
             style.folder->WallpaperHelper.getFolderWallpaper(view.context,large=style.largeFolderBackdrop)
             else->WallpaperHelper.getBlurredWallpaper(view.context)
-        } ?: return false
+        } ?: run {
+            if (style.openFolderBackdrop) IconGlassHook.registerMaterialView(view)
+            return false
+        }
         // Native drag preview Picture: leave the footprint empty; the DragView
         // draws this material live (see DragPreviewMaterial).
         if(DragPreviewMaterial.captures(canvas) && DragPreviewMaterial.captureSurface(canvas,view,

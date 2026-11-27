@@ -401,6 +401,8 @@ object IconMaterialRenderer {
                 PageIndicatorGlass.wallpaper(view) ?: continue
             }else if(sampler.style.surfaceScope==GlassSurface.WIDGETS){
                 com.cosmod.launcherglass.util.WallpaperHelper.getWidgetWallpaper(view.context) ?: continue
+            }else if(sampler.style.openFolderBackdrop){
+                com.cosmod.launcherglass.util.WallpaperHelper.getOpenFolderWallpaper(view.context) ?: continue
             }else if(sampler.style.neutral){com.cosmod.launcherglass.util.WallpaperHelper.getNeutralWallpaper(view.context) ?: wallpaper}else if(sampler.style.largeFolderBackdrop){
                 com.cosmod.launcherglass.util.WallpaperHelper.getFolderWallpaper(view.context,large=true) ?: wallpaper
             }else if(sampler.style.folder){
@@ -461,7 +463,7 @@ object IconMaterialRenderer {
             if (PrefsHelper.glyphStroke) PrefsHelper.glyphStrokeOpacity else 0,
             if (PrefsHelper.glyphStroke) PrefsHelper.glyphStrokeWidth else 0,
             if (PrefsHelper.glyphStroke) PrefsHelper.glyphStrokeBrightness else 0,PrefsHelper.colorDepthBits,PrefsHelper.colorDepthStage)
-        if(!drawerPlate && !PrefsHelper.gpuEffects && canvas.isHardwareAccelerated){
+        if(!drawer && !PrefsHelper.gpuEffects && canvas.isHardwareAccelerated){
             var frame=cpuFrames.get(key)
             if(frame==null){frame=CpuFrame();cpuFrames.put(key,frame)}
             if(binding?.foreign==true)frame.bitmap?.let {canvas.drawBitmap(it,null,bounds,outputPaint);return}

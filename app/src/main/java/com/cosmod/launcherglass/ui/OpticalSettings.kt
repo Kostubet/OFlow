@@ -7,7 +7,8 @@ object OpticalSettings {
         "performance_adaptive_alerts" to true,"coloros_ui_effects" to true,"performance_ltpo_idle" to true,
         "performance_high_refresh_pacing" to false,"performance_glass_120fps" to false,
         "banner_motion_soft" to false,
-        "large_folder_glass_own" to false,com.cosmod.launcherglass.util.IconPalette.FOLLOW_WALLPAPER to true,WidgetSettings.WALLPAPER_TINT to false,
+        "large_folder_glass_own" to false, OpenFolderSettings.CENTERED to false,
+        com.cosmod.launcherglass.util.IconPalette.FOLLOW_WALLPAPER to true,WidgetSettings.WALLPAPER_TINT to false,
         GlobalGlassSettings.ENABLED to false) + EdgeSettings.booleans + LockscreenSettings.booleans + SurfaceTintSettings.booleans + FeatureSections.booleans +
         com.cosmod.launcherglass.util.Ba31kAnimationSettings.booleans + ShadeGlassSettings.booleans + GlassEngineSettings.booleans + SoftGlassSettings.booleans
     val integers=linkedMapOf("edge_light_strength" to 55,"edge_light_width" to 25,"edge_light_sensitivity" to 50,
@@ -38,8 +39,8 @@ object OpticalSettings {
         WidgetSettings.SCOPE to WidgetSettings.ALL,"large_folder_glass_style" to 1,"large_folder_glass_width" to 40,
         "large_folder_glass_strength" to 100,"large_folder_glass_opacity" to 15) +
         GlassDispersionSettings.defaults + EdgeSettings.integers + LockscreenSettings.integers + SurfaceTintSettings.integers + GlobalGlassSettings.defaults +
-        com.cosmod.launcherglass.util.Ba31kAnimationSettings.integers + ShadeGlassSettings.integers + GlassEngineSettings.integers + SoftGlassSettings.integers + DesktopAppearance.defaults
-    fun maximum(key:String)=DesktopAppearance.ranges[key]?.last ?: SoftGlassSettings.range(key)?.last ?: ShadeGlassSettings.range(key)?.last ?: GlassEngineSettings.maximum(key) ?:
+        com.cosmod.launcherglass.util.Ba31kAnimationSettings.integers + ShadeGlassSettings.integers + GlassEngineSettings.integers + SoftGlassSettings.integers + DesktopAppearance.defaults + OpenFolderSettings.integers
+    fun maximum(key:String)=OpenFolderSettings.maximums[key] ?: DesktopAppearance.ranges[key]?.last ?: SoftGlassSettings.range(key)?.last ?: ShadeGlassSettings.range(key)?.last ?: GlassEngineSettings.maximum(key) ?:
         LockscreenSettings.maximums[key] ?: GlobalGlassSettings.maximums[key] ?: when {
         key in SurfaceTintSettings.integers -> if(key.endsWith("hue"))360 else 100
         else -> maximumLegacy(key)

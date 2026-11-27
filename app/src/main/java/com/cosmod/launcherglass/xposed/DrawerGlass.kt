@@ -10,18 +10,22 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
+import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.RenderNode
 import android.graphics.Shader
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.View
 import androidx.annotation.RequiresApi
 import com.cosmod.launcherglass.ui.FeatureSections
 import com.cosmod.launcherglass.ui.GlassEngineSettings
 import com.cosmod.launcherglass.ui.OpticalSettings
 import com.cosmod.launcherglass.util.GlassLogger
+import com.cosmod.launcherglass.util.GpuWallpaperBlur
 import com.cosmod.launcherglass.util.WallpaperHelper
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedBridge
@@ -39,7 +43,13 @@ internal object DrawerGlass {
     private var reportedCategory = false
     @Volatile private var categoryStyle: GlassStyle? = null
     val categoriesEnabled get() = categoryStyle != null
+    @Volatile private var scrollUntil = 0L
     private val refreshAfterScroll = Runnable { invalidateCards() }
+    private val visibleBounds = Rect()
+
+    private data class LensSample(
+        val image: Bitmap, val mask: Bitmap, val crop: RectF, val corner: Float, val style: GlassStyle,
+    )
 
     private class Card {
         val bounds = RectF()
@@ -49,7 +59,10 @@ internal object DrawerGlass {
         val crop = RectF()
         val sampleMatrix = Matrix()
         var mask: Shader? = null
-        var lens: LiquidGlassShader? = null
+        var maskImage: Bitmap? = null
+        @Volatile var requested: LensSample? = null
+        var lensBitmap: Bitmap? = null
+        val appliedCrop = RectF()
         var image: Bitmap? = null
         var imageShader: Shader? = null
         var composite: Shader? = null
@@ -106,7 +119,7 @@ internal object DrawerGlass {
     fun invalidateCards() {
         if (!categoriesEnabled) return
         for (view in cards.keys) {
-            if (view.isAttachedToWindow && view.isShown) view.invalidate()
+            if (view.isAttachedToWindow && view.isShown && view.getGlobalVisibleRect(visibleBounds)) view.invalidate()
         }
     }
 
@@ -164,8 +177,9 @@ internal object DrawerGlass {
             if (list != null) XposedBridge.hookMethod(list, object : XC_MethodHook() {
                 override fun afterHookedMethod(param: MethodHookParam) {
                     if (!categoriesEnabled || !IconGlassHook.isDrawerIcon(param.thisObject as View)) return
+                    scrollUntil = SystemClock.uptimeMillis() + 100L
                     main.removeCallbacks(refreshAfterScroll)
-                    main.postDelayed(refreshAfterScroll, 90L)
+                    main.postDelayed(refreshAfterScroll, 100L)
                 }
             })
             contract = access
@@ -211,6 +225,10 @@ internal object DrawerGlass {
             if (circle || access.smoothDraw == null) maskCanvas.drawRoundRect(bounds, corner, corner, card.paint)
             else access.smoothDraw.invoke(null, maskCanvas, bounds, corner, corner, card.paint, 3f)
             card.mask = GlassGeometry.wallpaperShader(bitmap)
+            card.maskImage = bitmap
+            card.requested = null
+            card.lensBitmap = null
+            card.appliedCrop.setEmpty()
             card.composite = null
             card.corner = corner
         }
@@ -220,24 +238,43 @@ internal object DrawerGlass {
         val top = card.location[1].toFloat()
         card.crop.set(left, top, left + width, top + height)
         WallpaperFootprint.source(image, metrics.widthPixels, metrics.heightPixels, card.crop, card.crop)
-        val lens = if (style.liquid && PrefsHelper.gpuEffects) {
-            (card.lens ?: LiquidGlassShader.create().also { card.lens = it })
-                ?.update(image, mask, card.crop, width, height, style.backdropFilter, corner / edge, style)
-        } else null
         val paint = card.backdropPaint
-        if (lens == null) {
+        val optical = style.liquid && PrefsHelper.gpuEffects
+        val scrolling = SystemClock.uptimeMillis() < scrollUntil
+        if (optical) {
+            val last = card.requested
+            if (last == null || last.style !== style || last.image !== image) {
+                card.requested = null
+                card.lensBitmap = null
+            }
+            if (!scrolling && view.getGlobalVisibleRect(visibleBounds)) {
+                val request = card.requested
+                if (request == null || request.crop != card.crop) {
+                    prepareLens(view, card, LensSample(image, checkNotNull(card.maskImage), RectF(card.crop), corner, style))
+                }
+            }
+        } else {
+            card.requested = null
+            card.lensBitmap = null
+        }
+        val lensBitmap = card.lensBitmap
+        if (lensBitmap == null) {
             if (card.image !== image) {
                 card.image = image
                 card.imageShader = GlassGeometry.wallpaperShader(image)
+                card.appliedCrop.setEmpty()
                 card.composite = null
             }
             val source = checkNotNull(card.imageShader)
-            card.sampleMatrix.setRectToRect(card.crop, bounds, Matrix.ScaleToFit.FILL)
-            source.setLocalMatrix(card.sampleMatrix)
+            if (card.appliedCrop.isEmpty || (!scrolling && card.appliedCrop != card.crop)) {
+                card.sampleMatrix.setRectToRect(card.crop, bounds, Matrix.ScaleToFit.FILL)
+                source.setLocalMatrix(card.sampleMatrix)
+                card.appliedCrop.set(card.crop)
+            }
             paint.shader = card.composite ?: ComposeShader(source, mask, PorterDuff.Mode.DST_IN).also { card.composite = it }
             paint.colorFilter = style.backdropFilter
         } else {
-            paint.shader = lens
+            paint.shader = null
             paint.colorFilter = null
         }
         // The stock controller owns a drawable set outside onDraw. Clear it on
@@ -262,7 +299,8 @@ internal object DrawerGlass {
             canvas.translate(inset, 0f)
             // Keep the real drawer backdrop visible through the optical sample.
             paint.alpha = 185
-            canvas.drawRect(bounds, paint)
+            if (lensBitmap != null) canvas.drawBitmap(lensBitmap, null, bounds, paint)
+            else canvas.drawRect(bounds, paint)
             if (style.opacity > 0) {
                 val night = view.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
                     Configuration.UI_MODE_NIGHT_YES
@@ -277,6 +315,50 @@ internal object DrawerGlass {
             canvas.restoreToCount(saved)
         }
         return true
+    }
+
+    private fun prepareLens(view: View, card: Card, sample: LensSample) {
+        card.requested = sample
+        val scrollStamp = scrollUntil
+        WallpaperHelper.prepareDrawerLens(
+            render = {
+                if (card.requested !== sample || categoryStyle !== sample.style ||
+                    scrollUntil != scrollStamp || sample.image.isRecycled
+                ) return@prepareDrawerLens null
+                val lens = LiquidGlassShader.create() ?: return@prepareDrawerLens null
+                val width = sample.mask.width
+                val height = sample.mask.height
+                val node = RenderNode("CPI drawer category lens")
+                node.setPosition(0, 0, width, height)
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = lens.update(sample.image, GlassGeometry.wallpaperShader(sample.mask), sample.crop,
+                        width, height, sample.style.backdropFilter, sample.corner / minOf(width, height), sample.style)
+                }
+                val canvas = node.beginRecording()
+                try {
+                    canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+                } finally {
+                    node.endRecording()
+                }
+                try {
+                    GpuWallpaperBlur.snapshot(node)
+                } finally {
+                    node.discardDisplayList()
+                }
+            },
+            onReady = { bitmap ->
+                if (card.requested !== sample || categoryStyle !== sample.style) {
+                    bitmap?.recycle()
+                } else if (scrollUntil != scrollStamp || !view.isAttachedToWindow) {
+                    card.requested = null
+                    bitmap?.recycle()
+                    if (view.isAttachedToWindow && SystemClock.uptimeMillis() >= scrollUntil) view.invalidate()
+                } else if (bitmap != null) {
+                    card.lensBitmap = bitmap
+                    view.invalidate()
+                }
+            },
+        )
     }
 
     private fun restoreStock(view: View, card: Card, access: CategoryContract) {

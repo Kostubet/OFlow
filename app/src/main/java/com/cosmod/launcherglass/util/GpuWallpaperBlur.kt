@@ -107,6 +107,10 @@ object GpuWallpaperBlur {
         HardwareRenderer::class.java.getDeclaredMethod("createHardwareBitmap",
             RenderNode::class.java, Int::class.javaPrimitiveType, Int::class.javaPrimitiveType).apply { isAccessible = true }
     } catch (_: Throwable) { null }
+    // Reuse the OEM snapshot entry point for transparent, pre-rendered card materials.
+    internal fun snapshot(node: RenderNode): Bitmap? =
+        hardwareBitmapMethod?.invoke(null, node, node.width, node.height) as? Bitmap
+
     private val blurTarget = Target("CosmodBlur",true)
     private val folderTarget = Target("CherryPickFolderBlur",true)
     private val dockTarget = Target("CherryPickDockBlur")

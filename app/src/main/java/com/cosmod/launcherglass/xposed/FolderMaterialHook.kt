@@ -10,8 +10,10 @@ import android.widget.ImageView
 import com.cosmod.launcherglass.util.GlassLogger
 import com.cosmod.launcherglass.util.FolderPreviewKind
 import com.cosmod.launcherglass.ui.NativePreviewScenes.Scene
+import com.cosmod.launcherglass.ui.OpenFolderSettings
 import de.robv.android.xposed.*
 import java.lang.ref.WeakReference
+import java.util.Collections
 import java.util.WeakHashMap
 import java.util.function.BiConsumer
 
@@ -65,7 +67,7 @@ internal object FolderMaterialHook {
     }
     private data class State(val context:WeakReference<Context>,val view:WeakReference<View>,val activity:WeakReference<Any>)
     private val backgrounds=WeakHashMap<Any,State>()
-    private val panels=WeakHashMap<ImageView,Drawable?>()
+    private val panels=Collections.newSetFromMap(WeakHashMap<ImageView,Boolean>())
     private val openPanels=WeakHashMap<View,List<WeakReference<ImageView>>>()
     private class PanelFrame(val node:RenderNode, var time:Long=Long.MIN_VALUE)
     private val panelFrames=WeakHashMap<ImageView,PanelFrame>()
@@ -116,6 +118,11 @@ internal object FolderMaterialHook {
     private fun enabled()=PrefsHelper.enabled && PrefsHelper.blurEnabled && PrefsHelper.folderBlurEnabled
     private fun shortcut(view:View?)=view?.javaClass?.name=="com.android.launcher3.viewcontainer.ShortcutContainer"
     private fun enabled(view:View?)=if(shortcut(view))PrefsHelper.shortcutGlassEnabled else enabled()
+    private fun openGlassEnabled() = PrefsHelper.enabled && when (FolderSettings.openMaterial) {
+        OpenFolderSettings.CUSTOM -> FolderSettings.openStyle != null
+        OpenFolderSettings.INHERIT -> enabled()
+        else -> false
+    }
     private fun style(view:View,large:Boolean=false)=if(shortcut(view))GlassStyle.icons().copy(extendedLens=true)
         else FolderSettings.style(view.context,large)
     private fun field(owner:Any,name:String):Any?=try {XposedHelpers.getObjectField(owner,name)}catch(_:Throwable){null}
@@ -147,7 +154,8 @@ internal object FolderMaterialHook {
         if(geometryLogs.add(t.javaClass.name+":"+t.message))GlassLogger.e("FolderMaterial","OEM geometry unavailable; using native fallback clip",t)
         null
     }
-    private class Material(val source:WeakReference<View>,val owner:WeakReference<Any>?,val fallback:Drawable?):Drawable(){
+    private class Material(val source:WeakReference<View>,val owner:WeakReference<Any>?,val fallback:Drawable?,
+        val openPanel:Boolean=false):Drawable(){
         private var opacity=255
         private var logged=false
         private val cachedBounds=Rect()
@@ -170,7 +178,8 @@ internal object FolderMaterialHook {
         override fun draw(canvas:Canvas){
             val host=callback as? View
             val view=drawingHost ?: host?.takeIf {it.background===this || (it as? ImageView)?.drawable===this} ?: source.get() ?: host ?: return
-            if(!enabled(source.get())) {fallback?.bounds=bounds;fallback?.draw(canvas);return}
+            val active = if (openPanel) openGlassEnabled() else enabled(source.get())
+            if(!active) {fallback?.bounds=bounds;fallback?.draw(canvas);return}
             val native=owner?.get()
             val old=fallback?.bounds?.let(::Rect)
             val outline=Outline()
@@ -202,8 +211,13 @@ internal object FolderMaterialHook {
             cachedBounds.set(bounds);cachedRadius=radius;cachedInfo=info;cachedSpanX=sx;cachedSpanY=sy;cachedRevision=geometryRevision
             }
             if(!logged){logged=true;GlassLogger.i("FolderMaterial","Native shape: radius=$radius, path=${!path.isEmpty}, bounds=$bounds, callback=${callback?.javaClass?.simpleName}")}
+            val materialStyle = if (openPanel && FolderSettings.openMaterial == OpenFolderSettings.CUSTOM)
+                FolderSettings.openStyle ?: return else style(source.get() ?: view,native!=null && sx>1 && sy>1)
+            val panelRadius = if (openPanel && !radius.isFinite()) {
+                minOf(bounds.width(), bounds.height()) * .1f
+            } else radius
             fun drawPanel(target:Canvas){
-                if(!SurfaceMaterial.draw(target,bounds,view,this,radius,path.takeUnless {it.isEmpty},alpha=opacity,style=style(source.get() ?: view,native!=null && sx>1 && sy>1),nativeShape=if(path.isEmpty)fallback else null,pathFingerprint=pathFingerprint,fallback=fallback)){
+                if(!SurfaceMaterial.draw(target,bounds,view,this,panelRadius,path.takeUnless {it.isEmpty},alpha=opacity,style=materialStyle,nativeShape=if(path.isEmpty)fallback else null,pathFingerprint=pathFingerprint,fallback=fallback)){
                     fallback?.bounds=bounds;fallback?.draw(target)
                 }
             }
@@ -213,6 +227,14 @@ internal object FolderMaterialHook {
         override fun getAlpha()=opacity
         override fun setColorFilter(filter:ColorFilter?){}
         @Deprecated("Deprecated in Java")override fun getOpacity()=PixelFormat.TRANSLUCENT
+    }
+    private fun updatePanel(view: ImageView) {
+        val current = view.background
+        if (openGlassEnabled()) {
+            if (current !is Material) {
+                view.background = Material(WeakReference(view), null, current, openPanel = true)
+            }
+        } else if (current is Material && current.openPanel) view.background = current.fallback
     }
     private fun replace(owner:Any,view:View):Boolean {
         if(field(owner,"mBgDrawable") is Material)return true
@@ -255,9 +277,8 @@ internal object FolderMaterialHook {
                 GlassLogger.i("FolderMaterial",if(enabled())"Native folder blur disabled" else "Native folder blur restored")
             }catch(t:Throwable){GlassLogger.e("FolderMaterial","Folder producer switch failed",t)}
         }
-        for((view,original) in panels.strongSnapshot()){
-            if(enabled() && view.background !is Material)view.background=Material(WeakReference(view),null,original)
-            else if(!enabled() && view.background is Material)view.background=original
+        for(view in panels.toList()){
+            updatePanel(view)
             if (!IconGlassHook.isAppearanceRedrawPending(view)) view.invalidate()
         }
     }
@@ -359,13 +380,23 @@ internal object FolderMaterialHook {
                 val installed=ArrayList<WeakReference<ImageView>>(2)
                 for(name in listOf("mContentBackground","mContentAnimationBackground")){
                     val view=field(param.thisObject,name) as? ImageView ?: continue
-                    panels[view]=view.background
+                    panels.add(view)
                     installed.add(WeakReference(view))
-                    if(enabled())view.background=Material(WeakReference(view),null,view.background)
+                    updatePanel(view)
                 }
                 if(installed.isNotEmpty())openPanels[container]=installed
             }
         })
+        if(folder!=null) {
+            ModuleHooks.hookAllMethods(folder,"centerAboutIcon",object:XC_MethodHook(){
+                override fun afterHookedMethod(param:MethodHookParam) {
+                    if (param.hasThrowable()) return
+                    val container = param.thisObject as? View ?: return
+                    for (panel in openPanels[container].orEmpty()) panel.get()?.let(::updatePanel)
+                }
+            })
+            FolderPresentation.install(loader, folder)
+        }
         // Full-workspace blur belongs to the launcher transition controller.
         // Only folder plate producers above are replaced by our material.
     }

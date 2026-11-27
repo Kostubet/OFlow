@@ -4,6 +4,11 @@
 
 ## Русский
 
+### Сборка 478
+
+- Прокрутка меню приложений переиспользует готовые слои иконок. Преломление карточек «Категорий» рассчитывается в фоне после остановки прокрутки.
+- Папки рабочего стола могут раскрываться из иконки к центру экрана и сворачиваться обратно. Для открытой папки можно отдельно выбрать любой из четырёх стилей стекла, системный фон или настройки закрытых папок.
+
 ### Сборка 477
 
 - Исправлены прямоугольные артефакты вокруг иконок на вкладках «Все» и «Категории», вокруг карточек категорий и предложений.
@@ -412,6 +417,11 @@
 - Основная конфигурация разработки — **OnePlus 13, ColorOS 17**. Набор системных эффектов зависит от версии System UI и лаунчера. Стекло обеих шторок рассчитано на ColorOS 17. Для его работы включите **System UI** в области LSPosed, а для стекла иконок выберите **Flux** в ColorOS. [Инструкция по установке](https://github.com/Kostubet/CPI-Kostubet-Edition/blob/main/INSTALL.md#русский)
 
 ## English
+
+### Build 478
+
+- App drawer scrolling reuses prepared icon layers. Category card refraction is rendered in the background once scrolling settles.
+- Home screen folders can expand from their icon toward the center and collapse back into it. Open folders can use any of the four glass materials, the stock background, or the closed-folder settings.
 
 ### Build 477
 

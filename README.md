@@ -19,6 +19,7 @@
 - Разделы «Функций» сгруппированы в System Launcher, System UI и общие настройки. Поиск по русским и английским названиям показывает найденную настройку под названием раздела.
 - В «О модуле → Настройки → Оформление COUI» можно переключаться между оригинальным COUI и COUI 2.0 независимо от светлой или тёмной темы.
 - Стекло для иконок, папок, виджетов, докбара и индикатора страниц. Для разных элементов доступны свои настройки.
+- В **Функции → Папки → Общие** можно включить раскрытие папок рабочего стола по центру. В **Стиль → Стекло открытой папки** отдельно настраивается её фон.
 - Стекло для баннеров уведомлений, развёрнутых «Живых оповещений», панели громкости и элементов экрана блокировки.
 - Независимое стекло центра управления и центра уведомлений ColorOS 17 с живым фоном, настройками отдельных компонентов и предпросмотром.
 - Размытие и его прозрачность под выбором материала, опциональная оптика AndroidLiquidGlass, окрашивание под обои, краевое освещение и контуры. Живой фон обновляется с частотой дисплея до 120 к/с.
@@ -97,6 +98,7 @@ Winter decoration adds snowfall throughout the app. Holding the CPI banner plays
 An LSPosed module written in Kotlin that brings Frosted and Liquid Glass design to launcher icons. A beautiful icon backdrop engine with nice customisation. A fork of [CherryPick Icons](https://github.com/immorgue/CherryPick-Icons).
 
 - Frosted and Liquid Glass for icons, folders, widgets, the dock and page indicators.
+- In **Features → Folders → General**, enable centered opening for home screen folders. **Style → Open folder glass** controls the open folder's background independently.
 - In About → Settings → COUI appearance, choose Original COUI or COUI 2.0 independently of light or dark mode.
 - Glass settings for notification banners, expanded Live Alerts, the volume panel and lock screen elements.
 - Independent glass controls and live material previews for the original ColorOS 17 Control and Notification Centers.

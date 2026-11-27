@@ -516,6 +516,13 @@
     <string name="ui_ios_deformation_strength">Deformation strength</string>
     <string name="ui_ios_tilt_strength">Tilt strength</string>
     <string name="ui_folder_icons_blur">Glass on folder icons</string>
+    <string name="ui_folder_centered">Centered folder animation</string>
+    <string name="ui_folder_centered_hint">Expand the folder from its icon to the center and fold it back on close.</string>
+    <string name="ui_open_folder_glass">Open folder glass</string>
+    <string name="ui_open_folder_material">Folder background</string>
+    <string name="ui_open_folder_inherit">Same as closed folders</string>
+    <string name="ui_open_folder_stock">System default</string>
+    <string name="ui_open_folder_custom">Custom glass</string>
     <string name="ui_haptic_studio">Haptic Studio</string>
     <string name="ui_haptic_studio_keywords">vibration haptics pattern ringtone waveform</string>
     <string name="ui_drawer_folders_title">App drawer folders</string>

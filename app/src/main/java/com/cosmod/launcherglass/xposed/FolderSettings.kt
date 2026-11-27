@@ -12,6 +12,12 @@ internal object FolderSettings {
     @Volatile var own=false
         private set
     @Volatile private var selected:GlassStyle?=null
+    @Volatile var centered = false
+        private set
+    @Volatile var openMaterial = OpenFolderSettings.INHERIT
+        private set
+    @Volatile var openStyle: GlassStyle? = null
+        private set
     @Volatile var processing=Processing(10,0,0,50,false)
         private set
     private var stamp:List<Any>?=null
@@ -39,13 +45,37 @@ internal object FolderSettings {
         return backdrop().copy(radius=KyantGlassEngine.largeFolderOptics().radius,liquid=custom.liquid)
     }
     fun update(bundle:Bundle):Boolean {
+        val enabled = bundle.getBoolean(SettingsProvider.KEY_ENABLED, true) &&
+            bundle.getBoolean(FeatureSections.key("FOLDERS"), true)
+        centered = enabled && bundle.getBoolean(OpenFolderSettings.CENTERED)
+        fun openNumber(key: String) = bundle.getInt(key, OpenFolderSettings.integers.getValue(key))
+            .coerceIn(0, OpenFolderSettings.maximums[key] ?: 100)
+        val mode = if (enabled) openNumber(OpenFolderSettings.MATERIAL) else OpenFolderSettings.STOCK
+        val openScope = GlassEngineSettings.OPEN_FOLDER
+        val soft = bundle.getBoolean(GlassEngineSettings.softKey(openScope))
+        val darkIcons = bundle.getBoolean(SettingsProvider.KEY_NATIVE_ICON_DARK, true)
+        val custom = if (mode == OpenFolderSettings.CUSTOM) GlassStyle(
+            liquid = openNumber(OpenFolderSettings.STYLE) == 1 && Build.VERSION.SDK_INT >= 33,
+            width = openNumber(OpenFolderSettings.WIDTH),
+            distortion = openNumber(OpenFolderSettings.DISTORTION),
+            radius = openNumber(OpenFolderSettings.BLUR),
+            opacity = openNumber(OpenFolderSettings.OPACITY),
+            filter = null,
+            plateColor = if (darkIcons) 0x181818 else 0xeeeeee,
+            surfaceScope = GlassSurface.FOLDERS,
+            dispersion = openNumber(OpenFolderSettings.DISPERSION),
+            newEngine = !soft && bundle.getBoolean(openScope),
+            engineOptics = GlassEngineSettings.optics(bundle, openScope),
+            openFolderBackdrop = true,
+        ) else null
         val signature=ArrayList<Any>()
+        signature.add(mode)
+        signature.add(custom ?: false)
         val sharedSaturation=if(bundle.getBoolean(SettingsProvider.KEY_BLUR_TONE_ENABLED))
             bundle.getInt(SettingsProvider.KEY_BLUR_SATURATION,100).coerceIn(0,200)else 100
         signature.add(sharedSaturation)
         signature.add(bundle.getBoolean(FolderSettingsKeys.OWN,false))
         signature.add(bundle.getBoolean(SettingsProvider.KEY_DEVELOPER_MODE,false))
-        val darkIcons=bundle.getBoolean(SettingsProvider.KEY_NATIVE_ICON_DARK,true)
         signature.add(darkIcons)
         val dispersion=GlassDispersionSettings.strength(bundle,GlassDispersionSettings.FOLDERS)
         signature.add(dispersion)
@@ -61,6 +91,8 @@ internal object FolderSettings {
         ) else null
         signature.add(largeStyle ?: false)
         if(stamp==signature)return false
+        openMaterial = mode
+        openStyle = custom
         large=largeStyle
         stamp=signature
         inheritedFilter=if(sharedSaturation==100)null else ColorMatrixColorFilter(ColorMatrix().apply {setSaturation(sharedSaturation/100f)})
@@ -83,4 +115,5 @@ internal object FolderSettings {
             surfaceScope=GlassSurface.FOLDERS,dispersion=dispersion)
         return true
     }
+
 }

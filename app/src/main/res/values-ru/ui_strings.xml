@@ -528,4 +528,11 @@
     <string name="ui_app_menu_material">Стекло меню</string>
     <string name="ui_app_menu_background_blur">Размытие за меню</string>
     <string name="ui_app_menu_background_blur_hint">Размывает рабочий стол за меню. Размытие стекла настраивается отдельно.</string>
+    <string name="ui_folder_centered">Раскрытие папки по центру</string>
+    <string name="ui_folder_centered_hint">Папка раскрывается из иконки к центру экрана и возвращается в неё при закрытии.</string>
+    <string name="ui_open_folder_glass">Стекло открытой папки</string>
+    <string name="ui_open_folder_material">Фон папки</string>
+    <string name="ui_open_folder_inherit">Как у закрытых папок</string>
+    <string name="ui_open_folder_stock">Системный</string>
+    <string name="ui_open_folder_custom">Своё стекло</string>
 </resources>

@@ -2613,10 +2613,15 @@ class MainActivity : AppCompatActivity() {
 
     private fun launcherMenuGlassSection(body: LinearLayout, prefix: String, scope: String, title: Int) {
         val material = column()
+        addLauncherGlassControls(material, prefix, scope, ::master)
+        accordionCard(body, title, material)
+    }
+
+    private fun addLauncherGlassControls(material: LinearLayout, prefix: String, scope: String, allowed: () -> Boolean) {
         val styleKey = "${prefix}_style"
         val blurKey = "${prefix}_blur"
-        glassTypeChoice(material, styleKey, scope, allowed = ::master) {
-            addGlassBlur(it, blurKey, GlassEngineSettings.blurOpacityKey(scope), OpticalSettings.maximum(blurKey), ::master)
+        glassTypeChoice(material, styleKey, scope, allowed = allowed) {
+            addGlassBlur(it, blurKey, GlassEngineSettings.blurOpacityKey(scope), OpticalSettings.maximum(blurKey), allowed)
         }
         val refraction = column()
         for ((label, key) in listOf(
@@ -2633,8 +2638,7 @@ class MainActivity : AppCompatActivity() {
         refreshers.add { reveal(refraction, refractionVisible()) }
         add(material, refraction)
         add(material, slider(getString(R.string.island_opacity), "${prefix}_opacity", 0, 100, "%"))
-        gate(material, ::master)
-        accordionCard(body, title, material)
+        gate(material, allowed)
     }
 
     private fun communityCatalogSection(layer:FrameLayout) {
@@ -2994,6 +2998,21 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun folderSection(body:LinearLayout,general:LinearLayout,colors:LinearLayout){
+        add(general,card(switchRow(getString(R.string.ui_folder_centered), OpenFolderSettings.CENTERED,
+            getString(R.string.ui_folder_centered_hint)).also { gate(it, ::master) }),bottom=8)
+        val openFolder = column()
+        val openModes = listOf(R.string.ui_open_folder_inherit, R.string.ui_open_folder_stock,
+            R.string.ui_open_folder_custom).map(::getString)
+        modeChoice(openFolder,R.string.ui_open_folder_material,OpenFolderSettings.MATERIAL,openModes,allowed=::master)
+        val openControls = column()
+        val customOpen = { number(OpenFolderSettings.MATERIAL) == OpenFolderSettings.CUSTOM }
+        addLauncherGlassControls(openControls, OpenFolderSettings.PREFIX, GlassEngineSettings.OPEN_FOLDER) {
+            master() && customOpen()
+        }
+        openControls.visibility = if(customOpen()) View.VISIBLE else View.GONE
+        refreshers.add { reveal(openControls,customOpen()) }
+        add(openFolder,openControls)
+        accordionCard(body,R.string.ui_open_folder_glass,openFolder)
         section(body,getString(R.string.ui_folders),"",SettingsProvider.KEY_FOLDER_BLUR_ENABLED,folderExpanded,
             {folderExpanded=it},::blur,{blur() && bool(SettingsProvider.KEY_FOLDER_BLUR_ENABLED)}) {content ->
             add(content,switchRow(getString(R.string.ui_folder_own),FolderSettingsKeys.OWN,getString(R.string.ui_folder_mode_hint)))

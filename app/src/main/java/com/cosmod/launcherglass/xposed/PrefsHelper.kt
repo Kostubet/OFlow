@@ -65,7 +65,7 @@ object PrefsHelper {
     val dockGlassEnabled get() = enabled && dockStyle > 0
     internal val shortcutGlassEnabled get() = enabled && blurEnabled && iconsFeatureEnabled
     val wallpaperEffectsEnabled get()=(blurEnabled && (iconsFeatureEnabled || folderBlurEnabled)) ||
-        widgetGlassEnabled || dockGlassEnabled || PageIndicatorGlass.profile.mode>0
+        widgetGlassEnabled || dockGlassEnabled || PageIndicatorGlass.profile.mode>0 || FolderSettings.openStyle!=null
     @Volatile var blurRadius: Int = SettingsDefaults.integer(SettingsProvider.KEY_BLUR_RADIUS)
     @Volatile var blurMode: Int = SettingsDefaults.integer(SettingsProvider.KEY_BLUR_MODE)
     @Volatile var blurStyle: Int = SettingsDefaults.integer(SettingsProvider.KEY_BLUR_STYLE)
