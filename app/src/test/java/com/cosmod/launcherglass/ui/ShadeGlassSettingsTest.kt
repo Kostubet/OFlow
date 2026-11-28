@@ -33,6 +33,27 @@ class ShadeGlassSettingsTest {
         }
     }
 
+    @Test fun panelMaterialsKeepHighlightWidthAndRefractionWidthIndependent() {
+        for (surface in listOf(SoftGlassSettings.Surface.CONTROL, SoftGlassSettings.Surface.SHADE)) {
+            val panel = checkNotNull(surface.panel)
+            val width = surface.key(SoftGlassSettings.Parameter.WIDTH)
+            val highlight = GlassEngineSettings.key(panel.newEngine, GlassEngineSettings.Parameter.EDGE_WIDTH)
+            val opacity = GlassEngineSettings.blurOpacityKey(panel.newEngine)
+            val radius = panel.key(Parameter.RADIUS)
+            val engineRadius = GlassEngineSettings.key(panel.newEngine, GlassEngineSettings.Parameter.BLUR_RADIUS)
+            for (material in SoftGlassSettings.Material.entries) {
+                val settings = mapOf(surface.material to material.id, width to 117, highlight to 12,
+                    opacity to 68, radius to 32, engineRadius to 24)
+                val profile = SoftGlassSettings.profile(surface, settings::getOrDefault) { false }
+                assertEquals(material, profile.material)
+                assertEquals(117, profile.value(SoftGlassSettings.Parameter.WIDTH))
+                assertEquals(12, profile.optics?.edgeWidth)
+                assertEquals(68, profile.optics?.blur?.opacity)
+                assertEquals(if (material == SoftGlassSettings.Material.NEW_ENGINE) 24 else 32, profile.optics?.radius)
+            }
+        }
+    }
+
     @Test fun backdropBrightnessAndBlurLevelAreStoredIndependently() {
         val scope=GlassEngineSettings.ICONS
         val brightness=GlassEngineSettings.Parameter.BACKDROP_BRIGHTNESS

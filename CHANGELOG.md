@@ -4,6 +4,12 @@
 
 ## Русский
 
+### Сборка 491
+
+- Ширина блика управляет свечением на краях стекла. Ширина зоны преломления регулирует область искажения фона.
+- Восстановлена резервная отрисовка открытых папок и отрисовка виджетов в тёмном режиме оформления.
+- Настройки стекла центра управления и уведомлений сгруппированы как в разделе папок. Размытие, его прозрачность и яркость доступны для всех четырёх материалов.
+
 ### Сборка 490
 
 - Страницы открытой папки используют сетку 3×3. Иконки занимают больше места внутри стекла, а переход начинается и заканчивается вместе со штатной анимацией папки.
@@ -460,6 +466,12 @@
 - Основная конфигурация разработки — **OnePlus 13, ColorOS 17**. Набор системных эффектов зависит от версии System UI и лаунчера. Стекло обеих шторок рассчитано на ColorOS 17. Для его работы включите **System UI** в области LSPosed, а для стекла иконок выберите **Flux** в ColorOS. [Инструкция по установке](https://github.com/Kostubet/CPI-Kostubet-Edition/blob/main/INSTALL.md#русский)
 
 ## English
+
+### Build 491
+
+- Highlight width controls the edge glow. Refraction width controls the area of backdrop distortion.
+- Restored fallback rendering for open folders and widget rendering in the Dark appearance mode.
+- Organized Control Center and Notification Center glass controls like folder settings. Blur, blur transparency, and brightness are available for all four materials.
 
 ### Build 490
 

@@ -30,16 +30,19 @@ internal object SoftGlassSettings {
         val tilt = prefix + "tilt"
         val material = prefix + "material"
         val supportsMaterials get() = this != LOCK
-        val newEngineScope get() = when (this) {
-            CONTROL -> ShadeGlassSettings.Panel.CONTROL.newEngine
-            SHADE -> ShadeGlassSettings.Panel.NOTIFICATIONS.newEngine
+        val panel get() = when (this) {
+            CONTROL -> ShadeGlassSettings.Panel.CONTROL
+            SHADE -> ShadeGlassSettings.Panel.NOTIFICATIONS
             else -> null
         }
         fun key(parameter: Parameter) = prefix + parameter.id
         fun material(id: Int) = if (supportsMaterials) Material.fromId(id) else Material.SOFT_LIGHT
         fun keys() = listOf(enabled, white, tilt) + Parameter.entries.map(::key) +
-            listOf(material).filter { supportsMaterials } + newEngineScope?.let { scope ->
-                GlassEngineSettings.integers.keys.filter { it.startsWith("${scope}_") }
+            listOf(material).filter { supportsMaterials } + panel?.let {
+                val prefix = "${it.newEngine}_"
+                GlassEngineSettings.integers.keys.filter { key -> key.startsWith(prefix) } +
+                    listOf(it.key(ShadeGlassSettings.Parameter.RADIUS),
+                        it.key(ShadeGlassSettings.Parameter.DISPERSION_STRENGTH))
             }.orEmpty()
     }
 
@@ -70,7 +73,8 @@ internal object SoftGlassSettings {
     fun range(key: String) = keys[key]?.range ?: (0..Material.entries.last().id).takeIf { key in materials }
 
     data class Profile(val values: List<Int>, val white: Boolean, val tilt: Boolean,
-        val material: Material = Material.SOFT_LIGHT, val optics: GlassEngineSettings.Optics? = null) {
+        val material: Material = Material.SOFT_LIGHT, val optics: GlassEngineSettings.Optics? = null,
+        val dispersion: Int = 0) {
         fun value(parameter: Parameter) = values[parameter.ordinal]
         operator fun get(parameter: Parameter) = value(parameter) / 100f
     }
@@ -85,9 +89,19 @@ internal object SoftGlassSettings {
     fun profile(surface: Surface, read: (String, Int) -> Int, flag: (String) -> Boolean): Profile {
         val values = Parameter.entries.map { read(surface.key(it), it.default).coerceIn(it.range) }
         val material = surface.material(read(surface.material, Material.SOFT_LIGHT.id))
-        val optics = surface.newEngineScope?.takeIf { material == Material.NEW_ENGINE }?.let {
-            GlassEngineSettings.read(it, read)
+        val panel = surface.panel
+        val optics = panel?.let {
+            val optics = GlassEngineSettings.read(it.newEngine, read)
+            if (material == Material.NEW_ENGINE) optics else {
+                val radius = ShadeGlassSettings.Parameter.RADIUS
+                optics.copy(radius = read(it.key(radius), radius.default).coerceIn(radius.range),
+                    power = values[Parameter.REFRACTION.ordinal], edgeLight = values[Parameter.SHINE.ordinal])
+            }
         }
-        return Profile(values, flag(surface.white), flag(surface.tilt), material, optics)
+        val dispersion = panel?.let {
+            val parameter = ShadeGlassSettings.Parameter.DISPERSION_STRENGTH
+            read(it.key(parameter), parameter.default).coerceIn(parameter.range)
+        } ?: 0
+        return Profile(values, flag(surface.white), flag(surface.tilt), material, optics, dispersion)
     }
 }

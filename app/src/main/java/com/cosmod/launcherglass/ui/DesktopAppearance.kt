@@ -182,9 +182,11 @@ internal object DesktopAppearance {
         }
 
         if (settings.getBoolean(widgetSection, true)) {
-            settings.putBoolean(Keys.KEY_PHOTO_WIDGET_BLUR, !frosted)
-            if (frosted) applyFrosted(settings, Keys.KEY_PHOTO_WIDGET_MATERIAL, GlassEngineSettings.WIDGETS)
-            else settings.putInt(Keys.KEY_PHOTO_WIDGET_MATERIAL, 1)
+            settings.putBoolean(Keys.KEY_PHOTO_WIDGET_BLUR, true)
+            if (frosted) {
+                applyFrosted(settings, Keys.KEY_PHOTO_WIDGET_MATERIAL, GlassEngineSettings.WIDGETS)
+                settings.putInt(WidgetSettings.RADIUS, 0)
+            } else settings.putInt(Keys.KEY_PHOTO_WIDGET_MATERIAL, 1)
             settings.putBoolean(Keys.KEY_PHOTO_WIDGET_TINT, !transparent)
             settings.putBoolean(WidgetSettings.WALLPAPER_TINT, wallpaper)
             settings.putInt(WidgetSettings.HUE, hue)
