@@ -61,12 +61,11 @@ internal object DrawerGlass {
 
     private class CategoryContract(
         val circle: Field,
-        val blurDrawable: Field,
-        val blurBounds: Field,
-        val tablet: Field,
-        val iconWidth: Field,
-        val startPadding: Field,
-        val columns: Method,
+        val blurDrawable: Field?,
+        val blurBounds: Field?,
+        val tablet: Field?,
+        val iconWidth: Field?,
+        val columns: Method?,
         val padding: Method,
         val radius: Method,
     )
@@ -112,14 +111,14 @@ internal object DrawerGlass {
             val category = loader.loadClass("com.android.launcher3.allapps.OplusCategoryIconContainer")
             val dimensions = loader.loadClass("com.android.launcher3.allapps.CategoryIconDimenManager")
             fun field(name: String) = category.getDeclaredField(name).apply { isAccessible = true }
+            fun optionalField(name: String) = runCatching { field(name) }.getOrNull()
             val access = CategoryContract(
                 field("mNeedCircleBg"),
-                field("mBlurDrawable"),
-                field("mBlurRect"),
-                field("mIsSupportNewTabletLayout"),
-                field("mIconWidth"),
-                field("mStartPadding"),
-                category.getDeclaredMethod("getColumn").apply { isAccessible = true },
+                optionalField("mBlurDrawable"),
+                optionalField("mBlurRect"),
+                optionalField("mIsSupportNewTabletLayout"),
+                optionalField("mIconWidth"),
+                runCatching { category.getDeclaredMethod("getColumn").apply { isAccessible = true } }.getOrNull(),
                 dimensions.getDeclaredMethod("getCategoryFolderPaddingStart", Resources::class.java),
                 dimensions.getDeclaredMethod("getCategoryBgRadius", Resources::class.java),
             )
@@ -157,14 +156,14 @@ internal object DrawerGlass {
         if (view.width <= 0 || view.height <= 0 || !view.isAttachedToWindow) return false
         val card = cards.getOrPut(view, ::Card)
         val circle = access.circle.getBoolean(view)
-        val tablet = !circle && access.tablet.getBoolean(view)
-        val native = access.blurDrawable.get(view) as? Drawable
-        val nativeBounds = (access.blurBounds.get(view) as? Rect)?.takeIf { native != null && !it.isEmpty }
-        val inset = if (nativeBounds != null) nativeBounds.left.toFloat() else if (tablet) {
+        val tablet = !circle && access.tablet?.getBoolean(view) == true
+        val native = access.blurDrawable?.get(view) as? Drawable
+        val nativeBounds = (access.blurBounds?.get(view) as? Rect)?.takeIf { native != null && !it.isEmpty }
+        val inset = if (nativeBounds != null) nativeBounds.left.toFloat() else if (tablet &&
+            access.columns != null && access.iconWidth != null
+        ) {
             val columns = (access.columns.invoke(view) as Number).toInt()
-            val pad = (view.width - access.iconWidth.getInt(view) * columns - view.paddingStart * 2) / 2
-            access.startPadding.setInt(view, pad)
-            pad.toFloat()
+            ((view.width - access.iconWidth.getInt(view) * columns - view.paddingStart * 2) / 2f).coerceAtLeast(0f)
         } else {
             (access.padding.invoke(null, view.resources) as Number).toInt() / 2f
         }
@@ -235,7 +234,7 @@ internal object DrawerGlass {
         val saved = canvas.save()
         try {
             canvas.translate(inset, localTop)
-            paint.alpha = 80
+            paint.alpha = 198
             canvas.drawPath(card.silhouette, paint)
             if (style.opacity > 0) {
                 val night = view.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==

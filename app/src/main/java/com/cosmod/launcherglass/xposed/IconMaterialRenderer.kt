@@ -451,7 +451,7 @@ object IconMaterialRenderer {
         val trackPosition = binding?.foreign == false && canvas.isHardwareAccelerated && PrefsHelper.gpuEffects
         // The stock drawer already composites its background. Blend the masked
         // icon plate over it without sampling through another compositor layer.
-        val drawerPlate = drawer && PrefsHelper.blurEnabled && !style.folderBackdrop
+        val drawerPlate = drawer && PrefsHelper.iconBackdropBlurEnabled && !style.folderBackdrop
         val hasWallpaper = wallpaper != null && (source != null || trackPosition) && !style.folderBackdrop
         val blurred = drawerPlate || folderSample || hasWallpaper
         val surfaceTint=SurfaceTints.get(style.surfaceScope)

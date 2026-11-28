@@ -22,6 +22,19 @@ class DesktopAppearanceTest {
     }
 
     @Test
+    fun darkModeUsesBlurOnlyWhenFrostedIsSelected() {
+        val dark = clear.selectMode(Mode.DARK)
+        assertFalse(dark.usesIconBlur)
+        val frosted = dark.copy(frostedBackdrop = true)
+        assertTrue(frosted.usesIconBlur)
+        for (mode in listOf(Mode.CLEAR, Mode.TINTED)) {
+            val next = frosted.selectMode(mode)
+            assertTrue(next.usesIconBlur)
+            assertFalse(next.frostedBackdrop)
+        }
+    }
+
+    @Test
     fun lightClearStyleUsesSubtleNeutralLiftAndDarkKeepsTint() {
         val dark = clear.copy(theme = Theme.DARK)
         val auto = clear.copy(theme = Theme.AUTO)

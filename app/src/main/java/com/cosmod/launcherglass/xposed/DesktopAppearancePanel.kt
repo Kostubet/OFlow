@@ -332,10 +332,16 @@ internal object DesktopAppearancePanel {
             setPadding(dp(14), dp(7), dp(14), dp(13))
         }
         val header = FrameLayout(host).apply { clipChildren = false; clipToPadding = false }
+        val titleLayout = FrameLayout.LayoutParams(-1, -1).apply {
+            marginStart = dp(50)
+            marginEnd = dp(if (profile.canBlurBackdrop) 98 else 50)
+        }
         header.addView(label(resources.text("title"), 16f).apply {
             typeface = Typeface.DEFAULT_BOLD
             isAccessibilityHeading = true
-        }, FrameLayout.LayoutParams(-1, -1).apply { marginStart = dp(52); marginEnd = dp(52) })
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }, titleLayout)
         lateinit var shadeButton: View
         shadeButton = appearanceButton(resources.icon("ic_nav_light"), "dim_wallpaper", filled = true) {
             darken = !darken
@@ -352,6 +358,14 @@ internal object DesktopAppearancePanel {
         }
         sizeButton.isSelected = large
         header.addView(sizeButton, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.END or Gravity.CENTER_VERTICAL))
+        lateinit var blurButton: View
+        blurButton = appearanceButton(resources.icon("ic_nav_glass"), "icon_blur_toggle", filled = true) {
+            profile = profile.copy(frostedBackdrop = !profile.frostedBackdrop)
+            blurButton.isSelected = profile.frostedBackdrop
+            save(DesktopAppearance.FROSTED_BACKDROP to if (profile.frostedBackdrop) 1 else 0)
+        }
+        header.addView(blurButton, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.END or Gravity.CENTER_VERTICAL)
+            .apply { marginEnd = dp(50) })
         body.addView(header, LinearLayout.LayoutParams(-1, dp(47)))
 
         val samples = linkedMapOf<Mode, Choice>()
@@ -483,6 +497,13 @@ internal object DesktopAppearancePanel {
             heightMotion?.removeAllListeners()
             heightMotion?.cancel()
             val choices = profile.themeChoices
+            val blurVisibility = if (profile.canBlurBackdrop) View.VISIBLE else View.GONE
+            if (blurButton.visibility != blurVisibility) {
+                blurButton.visibility = blurVisibility
+                titleLayout.marginEnd = dp(if (profile.canBlurBackdrop) 98 else 50)
+                header.requestLayout()
+            }
+            blurButton.isSelected = profile.frostedBackdrop
             updateTheme(choices)
             val oldColor = displayedColor
             val oldTheme = displayedTheme
@@ -627,6 +648,7 @@ internal object DesktopAppearancePanel {
                         updateLayout()
                         updateSamples()
                         save(DesktopAppearance.MODE to mode.ordinal, DesktopAppearance.THEME to profile.theme.ordinal,
+                            DesktopAppearance.FROSTED_BACKDROP to 0,
                             delay = 36L)
                     } else {
                         NativeFluxIconStyle.request(app)
@@ -929,6 +951,7 @@ internal object DesktopAppearancePanel {
                 updateSamples()
                 updateLayout()
                 save(DesktopAppearance.MODE to profile.mode.ordinal, DesktopAppearance.THEME to profile.theme.ordinal,
+                    DesktopAppearance.FROSTED_BACKDROP to if (profile.frostedBackdrop) 1 else 0,
                     DesktopAppearance.COLOR_SOURCE to ColorSource.MANUAL.ordinal,
                     DesktopAppearance.HUE to pickedHue, DesktopAppearance.SATURATION to pickedSaturation)
                 hidePicker()

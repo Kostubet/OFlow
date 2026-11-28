@@ -192,6 +192,7 @@ internal object FolderMaterialHook {
         private var logged=false
         private val cachedBounds=Rect()
         private val cachedPath=Path()
+        private val platePaint=Paint(Paint.ANTI_ALIAS_FLAG)
         private var cachedRadius=Float.NaN
         private var cachedInfo:Any?=null
         private var cachedSpanX=0
@@ -214,7 +215,7 @@ internal object FolderMaterialHook {
             val radius = layout.radius
             // The live workspace remains behind the material as the folder expands.
             val plateAlpha = if (showWorkspaceThroughGlass) 139 else 255
-            val opacity = (progress * plateAlpha).toInt()
+            val opacity = (plateAlpha * progress * (2f - progress)).toInt()
             val save = canvas.save()
             try {
                 canvas.clipPath(layout.clipPath)
@@ -223,9 +224,12 @@ internal object FolderMaterialHook {
                 canvas.translate(-panel.left.toFloat(), -panel.top.toFloat())
                 val drawn = SurfaceMaterial.draw(canvas, panel, root, this, radius,
                     alpha=opacity, style=materialStyle, local=footprint, allowLift=false)
-                if (!drawn && materialStyle.openFolderBackdrop) {
-                    SurfaceMaterial.draw(canvas, panel, root, this, radius,
-                        alpha=opacity, style=style(root), local=footprint, allowLift=false)
+                if (!drawn) {
+                    val color = materialStyle.plateColor ?: PrefsHelper.iconPalette.background
+                    platePaint.color = color
+                    platePaint.alpha = opacity * materialStyle.opacity.coerceIn(0, 100) / 100
+                    canvas.drawRoundRect(panel.left.toFloat(), panel.top.toFloat(),
+                        panel.right.toFloat(), panel.bottom.toFloat(), radius, radius, platePaint)
                 }
             } finally { canvas.restoreToCount(save) }
         }
@@ -245,8 +249,7 @@ internal object FolderMaterialHook {
             val active = if (openPanel) openGlassEnabled() else enabled(source.get())
             if(!active) {fallback?.bounds=bounds;fallback?.draw(canvas);return}
             if(openPanel && view is ImageView &&
-                plateHosts[view]?.get()?.let(openPlates::get)?.active == true &&
-                WallpaperHelper.getFolderWallpaper(view.context)!=null)return
+                plateHosts[view]?.get()?.let(openPlates::get)?.active == true)return
             if(opacity==0)return
             val native=owner?.get()
             val old=fallback?.bounds?.let(::Rect)
@@ -389,8 +392,10 @@ internal object FolderMaterialHook {
         if (!plate.presentation.prepare(root)) return
         val target = if (opening) 1f else 0f
         val start = plate.material.progress
-        val baseDuration = if (opening) 425 else 325
-        val duration = (baseDuration * kotlin.math.abs(target - start)).toLong().coerceAtLeast(90L)
+        val baseDuration = if (opening) 260L else 225L
+        val stockDuration = nativeMotion.totalDuration - nativeMotion.startDelay
+        val duration = (baseDuration * kotlin.math.abs(target - start)).toLong().coerceAtLeast(1L)
+            .let { if (stockDuration in 80L..600L) minOf(it, stockDuration) else it }
         val materialMotion = ValueAnimator.ofFloat(start, target).apply {
             this.duration = duration
             interpolator = android.animation.TimeInterpolator(FolderPresentation::ease)
@@ -405,7 +410,10 @@ internal object FolderMaterialHook {
         }
         // The launcher owns the live icon views, their springs and its folder lifecycle.
         nativeMotion.addListener(object : AnimatorListenerAdapter() {
+            private var cancelled = false
+
             override fun onAnimationStart(animation: Animator) {
+                cancelled = false
                 plate.phase?.cancel()
                 plate.phase = materialMotion
                 plate.active = true
@@ -418,11 +426,13 @@ internal object FolderMaterialHook {
             }
 
             override fun onAnimationCancel(animation: Animator) {
+                cancelled = true
                 if (plate.phase === materialMotion) materialMotion.cancel()
                 clearPreview(animation)
             }
 
             override fun onAnimationEnd(animation: Animator) {
+                if (!cancelled && plate.active && plate.phase === materialMotion) materialMotion.end()
                 clearPreview(animation)
             }
 

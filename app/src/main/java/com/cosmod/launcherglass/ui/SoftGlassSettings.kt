@@ -30,10 +30,17 @@ internal object SoftGlassSettings {
         val tilt = prefix + "tilt"
         val material = prefix + "material"
         val supportsMaterials get() = this != LOCK
+        val newEngineScope get() = when (this) {
+            CONTROL -> ShadeGlassSettings.Panel.CONTROL.newEngine
+            SHADE -> ShadeGlassSettings.Panel.NOTIFICATIONS.newEngine
+            else -> null
+        }
         fun key(parameter: Parameter) = prefix + parameter.id
         fun material(id: Int) = if (supportsMaterials) Material.fromId(id) else Material.SOFT_LIGHT
         fun keys() = listOf(enabled, white, tilt) + Parameter.entries.map(::key) +
-            listOf(material).filter { supportsMaterials }
+            listOf(material).filter { supportsMaterials } + newEngineScope?.let { scope ->
+                GlassEngineSettings.integers.keys.filter { it.startsWith("${scope}_") }
+            }.orEmpty()
     }
 
     enum class Parameter(val id: String, val title: Int, val range: IntRange = 0..300, val default: Int = 100) {
@@ -63,7 +70,7 @@ internal object SoftGlassSettings {
     fun range(key: String) = keys[key]?.range ?: (0..Material.entries.last().id).takeIf { key in materials }
 
     data class Profile(val values: List<Int>, val white: Boolean, val tilt: Boolean,
-        val material: Material = Material.SOFT_LIGHT) {
+        val material: Material = Material.SOFT_LIGHT, val optics: GlassEngineSettings.Optics? = null) {
         fun value(parameter: Parameter) = values[parameter.ordinal]
         operator fun get(parameter: Parameter) = value(parameter) / 100f
     }
@@ -71,9 +78,16 @@ internal object SoftGlassSettings {
     fun read(bundle: Bundle, surface: Surface): Profile? {
         if (!bundle.getBoolean(SettingsProvider.KEY_ENABLED) || !bundle.getBoolean(surface.enabled) ||
             !bundle.getBoolean(FeatureSections.key(surface.section), true)) return null
-        val values = Parameter.entries.map { bundle.getInt(surface.key(it), it.default).coerceIn(it.range) }
-        if (values[Parameter.STRENGTH.ordinal] == 0) return null
-        return Profile(values, bundle.getBoolean(surface.white), bundle.getBoolean(surface.tilt),
-            surface.material(bundle.getInt(surface.material)))
+        return profile(surface, bundle::getInt) { bundle.getBoolean(it) }
+            .takeIf { it.value(Parameter.STRENGTH) > 0 }
+    }
+
+    fun profile(surface: Surface, read: (String, Int) -> Int, flag: (String) -> Boolean): Profile {
+        val values = Parameter.entries.map { read(surface.key(it), it.default).coerceIn(it.range) }
+        val material = surface.material(read(surface.material, Material.SOFT_LIGHT.id))
+        val optics = surface.newEngineScope?.takeIf { material == Material.NEW_ENGINE }?.let {
+            GlassEngineSettings.read(it, read)
+        }
+        return Profile(values, flag(surface.white), flag(surface.tilt), material, optics)
     }
 }

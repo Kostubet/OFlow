@@ -27,7 +27,7 @@ internal object DesktopAppearanceTransition {
     private val main = Handler(Looper.getMainLooper())
     private val curve = PathInterpolator(.25f, .10f, .22f, 1f)
     private val visualKeys = setOf(
-        DesktopAppearance.MODE, DesktopAppearance.THEME, DesktopAppearance.COLOR_SOURCE,
+        DesktopAppearance.MODE, DesktopAppearance.THEME, DesktopAppearance.COLOR_SOURCE, DesktopAppearance.FROSTED_BACKDROP,
         DesktopAppearance.HUE, DesktopAppearance.SATURATION, DesktopAppearance.TINT_TRANSPARENCY,
         DesktopAppearance.DARK_LOGO_HUE, DesktopAppearance.DARK_LOGO_SATURATION,
     )

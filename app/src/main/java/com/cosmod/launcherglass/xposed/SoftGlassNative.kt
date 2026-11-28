@@ -199,7 +199,8 @@ internal object SoftGlassNative {
             "Soft Glass: profiles=${profiles.keys}, slider=${sliderMaterial?.diagnostics()}"
 
         private fun tracksTilt(profile: Profile) = profile.material.hasLens && profile.tilt && profile[P.RESPONSE] > 0f &&
-            profile[P.SHINE] > 0f && profile[P.WIDTH] > 0f
+            (profile.optics?.edgeLight?.let { it > 0 } ?: (profile[P.SHINE] > 0f &&
+                (profile.material != SoftGlassSettings.Material.SOFT_LIGHT || profile[P.WIDTH] > 0f)))
 
         fun activityUniforms(plate: SoftGlassShader.Plate, view: View): Boolean {
             val profile = profiles[Surface.LOCK] ?: return false

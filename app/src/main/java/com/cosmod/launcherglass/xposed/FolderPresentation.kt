@@ -70,7 +70,7 @@ internal class FolderPresentation(
         val columns = ((NativeIconAccess.field(content, "mGridCountX") as? Number)?.toInt() ?: 3).coerceAtLeast(1)
         val rows = ((NativeIconAccess.field(content, "mGridCountY") as? Number)?.toInt() ?: 3).coerceAtLeast(3)
         val gridWidth = columns * cellWidth
-        val pagerScale = minOf(width * .94f / gridWidth, height * .88f / (rows * cellHeight), 1.12f)
+        val pagerScale = gridScale(width, height, gridWidth, rows * cellHeight)
         pagerVisibleWidth = minOf(width.toFloat(), gridWidth * pagerScale + width * .06f)
         // Page offsets repeat across the horizontal strip. Use the strip's
         // stable inset so a swipe never moves the panel or its visible aperture.
@@ -167,8 +167,11 @@ internal class FolderPresentation(
     companion object {
         fun ease(progress: Float): Float {
             val t = progress.coerceIn(0f, 1f)
-            return t * t * t * (t * (t * 6f - 15f) + 10f)
+            return t * t * (3f - 2f * t)
         }
+
+        fun gridScale(width: Int, height: Int, gridWidth: Float, gridHeight: Float): Float =
+            minOf(width * .96f / gridWidth, height * .91f / gridHeight)
 
         fun create(folder: View, root: View): FolderPresentation? {
             val pager = NativeIconAccess.field(folder, "mContent") as? ViewGroup ?: return null

@@ -1641,10 +1641,7 @@ class MainActivity : AppCompatActivity() {
         val preview = ShadeGlassPreview(this, panel, darkUi,
             backdrop.takeIf { panel == ShadeGlassSettings.Panel.CONTROL }) {
             if (!sectionEnabled() || !bool(surface.enabled)) null
-            else SoftGlassSettings.Profile(SoftGlassSettings.Parameter.entries.map { parameter ->
-                val key = surface.key(parameter)
-                previewDraft[key] ?: number(key)
-            }, bool(surface.white), bool(surface.tilt), surface.material(number(surface.material)))
+            else SoftGlassSettings.profile(surface, { key, _ -> previewDraft[key] ?: number(key) }, ::bool)
         }
         shadePreview = preview
         add(pageBody, text(getString(R.string.shade_glass_preview),16f), bottom=5)
@@ -2175,6 +2172,25 @@ class MainActivity : AppCompatActivity() {
                 SoftGlassSettings.Material.entries.map { getString(it.title) }, allowed = active)
         }
         val lens = { surface.material(if (surface.supportsMaterials) number(surface.material) else 0).hasLens }
+        val scope = surface.newEngineScope
+        val newEngine = { scope != null && surface.material(number(surface.material)) == SoftGlassSettings.Material.NEW_ENGINE }
+        if (scope != null) {
+            val engine = column()
+            val enabled = { active() && newEngine() }
+            val key = { parameter: GlassEngineSettings.Parameter -> GlassEngineSettings.key(scope, parameter) }
+            addGlassBlur(engine, key(GlassEngineSettings.Parameter.BLUR_RADIUS),
+                GlassEngineSettings.blurOpacityKey(scope), GlassEngineSettings.Parameter.BLUR_RADIUS.max, enabled)
+            val height = GlassEngineSettings.Parameter.LENS_HEIGHT
+            add(engine, slider(getString(R.string.glass_lens_height), key(height), 0, height.max, "%",
+                getString(R.string.glass_lens_height_hint)).also { gate(it, enabled) })
+            val brightness = GlassEngineSettings.Parameter.BACKDROP_BRIGHTNESS
+            add(engine, slider(getString(R.string.glass_backdrop_brightness), key(brightness), 0, brightness.max, "%")
+                .also { gate(it, enabled) })
+            newEngineOptics(engine, scope, enabled) { true }
+            val details = SettingsAccordion(engine, newEngine())
+            add(controls, details)
+            refreshers.add { details.setOpen(newEngine(), canAnimate()) }
+        }
         if (surface == SoftGlassSettings.Surface.CONTROL) {
             divider(controls)
             add(controls, switchRow(getString(R.string.soft_glass_keep_white), surface.white).also { gate(it, active) })
@@ -2186,13 +2202,24 @@ class MainActivity : AppCompatActivity() {
                     gate(it) { active() && lens() }
                 })
             }
-            divider(controls)
             val unit = if (parameter == SoftGlassSettings.Parameter.ANGLE) "°" else "%"
-            add(controls, slider(getString(parameter.title), surface.key(parameter), parameter.range.first,
+            val row = slider(getString(parameter.title), surface.key(parameter), parameter.range.first,
                 parameter.range.last, unit).also {
                     gate(it) { active() && (!parameter.lensOnly || lens()) &&
                         (parameter != SoftGlassSettings.Parameter.RESPONSE || bool(surface.tilt)) }
-                })
+                }
+            if (scope != null && parameter in setOf(SoftGlassSettings.Parameter.BLUR, SoftGlassSettings.Parameter.WIDTH,
+                    SoftGlassSettings.Parameter.SHINE, SoftGlassSettings.Parameter.REFRACTION, SoftGlassSettings.Parameter.EXPOSURE)) {
+                val legacy = column()
+                divider(legacy)
+                add(legacy, row)
+                val details = SettingsAccordion(legacy, !newEngine())
+                add(controls, details)
+                refreshers.add { details.setOpen(!newEngine(), canAnimate()) }
+            } else {
+                divider(controls)
+                add(controls, row)
+            }
         }
         accordionCard(body, title, controls)
     }
@@ -2511,8 +2538,19 @@ class MainActivity : AppCompatActivity() {
             add(colors ?: parent,slider(getString(R.string.glass_backdrop_brightness),GlassEngineSettings.key(engineKey,brightness),
                 0,brightness.max,"%").apply {gate(this,allowed)})
         }
-        val advanced=column()
         if(Build.VERSION.SDK_INT<33)return
+        newEngineOptics(parent, engineKey, allowed) { selected() == labels.lastIndex - 1 }
+        val softControls = column()
+        add(softControls, slider(getString(R.string.soft_glass_width),
+            GlassEngineSettings.softWidthKey(engineKey), 0, GlassEngineSettings.SOFT_WIDTH_MAX, "%"))
+        val softDetails = SettingsAccordion(softControls, selected() == labels.lastIndex)
+        add(parent, softDetails, bottom=4)
+        gate(softControls, allowed)
+        refreshers.add { softDetails.setOpen(selected() == labels.lastIndex, canAnimate()) }
+    }
+
+    private fun newEngineOptics(parent: LinearLayout, engineKey: String, allowed: () -> Boolean, shown: () -> Boolean) {
+        val advanced = column()
         add(advanced,text(getString(R.string.glass_optics_group),14f,true),bottom=4)
         val opticalControls=listOf(
             GlassEngineSettings.Parameter.POWER to R.string.glass_engine_power,
@@ -2522,21 +2560,10 @@ class MainActivity : AppCompatActivity() {
             add(advanced,slider(getString(label),GlassEngineSettings.key(engineKey,parameter),
                 0,parameter.max,"%"))
         }
-        val details=SettingsAccordion(advanced,selected()==labels.lastIndex - 1)
+        val details=SettingsAccordion(advanced,shown())
         add(parent,details,bottom=4)
         gate(advanced,allowed)
-        refreshers.add {
-            val newEngine=selected()==labels.lastIndex - 1
-            val animate=canAnimate()
-            details.setOpen(newEngine,animate)
-        }
-        val softControls = column()
-        add(softControls, slider(getString(R.string.soft_glass_width),
-            GlassEngineSettings.softWidthKey(engineKey), 0, GlassEngineSettings.SOFT_WIDTH_MAX, "%"))
-        val softDetails = SettingsAccordion(softControls, selected() == labels.lastIndex)
-        add(parent, softDetails, bottom=4)
-        gate(softControls, allowed)
-        refreshers.add { softDetails.setOpen(selected() == labels.lastIndex, canAnimate()) }
+        refreshers.add { details.setOpen(shown(), canAnimate()) }
     }
 
     private fun addGlassBlur(parent:LinearLayout,radius:String,opacity:String,max:Int,allowed:()->Boolean,

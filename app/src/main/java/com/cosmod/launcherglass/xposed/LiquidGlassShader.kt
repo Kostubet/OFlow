@@ -140,7 +140,8 @@ internal class LiquidGlassShader private constructor(private val shader:RuntimeS
                 float2 halfSize=size*.5;
                 float2 p=xy-halfSize;
                 float edge=min(size.x,size.y);
-                float bevel=max(1.0,edge*clamp(bevelWidth*1.9,.035,.45));
+                float bevel=edge*engineOptics.y*.49;
+                if(bevel<.001)return float2(0.0);
                 float distance=-kyantSd(p,halfSize,radius);
                 if(distance>=bevel)return float2(0.0);
                 float roll=kyantCircularProfile(1.0-max(0.0,distance)/bevel);
@@ -154,7 +155,7 @@ internal class LiquidGlassShader private constructor(private val shader:RuntimeS
                 float2 halfSize=size*.5;
                 float2 p=xy-halfSize;
                 float d=kyantSd(p,halfSize,radius);
-                float width=max(.7,min(size.x,size.y)*(.008+.055*engineOptics.y));
+                float width=max(.7,min(size.x,size.y)*.027);
                 float edge=1.0-smoothstep(0.0,width,-d);
                 float2 normal=lensNormal(p,halfSize,min(radius*1.5,min(halfSize.x,halfSize.y)));
                 float glint=kyantDirectionalHighlight(normal,1.36,1.25)*edge*engineOptics.z*.36;

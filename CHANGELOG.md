@@ -4,6 +4,13 @@
 
 ## Русский
 
+### Сборка 490
+
+- Страницы открытой папки используют сетку 3×3. Иконки занимают больше места внутри стекла, а переход начинается и заканчивается вместе со штатной анимацией папки.
+- Новый движок в центре управления и центре уведомлений получил настройки оптики и размытия из раздела иконок. Ширина преломления и блик регулируются отдельно.
+- Обновлена отрисовка стекла в «Категориях» и совместимость настроек панели громкости с вариантами системного ползунка.
+- Стиль «Тёмные» выключает размытие иконок и виджетов. Кнопка в «Оформлении» включает Frosted для подложек иконок.
+
 ### Сборка 489
 
 - На странице открытой папки помещается до девяти приложений. Иконки крупнее, остальные приложения переходят на следующие страницы.
@@ -453,6 +460,13 @@
 - Основная конфигурация разработки — **OnePlus 13, ColorOS 17**. Набор системных эффектов зависит от версии System UI и лаунчера. Стекло обеих шторок рассчитано на ColorOS 17. Для его работы включите **System UI** в области LSPosed, а для стекла иконок выберите **Flux** в ColorOS. [Инструкция по установке](https://github.com/Kostubet/CPI-Kostubet-Edition/blob/main/INSTALL.md#русский)
 
 ## English
+
+### Build 490
+
+- Open folders use a 3×3 grid with larger icons. The glass transition follows the native folder animation.
+- The new engine in Control Center and Notification Center uses the icon section’s optics and blur settings. Refraction width and highlights are independent.
+- Improved category glass rendering and compatibility with native volume slider variants.
+- Dark appearance disables icon and widget blur. An Appearance button enables Frosted icon backgrounds.
 
 ### Build 489
 

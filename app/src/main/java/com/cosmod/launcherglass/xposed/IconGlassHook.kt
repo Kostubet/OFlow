@@ -155,7 +155,7 @@ object IconGlassHook {
     }
     internal fun recoverDiscardedIcons(root:View):Int {
         var recovered=0
-        val wallpaper=if(pendingIconBackdrops.isNotEmpty() && PrefsHelper.blurEnabled)
+        val wallpaper=if(pendingIconBackdrops.isNotEmpty() && PrefsHelper.iconBackdropBlurEnabled)
             WallpaperHelper.getBlurredWallpaper(appContext)else null
         val visible=Rect()
         val observer=root.viewTreeObserver
@@ -355,7 +355,7 @@ object IconGlassHook {
         // Icon config resets may clear drawable associations while native
         // RenderNodes keep their display lists. Keep view registration separate
         // so the next live tick can force those lists to be recorded again.
-        val wallpaper=if(PrefsHelper.blurEnabled)WallpaperHelper.getBlurredWallpaper(appContext)else null
+        val wallpaper=if(PrefsHelper.iconBackdropBlurEnabled)WallpaperHelper.getBlurredWallpaper(appContext)else null
         val location=IntArray(2)
         val visible=Rect()
         val world=Matrix()
@@ -744,7 +744,7 @@ object IconGlassHook {
             else -> parts.bgColor
         }
         val plateOpacity = PrefsHelper.bgOpacity
-        val folderBackdrop=PrefsHelper.folderIconsBlurEnabled &&
+        val folderBackdrop=PrefsHelper.iconBackdropBlurEnabled && PrefsHelper.folderIconsBlurEnabled &&
             (binding?.view?.let(FolderMaterialHook::ownsBackdrop)==true || a?.openFolder==true)
         val style=GlassStyle.icons().copy(folderBackdrop=folderBackdrop)
         val lighterDrawer=drawer && com.cosmod.launcherglass.util.PerformancePolicy.lightDrawer
@@ -777,7 +777,7 @@ object IconGlassHook {
         else GlyphMaterialRenderer.draw(canvas, bounds, glyph, paint)
     }
 
-    private fun samplesWallpaper(a:Anchor?):Boolean = a?.drawer!=true && PrefsHelper.blurEnabled &&
+    private fun samplesWallpaper(a:Anchor?):Boolean = a?.drawer!=true && PrefsHelper.iconBackdropBlurEnabled &&
         (a?.folder!=true || PrefsHelper.folderIconsBlurEnabled) && a?.openFolder!=true
 
     private fun wallpaper(a:Anchor?):Bitmap? =
@@ -1155,7 +1155,7 @@ object IconGlassHook {
         XposedHelpers.findClassIfExists("com.android.launcher3.folder.PreviewItemManager",loader)?.let {manager->
             ModuleHooks.hookAllMethods(manager,"drawCache",object:XC_MethodHook(){
                 override fun beforeHookedMethod(param:MethodHookParam){
-                    if(!PrefsHelper.enabled || !PrefsHelper.blurEnabled)return
+                    if(!PrefsHelper.enabled || !PrefsHelper.iconBackdropBlurEnabled)return
                     val owner=NativeIconAccess.field(param.thisObject,"mIcon") as? View ?: return
                     if(NativeIconAccess.field(owner,"mIsScrolling")==true || FolderMaterialHook.isAnimatingPreview(owner))
                         param.result=false

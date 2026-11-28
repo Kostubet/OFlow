@@ -70,7 +70,6 @@ internal object VolumeGlass {
         private val background=owner.getDeclaredField("mBackgroundRect").apply {isAccessible=true}
         private val progress=owner.getDeclaredField("mProgressRect").apply {isAccessible=true}
         private val corner=owner.getDeclaredField("mCurBackgroundRadius").apply {isAccessible=true}
-        val blur=runCatching {LegacyBlur(type)}.getOrNull()
 
         fun read(view:View,plate:Plate) {
             plate.track.set(background.get(view) as Rect)
@@ -80,7 +79,9 @@ internal object VolumeGlass {
     }
 
     private class LegacyBlur(type:Class<*>) {
-        private val drawable=type.getDeclaredMethod("getBackgroundBlurDrawable").apply {isAccessible=true}
+        private val drawable=generateSequence<Class<*>>(type) { it.superclass }.firstNotNullOf { owner ->
+            runCatching { owner.getDeclaredMethod("getBackgroundBlurDrawable").apply { isAccessible=true } }.getOrNull()
+        }
         private val radius=drawable.returnType.getDeclaredField("mBlurRadius").apply {isAccessible=true}
         private val setter=drawable.returnType.getMethod("setBlurRadius",Int::class.javaPrimitiveType)
 
@@ -165,15 +166,15 @@ internal object VolumeGlass {
         runCatching {
             val type=XposedHelpers.findClass(TYPE,loader)
             val modernDraw=runCatching {type.getDeclaredMethod("onDraw",Canvas::class.java)}.getOrNull()
-            val legacy=if(modernDraw==null)LegacyTrack(type) else null
+            val track=runCatching {type.getDeclaredMethod("copyBackgroundRect",Rect::class.java).apply {isAccessible=true}}.getOrNull()
+            val progress=runCatching {type.getDeclaredMethod("copyProgressRect",Rect::class.java).apply {isAccessible=true}}.getOrNull()
+            val legacy=if(modernDraw==null || track==null || progress==null)LegacyTrack(type) else null
             val onDraw=modernDraw ?: checkNotNull(legacy).onDraw
-            val track=modernDraw?.let {type.getDeclaredMethod("copyBackgroundRect",Rect::class.java).apply {isAccessible=true}}
-            val progress=modernDraw?.let {type.getDeclaredMethod("copyProgressRect",Rect::class.java).apply {isAccessible=true}}
-            val apply=modernDraw?.let {
+            val apply=runCatching {
                 type.getDeclaredMethod("applyBarBlurRadiusPx",Int::class.javaPrimitiveType).apply {isAccessible=true}
-            }
+            }.getOrNull()
             setBlur=apply
-            legacyBlur=legacy?.blur
+            legacyBlur=if(apply==null)runCatching {LegacyBlur(type)}.getOrNull() else null
             // The OEM derives the full portrait container and touch geometry from
             // this resource. Scale the layout input, never just stretch the paint.
             heightIds.clear()
@@ -220,29 +221,30 @@ internal object VolumeGlass {
                         val plate=targets.getOrPut(view){Plate()}
                         if(legacy!=null){
                             legacy.read(view,plate)
-                            if(plate.track.isEmpty)return
-                            legacy.blur?.update(view,plate)
                         }else{
                             track?.invoke(view,plate.track)
-                            if(plate.track.isEmpty)return
                             progress?.invoke(view,plate.progress)
                             plate.corner=(NativeIconAccess.call(view,"getCurBackgroundRadius") as? Float)
                                 ?: minOf(plate.track.width(),plate.track.height())*.5f
-                            val native=plate.nativeBlur
-                            if(apply!=null && native!=null){
-                                val desired=scaledRadius(view,native)
-                                if(plate.appliedBlur!=desired){
-                                    XposedBridge.invokeOriginalMethod(apply,view,arrayOf(desired))
-                                    plate.appliedBlur=desired
-                                }
+                        }
+                        if(plate.track.isEmpty)return
+                        val native=plate.nativeBlur
+                        if(apply!=null && native!=null){
+                            val desired=scaledRadius(view,native)
+                            if(plate.appliedBlur!=desired){
+                                XposedBridge.invokeOriginalMethod(apply,view,arrayOf(desired))
+                                plate.appliedBlur=desired
                             }
                         }
+                        legacyBlur?.let {blur -> runCatching {blur.update(view,plate)}.onFailure {
+                            GlassLogger.limited("VolumeGlass","blur") {"Native blur control unavailable: "+it.javaClass.simpleName}
+                        }}
                         drawFinish(canvas,view,plate)
                     }.onFailure {GlassLogger.limited("VolumeGlass","draw") {"Native volume retained: "+it.javaClass.simpleName}}
                 }
             })
             GlassLogger.limited("VolumeGlass","binding") {
-                if(legacy!=null)"Using COUI volume track (compositor blur: ${legacy.blur!=null})" else "Using Oplus volume track"
+                if(legacy!=null)"Using COUI volume track (compositor blur: ${apply!=null || legacyBlur!=null})" else "Using Oplus volume track"
             }
         }.onFailure {
             hooks.forEach {it.unhook()}
@@ -256,8 +258,10 @@ internal object VolumeGlass {
 
     private fun scaledRadius(view:View,native:Int):Int {
         val blur=KyantGlassEngine.optics(GlassSurface.VOLUME).blur
-        val dp=(blur.radius(radiusDp.toFloat())*blur.opacity*.01f).toInt().coerceIn(0,32)
-        return (native*dp/14f).toInt().coerceIn(0,(48*view.resources.displayMetrics.density).toInt())
+        val dp=(blur.radius(radiusDp.toFloat())*blur.opacity*.01f).coerceIn(0f,32f)
+        val density=view.resources.displayMetrics.density
+        val scale=if(native>0)native/14f else density
+        return Math.round(dp*scale).coerceIn(0,(48*density).toInt())
     }
 
     private fun drawFinish(canvas:Canvas,view:View,plate:Plate){
@@ -272,7 +276,7 @@ internal object VolumeGlass {
             if(!plate.progress.isEmpty && !canvas.clipOutRect(plate.progress))return
             if(liquid){
                 val frame=AlertBackdrop.volumeFrame(view)
-                val drawn=if(frame!=null){
+                if(frame!=null){
                     AlertGlassLens.render(canvas,view,optics,frame.bitmap,frame.area,rect,nativeRadius,255)
                 }else if(AlertBackdrop.isOnLockscreen()){
                     val wallpaper=LockscreenBackdrop.frame?.images?.entries?.minByOrNull {it.key}?.value
@@ -285,14 +289,18 @@ internal object VolumeGlass {
                         val top=(metrics.heightPixels-height)/2
                         plate.wallpaperArea.set(left,top,left+width,top+height)
                         AlertGlassLens.render(canvas,view,optics,wallpaper,plate.wallpaperArea,rect,nativeRadius,255)
-                    }else false
-                }else false
-                if(drawn){
-                    plate.tint.color=Color.argb((opacity*2.55f).toInt(),20,20,24)
-                    canvas.drawRoundRect(rect,nativeRadius,nativeRadius,plate.tint)
+                    }
                 }
+            }else{
+                SurfaceTints.draw(canvas,rect,nativeRadius,13)
             }
-            if(!liquid)SurfaceTints.draw(canvas,rect,nativeRadius,13)
+            if(opacity>0){
+                val night=view.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
+                    android.content.res.Configuration.UI_MODE_NIGHT_YES
+                val tone=if(night)20 else 246
+                plate.tint.color=Color.argb(Math.round(opacity*2.55f),tone,tone,tone)
+                canvas.drawRoundRect(rect,nativeRadius,nativeRadius,plate.tint)
+            }
             if(brightness!=0){
                 plate.tint.color=if(brightness>0)Color.WHITE else Color.BLACK
                 plate.tint.alpha=kotlin.math.round(kotlin.math.abs(brightness)*2.55f).toInt().coerceIn(0,255)

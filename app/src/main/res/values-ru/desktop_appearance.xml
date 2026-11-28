@@ -18,6 +18,7 @@
     <string name="desktop_appearance_restore_manual">Использовать ручные настройки</string>
     <string name="desktop_appearance_dim_wallpaper">Затемнить обои</string>
     <string name="desktop_appearance_icon_size_toggle">Крупные иконки</string>
+    <string name="desktop_appearance_icon_blur_toggle">Матовое размытие подложек иконок</string>
     <string name="desktop_appearance_pick_color">Выбрать цвет с обоев</string>
     <string name="desktop_appearance_wallpaper_unavailable">Не удалось получить изображение обоев</string>
     <string name="desktop_appearance_dark_always">Всегда</string>

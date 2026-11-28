@@ -31,6 +31,7 @@ object PrefsHelper {
         private set
     @Volatile var bgOpacity: Int = SettingsDefaults.integer(SettingsProvider.KEY_BG_OPACITY)
     @Volatile var blurEnabled: Boolean = SettingsDefaults.boolean(SettingsProvider.KEY_BLUR_ENABLED)
+    @Volatile var iconBackdropBlurEnabled: Boolean = blurEnabled
     @Volatile var colorDepthBits=24
         private set
     @Volatile var colorDepthStage=ColorDepthEffect.FINISHED_PLATE
@@ -63,8 +64,8 @@ object PrefsHelper {
         private set
     val widgetGlassEnabled get()=widgets.enabled
     val dockGlassEnabled get() = enabled && dockStyle > 0
-    internal val shortcutGlassEnabled get() = enabled && blurEnabled && iconsFeatureEnabled
-    val wallpaperEffectsEnabled get()=(blurEnabled && (iconsFeatureEnabled || folderBlurEnabled)) ||
+    internal val shortcutGlassEnabled get() = enabled && iconBackdropBlurEnabled && iconsFeatureEnabled
+    val wallpaperEffectsEnabled get()=(iconBackdropBlurEnabled && iconsFeatureEnabled) || (blurEnabled && folderBlurEnabled) ||
         widgetGlassEnabled || dockGlassEnabled || PageIndicatorGlass.profile.mode>0 || FolderSettings.openStyle!=null
     @Volatile var blurRadius: Int = SettingsDefaults.integer(SettingsProvider.KEY_BLUR_RADIUS)
     @Volatile var blurMode: Int = SettingsDefaults.integer(SettingsProvider.KEY_BLUR_MODE)
@@ -237,7 +238,10 @@ object PrefsHelper {
             val toneEnabled=bundle.getBoolean(SettingsProvider.KEY_BLUR_TONE_ENABLED,true)
             val newBgOpacity = if (toneEnabled)
                 bundle.getInt(SettingsProvider.KEY_BG_OPACITY, SettingsDefaults.integer(SettingsProvider.KEY_BG_OPACITY)).coerceIn(0,100) else 0
-            val newBlurEnabled = bundle.getBoolean(SettingsProvider.KEY_BLUR_ENABLED, SettingsDefaults.boolean(SettingsProvider.KEY_BLUR_ENABLED))
+            val newIconBlurEnabled = bundle.getBoolean(SettingsProvider.KEY_BLUR_ENABLED, SettingsDefaults.boolean(SettingsProvider.KEY_BLUR_ENABLED))
+            val newBlurEnabled = if (appearance.mode == DesktopAppearance.Mode.DARK && !appearance.usesIconBlur)
+                stored.getBoolean(SettingsProvider.KEY_BLUR_ENABLED, SettingsDefaults.boolean(SettingsProvider.KEY_BLUR_ENABLED))
+            else newIconBlurEnabled
             val locationBlurEnabled = bundle.getBoolean(SettingsProvider.KEY_BLUR_LOCATIONS_ENABLED,true)
             val newFolderBlurEnabled = bundle.getBoolean(SettingsProvider.KEY_FOLDER_BLUR_ENABLED, SettingsDefaults.boolean(SettingsProvider.KEY_FOLDER_BLUR_ENABLED))
             val newFolderIconsBlurEnabled=locationBlurEnabled && bundle.getBoolean(SettingsProvider.KEY_FOLDER_ICONS_BLUR_ENABLED,true)
@@ -350,9 +354,9 @@ object PrefsHelper {
 
             val blurRadiusChanged=newBlurRadius!=blurRadius
             val blurModeChanged=newBlurMode!=blurMode
-            val blurEnabledChanged=newBlurEnabled!=blurEnabled
+            val blurEnabledChanged=newBlurEnabled!=blurEnabled || newIconBlurEnabled!=iconBackdropBlurEnabled
             val folderEnabledChanged=newFolderBlurEnabled!=folderBlurEnabled
-            val materialChanged=iconsSectionChanged || classicChanged || iconPlateFinishChanged || accentChanged || edgeChanged || opticsChanged || glassEngineChanged || performanceChanged || backendChanged || newBgOpacity!=bgOpacity || newBlurEnabled!=blurEnabled ||
+            val materialChanged=iconsSectionChanged || classicChanged || iconPlateFinishChanged || accentChanged || edgeChanged || opticsChanged || glassEngineChanged || performanceChanged || backendChanged || newBgOpacity!=bgOpacity || blurEnabledChanged ||
                 newFolderBlurEnabled!=folderBlurEnabled || newFolderIconsBlurEnabled!=folderIconsBlurEnabled ||
                 newIconStroke != iconStroke || newStrokeOpacity != strokeOpacity ||
                 newGradientOpacity != gradientOpacity || glyphOutlineChanged || paletteChanged ||
@@ -370,6 +374,7 @@ object PrefsHelper {
             bgOpacity = newBgOpacity
             desktopLightIconGlass = lightIconGlass
             blurEnabled = newBlurEnabled
+            iconBackdropBlurEnabled = newIconBlurEnabled
             colorDepthBits=newColorDepth
             colorDepthStage=newDepthStage
             disableEdgeOptimization=newDisableEdgeOptimization

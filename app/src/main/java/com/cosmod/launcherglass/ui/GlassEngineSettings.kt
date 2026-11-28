@@ -57,11 +57,10 @@ object GlassEngineSettings {
         (materialScopes + ShadeGlassSettings.Panel.entries.map {it.newEngine}).flatMap {scope->
             Parameter.entries.filter {parameter->
                 when {
-                    parameter==Parameter.BLUR_RADIUS->scope==LARGE_FOLDERS
+                    parameter==Parameter.BLUR_RADIUS->scope==LARGE_FOLDERS || ShadeGlassSettings.Panel.entries.any {it.newEngine==scope}
                     parameter in setOf(Parameter.BLUR_STRENGTH,Parameter.BLUR_QUALITY,Parameter.BLUR_ENABLED,
                         Parameter.BLUR_LIVE,Parameter.BLUR_ECONOMY,Parameter.BLUR_120)->false
                     parameter==Parameter.BACKDROP_BRIGHTNESS && scope==VOLUME->false
-                    parameter.ordinal>=Parameter.BACKDROP_BRIGHTNESS.ordinal->ShadeGlassSettings.Panel.entries.none {it.newEngine==scope}
                     else->true
                 }
             }.map {key(scope,it) to it}

@@ -36,26 +36,38 @@ internal object FolderPagerGrid {
             val setup = pagerType.getDeclaredMethod("setupContentDimensions", int)
             val newPage = pagerType.getDeclaredMethod("createAndAddNewPage")
             val maxItems = pagerType.getDeclaredMethod("getMaxItemsInFolder")
+            val cell = newPage.returnType
+            val setGrid = cell.getMethod("setGridSize", int, int)
+            val getCountX = cell.getMethod("getCountX")
+            val getCountY = cell.getMethod("getCountY")
             val originals = WeakHashMap<Any, Grid>()
+            val smallerPages = WeakHashMap<Any, Pair<Int, Int>>()
             val binding = ThreadLocal<Any>()
 
-            fun folderFor(pager: Any): Any? = folderField.get(pager)?.takeIf { it.javaClass == folderType }
+            fun resizePage(page: Any?) {
+                if (page == null || !cell.isInstance(page)) return
+                val x = getCountX.invoke(page) as Int
+                val y = getCountY.invoke(page) as Int
+                // The organizer sets positions and capacity. Leave the physical
+                // grid alone unless the stock page can't fit those positions.
+                if (x >= SIDE && y >= SIDE) return
+                smallerPages[page] = x to y
+                setGrid.invoke(page, maxOf(x, SIDE), maxOf(y, SIDE))
+            }
 
             fun applyGrid(pager: Any): Any? {
                 val organizer = organizerField.get(pager) ?: return null
                 if (organizer.javaClass != organizerType) return null
-                val folder = folderFor(pager)
+                val folder = folderField.get(pager)?.takeIf(folderType::isInstance)
                 val active = enabled() && folder != null && NativeIconAccess.call(folder, "isWorkFolder") == false
                 if (active) {
                     val stock = originals.getOrPut(organizer) {
                         Grid(columns.getInt(organizer), rows.getInt(organizer), capacity.getInt(organizer))
                     }
                     if (stock.columns <= 0 || stock.rows <= 0 || stock.capacity <= 0) return null
-                    val countX = stock.columns.coerceAtMost(SIDE)
-                    val countY = stock.rows.coerceAtMost(SIDE)
-                    columns.setInt(organizer, countX)
-                    rows.setInt(organizer, countY)
-                    capacity.setInt(organizer, countX * countY)
+                    columns.setInt(organizer, SIDE)
+                    rows.setInt(organizer, SIDE)
+                    capacity.setInt(organizer, CAPACITY)
                     return folder
                 }
                 originals.remove(organizer)?.let { stock ->
@@ -82,20 +94,34 @@ internal object FolderPagerGrid {
             ModuleHooks.hookMethod(arrange, object : XC_MethodHook() {
                 override fun beforeHookedMethod(param: MethodHookParam) {
                     val pager = pagerField.get(param.thisObject) ?: return
-                    if (!pagerType.isInstance(pager) || applyGrid(pager) == null) return
+                    if (!pagerType.isInstance(pager) || pager !is ViewGroup) return
+                    // ColorOS compares pages against the device profile before
+                    // clearing them. Restore expanded cells for that check.
+                    if (smallerPages.isNotEmpty()) for (index in 0 until pager.childCount) {
+                        val page = pager.getChildAt(index)
+                        val (x, y) = smallerPages.remove(page) ?: continue
+                        setGrid.invoke(page, x, y)
+                    }
+                    if (applyGrid(pager) == null) return
                     // Opening with a different grid does not rewrite the stock database coordinates.
                     if (binding.get() === pager) param.args[1] = false
                 }
             })
             ModuleHooks.hookMethod(setup, object : XC_MethodHook() {
                 override fun beforeHookedMethod(param: MethodHookParam) {
-                    applyGrid(param.thisObject)
+                    param.setObjectExtra("cpiGridActive", applyGrid(param.thisObject) != null)
+                }
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    if (param.hasThrowable() || param.getObjectExtra("cpiGridActive") != true) return
+                    val pager = param.thisObject as ViewGroup
+                    for (index in 0 until pager.childCount) resizePage(pager.getChildAt(index))
                 }
             })
             ModuleHooks.hookMethod(newPage, object : XC_MethodHook() {
                 override fun afterHookedMethod(param: MethodHookParam) {
                     if (param.hasThrowable() || param.result !is ViewGroup) return
                     val folder = applyGrid(param.thisObject) ?: return
+                    resizePage(param.result)
                     val info = NativeIconAccess.call(folder, "getInfo") ?: return
                     setInfo.invoke(organizerField.get(param.thisObject), info)
                 }
