@@ -1,5 +1,6 @@
 <resources>
     <string name="soft_glass_title">Soft-light glass</string>
+    <string name="soft_glass_panel_material">Glass</string>
     <string name="soft_glass_lock">Soft-light glass for lock screen notifications</string>
     <string name="soft_glass_sidebar">Smart Sidebar</string>
     <string name="soft_glass_sidebar_hint">Add Smart Sidebar (com.coloros.smartsidebar) to the CPI scope in LSPosed. Restart the sidebar after first enabling the effect.</string>

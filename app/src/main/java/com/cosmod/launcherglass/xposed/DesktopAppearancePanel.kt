@@ -79,27 +79,34 @@ internal object DesktopAppearancePanel {
     private const val SLIDER_BLUR_STEPS = 6
 
     class Contract(loader: ClassLoader) {
-        private val seekType = loader.loadClass("com.coui.appcompat.seekbar.COUISeekBar")
+        private fun findProgressListener(type: Class<*>): Pair<java.lang.reflect.Method, java.lang.reflect.Method>? {
+            val matches = type.methods.mapNotNull { setter ->
+                if (setter.name != "setOnSeekBarChangeListener" || setter.returnType != Void.TYPE) return@mapNotNull null
+                val listener = setter.parameterTypes.singleOrNull()?.takeIf { it.isInterface } ?: return@mapNotNull null
+                val progress = listener.methods.singleOrNull {
+                    val args = it.parameterTypes
+                    it.returnType == Void.TYPE && args.getOrNull(0)?.isAssignableFrom(type) == true &&
+                        args.getOrNull(1) == Int::class.javaPrimitiveType &&
+                        (args.size == 2 || args.size == 3 && args[2] == Boolean::class.javaPrimitiveType)
+                } ?: return@mapNotNull null
+                setter to progress
+            }
+            return matches.singleOrNull { it.first.declaringClass == type } ?: matches.singleOrNull()
+        }
+
+        private val stock = runCatching {
+            val type = loader.loadClass("com.coui.appcompat.seekbar.COUISeekBar")
+            val constructor = type.getConstructor(Context::class.java)
+            findProgressListener(type)?.let { constructor to it }
+        }.getOrNull()
+        private val seekType = stock?.first?.declaringClass ?: android.widget.SeekBar::class.java
         val seek = seekType.getConstructor(Context::class.java)
         val max = seekType.getMethod("setMax", Int::class.javaPrimitiveType)
         val progress = seekType.getMethod("setProgress", Int::class.javaPrimitiveType)
         val start = runCatching { seekType.getMethod("getProgressStart") }.getOrNull()
         val length = runCatching { seekType.getMethod("getSeekBarLength") }.getOrNull()
-        // ColorOS 17 exposes the COUI adapter setter alongside the inherited core setter.
-        // Select the listener that receives changes from COUISeekBar itself.
-        private val changeListener = seekType.methods.mapNotNull { setter ->
-            if (setter.name != "setOnSeekBarChangeListener" || setter.returnType != Void.TYPE) return@mapNotNull null
-            val type = setter.parameterTypes.singleOrNull()?.takeIf { it.isInterface } ?: return@mapNotNull null
-            val progress = type.methods.singleOrNull {
-                val args = it.parameterTypes
-                it.returnType == Void.TYPE && args.getOrNull(0) == seekType &&
-                    args.getOrNull(1) == Int::class.javaPrimitiveType &&
-                    (args.size == 2 || args.size == 3 && args[2] == Boolean::class.javaPrimitiveType)
-            } ?: return@mapNotNull null
-            setter to progress
-        }.let { matches ->
-            matches.singleOrNull { it.first.declaringClass == seekType } ?: matches.single()
-        }
+        // The system input beneath the color track also supports firmware without the COUI listener adapter.
+        private val changeListener = stock?.second ?: checkNotNull(findProgressListener(seekType))
         val listener = changeListener.first
         val listenerType: Class<*> = listener.parameterTypes[0]
         val progressCallback = changeListener.second

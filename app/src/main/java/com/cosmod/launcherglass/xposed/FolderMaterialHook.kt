@@ -16,6 +16,7 @@ import com.cosmod.launcherglass.util.GlassLogger
 import com.cosmod.launcherglass.util.FolderPreviewKind
 import com.cosmod.launcherglass.ui.NativePreviewScenes.Scene
 import com.cosmod.launcherglass.ui.OpenFolderSettings
+import com.cosmod.launcherglass.ui.onextbox.addOplusSmoothRoundRect
 import de.robv.android.xposed.*
 import java.lang.ref.WeakReference
 import java.util.Collections
@@ -42,16 +43,9 @@ internal object FolderMaterialHook {
             background.transformMatrixToGlobal(transform)
             view.transformMatrixToLocal(transform)
             val bounds = RectF(local).apply { transform.mapRect(this) }
-            val radius = (NativeIconAccess.call(view, "getItemRadius") as? Number)?.toFloat()?.takeIf {it>0f}
-                ?: kind.corner*minOf(local.width(),local.height())/minOf(kind.previewWidth,kind.previewHeight)
-            val path = nativePath(view, local, radius, info, spanX, spanY)?.path ?: Path().apply {
-                val bounds=RectF(local)
-                @Suppress("UNCHECKED_CAST")
-                val clip=field(view,"mSmoothClipPathFunction") as? BiConsumer<Path,RectF>
-                runCatching {clip?.accept(this,bounds)}
-                if(isEmpty)com.cosmod.launcherglass.ui.onextbox.addOplusSmoothRoundRect(this,bounds,radius,3f)
-                if(isEmpty)addRoundRect(bounds,radius,radius,Path.Direction.CW)
-            }
+            val radius = kind.radius(minOf(local.width(), local.height()),
+                (NativeIconAccess.call(view, "getItemRadius") as? Number)?.toFloat() ?: 0f)
+            val path = closedFolderPath(local, radius, kind).path
             path.transform(transform)
             val scene = runCatching {
                 previewBackground.set(background)
@@ -82,16 +76,14 @@ internal object FolderMaterialHook {
         val material = Material(this.root, null, root.background, openPanel = true, presentation = presentation)
         val transform = Matrix()
         val source = RectF()
-        var icon: WeakReference<View>? = null
-        var iconAlpha = 1f
         var active = false
-        var nativeAnimation: Animator? = null
+        var phase: ValueAnimator? = null
         var backdrop: FolderWorkspaceBlur? = null
         var layoutListener: View.OnLayoutChangeListener? = null
     }
     private val openPlates=WeakHashMap<View,OpenPlate>()
     private val clippedPagers=WeakHashMap<View,OpenPlate>()
-    private val animatingPreviews=WeakHashMap<View,Animator>()
+    private val animatingPreviews = WeakHashMap<View, WeakReference<Animator>>()
     private val plateHosts=WeakHashMap<ImageView,WeakReference<View>>()
     private class PanelFrame(val node:RenderNode, var time:Long=Long.MIN_VALUE)
     private val panelFrames=WeakHashMap<View,PanelFrame>()
@@ -107,7 +99,7 @@ internal object FolderMaterialHook {
     }
 
     fun ownsBackdrop(icon:View)=openFolder(icon)!=null
-    fun isAnimatingPreview(icon:View)=animatingPreviews.containsKey(icon)
+    fun isAnimatingPreview(icon: View) = animatingPreviews[icon]?.get() != null
 
     @androidx.annotation.RequiresApi(33)
     fun backdrop(icon:View,crop:RectF):RenderNode? {
@@ -157,6 +149,16 @@ internal object FolderMaterialHook {
         else FolderSettings.style(view.context,large)
     private fun field(owner:Any,name:String):Any?=try {XposedHelpers.getObjectField(owner,name)}catch(_:Throwable){null}
     private class NativeShape(val path:Path,val descriptor:Long)
+    private fun closedFolderPath(bounds: Rect, radius: Float, kind: FolderPreviewKind): NativeShape {
+        val rect = RectF(bounds)
+        val path = Path()
+        if (!addOplusSmoothRoundRect(path, rect, radius) || path.isEmpty) {
+            path.rewind()
+            path.addRoundRect(rect, radius, radius, Path.Direction.CW)
+        }
+        return NativeShape(path, SurfaceMaterial.descriptor("folder", kind.ordinal))
+    }
+
     private fun nativePath(view:View,bounds:Rect,radius:Float,info:Any?,sx:Int,sy:Int):NativeShape?=try {
         val loader=view.context.classLoader
         val type=when {sx==1 && sy==2 -> 15;sx==2 && sy==1 -> 16;sx==2 && sy==2 -> 1;else -> 2}
@@ -212,7 +214,7 @@ internal object FolderMaterialHook {
             val radius = layout.radius
             // The live workspace remains behind the material as the folder expands.
             val plateAlpha = if (showWorkspaceThroughGlass) 139 else 255
-            val opacity = (FolderPresentation.contentOpacity(progress) * plateAlpha).toInt()
+            val opacity = (progress * plateAlpha).toInt()
             val save = canvas.save()
             try {
                 canvas.clipPath(layout.clipPath)
@@ -250,17 +252,23 @@ internal object FolderMaterialHook {
             val old=fallback?.bounds?.let(::Rect)
             val outline=Outline()
             try {fallback?.bounds=bounds;fallback?.getOutline(outline)}finally{if(old!=null)fallback?.bounds=old}
-            val radius=try {native?.let {XposedHelpers.getFloatField(it,"mRadius")}}catch(_:Throwable){null}
+            val rawRadius=try {native?.let {XposedHelpers.getFloatField(it,"mRadius")}}catch(_:Throwable){null}
                 ?: outline.radius.coerceAtLeast(0f)
             val span=if(native!=null)field(native,"mCreateSpanXY") as? IntArray else null
             val info=source.get()?.tag
             val sx=(try {info?.let {XposedHelpers.callMethod(it,"getSpanX")} as? Int}catch(_:Throwable){null}) ?: span?.getOrNull(0) ?: 1
             val sy=(try {info?.let {XposedHelpers.callMethod(it,"getSpanY")} as? Int}catch(_:Throwable){null}) ?: span?.getOrNull(1) ?: 1
+            val kind = source.get()?.let { FolderPreviewKind.classify(it.javaClass.name, sx, sy) }
+            val radius = kind?.radius(minOf(bounds.width(), bounds.height()), rawRadius) ?: rawRadius
             val path=cachedPath
             if(cachedBounds!=bounds || cachedRadius!=radius || cachedInfo!==info || cachedSpanX!=sx || cachedSpanY!=sy || cachedRevision!=geometryRevision){
             path.reset()
             pathFingerprint=null
-            if(native!=null){
+            if(kind != null) {
+                val shape = closedFolderPath(bounds, radius, kind)
+                path.set(shape.path)
+                pathFingerprint = shape.descriptor
+            } else if(native!=null){
                 nativePath(view,bounds,radius,info,sx,sy)?.let {path.set(it.path);pathFingerprint=it.descriptor}
             }
             @Suppress("UNCHECKED_CAST")
@@ -320,7 +328,6 @@ internal object FolderMaterialHook {
             plate.layoutListener = listener
             folder.addOnLayoutChangeListener(listener)
         } else if (!usePlate && old != null) {
-            old.nativeAnimation?.cancel()
             old.layoutListener?.let(folder::removeOnLayoutChangeListener)
             releaseOpenPlate(old)
             (field(folder, "mContent") as? View)?.let(clippedPagers::remove)
@@ -329,6 +336,8 @@ internal object FolderMaterialHook {
     }
 
     private fun releaseOpenPlate(plate: OpenPlate) {
+        plate.phase?.cancel()
+        plate.phase = null
         plate.backdrop?.let { backdrop ->
             backdrop.dragLayer.get()?.let { parent ->
                 if (blurredDragLayers[parent] === plate) blurredDragLayers.remove(parent)
@@ -338,15 +347,9 @@ internal object FolderMaterialHook {
         }
         if (!plate.active && plate.presentation.bounds.isEmpty) return
         plate.active = false
-        plate.nativeAnimation = null
         plate.material.progress = 0f
         plate.material.showWorkspaceThroughGlass = false
         plate.presentation.restore()
-        plate.icon?.get()?.let { icon ->
-            icon.alpha = plate.iconAlpha
-            icon.invalidate()
-        }
-        plate.icon = null
         val root = plate.root.get()
         if (root?.background === plate.material) root.background = plate.material.fallback
         root?.invalidate()
@@ -356,72 +359,79 @@ internal object FolderMaterialHook {
     private fun renderOpenPlate(folder: View, plate: OpenPlate, progress: Float) {
         plate.material.progress = progress
         plate.presentation.setProgress(progress, plate.material.origin)
-        plate.icon?.get()?.let { it.alpha = plate.iconAlpha * (1f - FolderPresentation.contentOpacity(progress)) }
         plate.backdrop?.setProgress(progress)
         plate.root.get()?.invalidate()
         folder.invalidate()
         (folder.parent as? View)?.invalidate()
     }
 
-    private fun createOpenPlateMotion(folder: View, plate: OpenPlate, opening: Boolean): Animator? {
-        val root = plate.root.get() ?: return null
+    private fun prepareOpenPlateMotion(folder: View, plate: OpenPlate, opening: Boolean, nativeMotion: Animator) {
+        val root = plate.root.get() ?: return
         if (!folder.isAttachedToWindow || field(folder, "mDragInProgress") == true ||
             field(folder, "mIsOpenForRename") == true || (!opening && !plate.active)
-        ) return null
+        ) {
+            releaseOpenPlate(plate)
+            return
+        }
         val icon = (NativeIconAccess.call(folder, "getFolderIcon") ?: field(folder, "mFolderIcon")) as? View
-            ?: return null
+            ?: return
         val preview = NativeIconAccess.call(icon, "getItemIconPreview") as? View ?: icon
-        if (!preview.isAttachedToWindow || preview.width <= 0 || preview.height <= 0) return null
-        if (!plate.presentation.prepare(root)) return null
+        if (!preview.isAttachedToWindow || preview.width <= 0 || preview.height <= 0) return
         if (!plate.active || plate.material.progress == 1f) {
             plate.transform.reset()
             preview.transformMatrixToGlobal(plate.transform)
             root.transformMatrixToLocal(plate.transform)
             plate.source.set(0f, 0f, preview.width.toFloat(), preview.height.toFloat())
             plate.transform.mapRect(plate.source)
-            if (plate.source.isEmpty) return null
+            if (plate.source.isEmpty) return
             plate.material.origin.set(plate.source)
         }
-        if (!plate.active) plate.iconAlpha = icon.alpha
-        plate.icon = WeakReference(icon)
+        if (!plate.presentation.prepare(root)) return
         val target = if (opening) 1f else 0f
         val start = plate.material.progress
-        val baseDuration = if (opening) 350 else 310
+        val baseDuration = if (opening) 425 else 325
         val duration = (baseDuration * kotlin.math.abs(target - start)).toLong().coerceAtLeast(90L)
-        val phase = ValueAnimator.ofFloat(start, target).apply {
+        val materialMotion = ValueAnimator.ofFloat(start, target).apply {
             this.duration = duration
-            interpolator = folderEase
-            addUpdateListener { renderOpenPlate(folder, plate, it.animatedValue as Float) }
+            interpolator = android.animation.TimeInterpolator(FolderPresentation::ease)
+            addUpdateListener {
+                if (plate.active) renderOpenPlate(folder, plate, it.animatedValue as Float)
+            }
             addListener(object : AnimatorListenerAdapter() {
-                private var cancelled = false
-
-                override fun onAnimationCancel(animation: Animator) { cancelled = true }
-
-                override fun onAnimationStart(animation: Animator) {
-                    plate.active = true
-                    plate.nativeAnimation = animation
-                    root.background = plate.material
-                    (field(folder, "mContent") as? View)?.visibility = View.VISIBLE
-                    WallpaperHelper.openFolderVisible = true
-                    animatingPreviews[icon] = animation
-                    icon.invalidate()
-                    renderOpenPlate(folder, plate, start)
-                }
-
                 override fun onAnimationEnd(animation: Animator) {
-                    if (animatingPreviews[icon] === animation) animatingPreviews.remove(icon)
-                    if (plate.nativeAnimation !== animation) return
-                    plate.nativeAnimation = null
-                    if (opening && folder.isAttachedToWindow) {
-                        if (!cancelled) renderOpenPlate(folder, plate, 1f)
-                    } else releaseOpenPlate(plate)
+                    if (plate.phase === animation) plate.phase = null
                 }
             })
         }
-        return phase
-    }
+        // The launcher owns the live icon views, their springs and its folder lifecycle.
+        nativeMotion.addListener(object : AnimatorListenerAdapter() {
+            override fun onAnimationStart(animation: Animator) {
+                plate.phase?.cancel()
+                plate.phase = materialMotion
+                plate.active = true
+                root.background = plate.material
+                WallpaperHelper.openFolderVisible = true
+                animatingPreviews[icon] = WeakReference(animation)
+                icon.invalidate()
+                renderOpenPlate(folder, plate, start)
+                materialMotion.start()
+            }
 
-    private val folderEase = android.view.animation.PathInterpolator(.40f, 0f, .60f, 1f)
+            override fun onAnimationCancel(animation: Animator) {
+                if (plate.phase === materialMotion) materialMotion.cancel()
+                clearPreview(animation)
+            }
+
+            override fun onAnimationEnd(animation: Animator) {
+                clearPreview(animation)
+            }
+
+            private fun clearPreview(animation: Animator) {
+                if (animatingPreviews[icon]?.get() === animation) animatingPreviews.remove(icon)
+            }
+        })
+        if (opening) prepareWorkspaceBlur(folder, plate)
+    }
 
     private fun prepareWorkspaceBlur(folder: View, plate: OpenPlate) {
         if (!workspaceBlurAvailable || plate.backdrop != null) return
@@ -500,7 +510,7 @@ internal object FolderMaterialHook {
                 val folder=param.args[1] as View
                 val clipped = clippedPagers[folder]
                 if (clipped != null && clipped.root.get() === param.thisObject &&
-                    clipped.active && !clipped.presentation.clipPath.isEmpty
+                    clipped.active && clipped.material.progress == 1f && !clipped.presentation.clipPath.isEmpty
                 ) {
                     val canvas = param.args[0] as Canvas
                     param.setObjectExtra("cpiFolderPagerSave", canvas.save())
@@ -628,14 +638,19 @@ internal object FolderMaterialHook {
                     // Native hover/resize hides mBgView and enters this overload.
                     // Its stock new-blur branch accepts only BlurTransitionDrawable.
                     val bounds=XposedHelpers.callStaticMethod(type,"toConvertBgBounds",params,view) as? Rect ?: return
-                    val radius=(XposedHelpers.callMethod(params,"getRadius") as? Number)?.toFloat() ?: return
+                    val rawRadius=(XposedHelpers.callMethod(params,"getRadius") as? Number)?.toFloat() ?: return
                     val info=param.args.getOrNull(2) ?: view.tag
                     val sx=(info?.let {XposedHelpers.callMethod(it,"getSpanX")} as? Int) ?: 1
                     val sy=(info?.let {XposedHelpers.callMethod(it,"getSpanY")} as? Int) ?: 1
-                    val shape=nativePath(view,bounds,radius,info,sx,sy)
+                    val kind = material.source.get()?.let { FolderPreviewKind.classify(it.javaClass.name, sx, sy) }
+                    val radius = kind?.radius(minOf(bounds.width(), bounds.height()), rawRadius) ?: rawRadius
+                    val shape = if (kind == null) nativePath(view,bounds,radius,info,sx,sy)
+                        else closedFolderPath(bounds, radius, kind)
                     val path=shape?.path ?: Path()
-                    val manager=XposedHelpers.findClass("com.android.launcher3.util.SmoothRoundedManager",loader)
-                    if(path.isEmpty)XposedHelpers.callStaticMethod(manager,"createIconFolderClipPath",path,RectF(bounds),radius,radius,sx,sy)
+                    if(path.isEmpty) {
+                        val manager=XposedHelpers.findClass("com.android.launcher3.util.SmoothRoundedManager",loader)
+                        XposedHelpers.callStaticMethod(manager,"createIconFolderClipPath",path,RectF(bounds),radius,radius,sx,sy)
+                    }
                     val fingerprint=shape?.descriptor ?: SurfaceMaterial.descriptor("icon",sx,sy)
                     if(SurfaceMaterial.draw(canvas,bounds,view,material,radius,path,alpha=material.alpha,style=style(view,sx>1 && sy>1),pathFingerprint=fingerprint)){
                         if(converted.put(param.thisObject,true)==null)GlassLogger.i("FolderMaterial","Native hover/resize material: bounds=$bounds, radius=$radius")
@@ -688,6 +703,7 @@ internal object FolderMaterialHook {
             }
         })
         if(folder!=null) {
+            FolderPagerGrid.install(loader, folder) { nativePlateMotionAvailable && openGlassEnabled() }
             installOpenPlateDrawing()
             installWorkspaceBlur(loader)
             installFolderIconBounds(loader)
@@ -726,19 +742,11 @@ internal object FolderMaterialHook {
                     val folder=NativeIconAccess.call(param.thisObject,"getHostView") as? View ?: return
                     val plate=openPlates[folder] ?: return
                     val opening=param.args.firstOrNull() as? Boolean ?: return
-                    if (param.result !is Animator) return
+                    val nativeMotion = param.result as? Animator ?: return
                     val manager = field(param.thisObject, "mFolderAninatorManager") ?: return
                     if (manager.javaClass.name != "com.android.launcher3.folder.OplusFolderAnimationManager") return
                     runCatching {
-                        val motion = createOpenPlateMotion(folder, plate, opening)
-                        if (motion != null) {
-                            XposedHelpers.callMethod(param.thisObject, "resetFolderAnimator")
-                            if (opening) prepareWorkspaceBlur(folder, plate)
-                            param.result = motion
-                            GlassLogger.limited("FolderMaterial", "unified-transition") {
-                                "Native folder pager and glass share one transition"
-                            }
-                        } else if (plate.active) releaseOpenPlate(plate)
+                        prepareOpenPlateMotion(folder, plate, opening, nativeMotion)
                     }.onFailure {
                         releaseOpenPlate(plate)
                         GlassLogger.limited("FolderMaterial", "transition") { "Using stock folder animation: ${it.message}" }

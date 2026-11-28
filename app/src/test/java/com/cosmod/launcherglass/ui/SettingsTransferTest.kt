@@ -14,6 +14,14 @@ class SettingsTransferTest {
             val exposure = surface.key(SoftGlassSettings.Parameter.EXPOSURE)
             assertEquals(0, defaults[exposure])
             assertEquals(-100L..100L, SettingsTransfer.range(exposure))
+            if (surface.supportsMaterials) {
+                assertEquals(0, defaults[surface.material])
+                assertEquals(0L..3L, SettingsTransfer.range(surface.material))
+                assertTrue(surface.material in surface.keys())
+            } else {
+                assertTrue(surface.material !in defaults)
+                assertEquals(SoftGlassSettings.Material.SOFT_LIGHT, surface.material(3))
+            }
         }
     }
 

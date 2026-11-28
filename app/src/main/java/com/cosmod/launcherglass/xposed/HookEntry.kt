@@ -341,7 +341,10 @@ class HookEntry : IXposedHookLoadPackage {
                         }
 
                         override fun afterHookedMethod(param: MethodHookParam) {
-                            if (param.args[0] == false) {
+                            if (param.args[0] == true && !param.hasThrowable()) {
+                                runCatching { DesktopAppearanceToolbar.onEditorEntered(param.thisObject) }
+                                    .onFailure { GlassLogger.limited("DesktopAppearance", "editor") { it.toString() } }
+                            } else if (param.args[0] == false) {
                                 com.cosmod.launcherglass.util.LiveBlurEngine.onEditModeChanged(false)
                             }
                         }

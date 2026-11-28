@@ -198,7 +198,7 @@ internal object SoftGlassNative {
         fun diagnostics(): String =
             "Soft Glass: profiles=${profiles.keys}, slider=${sliderMaterial?.diagnostics()}"
 
-        private fun tracksTilt(profile: Profile) = profile.tilt && profile[P.RESPONSE] > 0f &&
+        private fun tracksTilt(profile: Profile) = profile.material.hasLens && profile.tilt && profile[P.RESPONSE] > 0f &&
             profile[P.SHINE] > 0f && profile[P.WIDTH] > 0f
 
         fun activityUniforms(plate: SoftGlassShader.Plate, view: View): Boolean {

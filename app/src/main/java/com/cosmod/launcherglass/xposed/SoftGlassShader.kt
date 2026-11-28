@@ -42,7 +42,7 @@ internal object SoftGlassShader {
                 uniform float3 onbToneControls;
                 uniform float onbKeepWhite;
                 uniform float2 onbTint, onbLampOffset;
-                uniform float onbDimming, onbSelectionState;
+                uniform float onbDimming, onbSelectionState, cpiMaterialStyle;
                 uniform float2 onbPanelSurface;
                 const bool onbLauncher = false;
                 const float onbPreviewFolder = 0.0;
@@ -140,6 +140,7 @@ internal object SoftGlassShader {
     fun applyProfile(shader: RuntimeShader, profile: Profile, role: Float, dark: Boolean, density: Float,
         screenWidth: Float, screenHeight: Float, x: Float = 0f, y: Float = 0f, fullMix: Boolean = false) {
         shader.setFloatUniform("onbPanelSurface", role, if (dark) .30f else .63f)
+        shader.setFloatUniform("cpiMaterialStyle", profile.material.id.toFloat())
         shader.setFloatUniform("onbOptics", if (fullMix) 1f else profile[P.STRENGTH], profile[P.BLUR], profile[P.WIDTH], profile[P.SHINE])
         shader.setFloatUniform("onbToneControls", profile[P.REFRACTION], profile[P.SATURATION], profile[P.EXPOSURE])
         shader.setFloatUniform("onbTint", profile[P.WARMTH], profile[P.CONTRAST])
@@ -169,7 +170,7 @@ internal object SoftGlassShader {
         uniform float3 onbToneControls;
         uniform float onbKeepWhite;
         uniform float2 onbTint, onbLampOffset;
-        uniform float onbDimming, onbSelectionState;
+        uniform float onbDimming, onbSelectionState, cpiMaterialStyle;
         uniform float2 onbPanelSurface;
         uniform shader uniBDFBitmap;
         uniform float2 u_size;
@@ -197,7 +198,7 @@ internal object SoftGlassShader {
         }
 
     """
-    private const val OPTICS = HEIGHT_PROFILE + """
+    private const val OPTICS = HEIGHT_PROFILE + KyantGlassEngine.AGSL + """
         float3 onbTone(float3 color, float4 curve, float amount, float saturation, float brightness) {
             float3 rgb = toLinearSrgb(clamp(color,0.0,1.0));
             float3 cone = pow(max(float3(dot(rgb,float3(.412221,.536333,.051446)),
@@ -237,8 +238,11 @@ internal object SoftGlassShader {
             float showMaterial = (1.0-smoothstep(.82,.97,fill))*smoothstep(.0,.85,capture.a);
             if (showMaterial < .001) return stock;
             float3 color = capture.rgb/max(.001,capture.a);
+            bool frosted = cpiMaterialStyle == 1.0;
+            bool liquid = cpiMaterialStyle == 2.0;
+            bool kyant = cpiMaterialStyle == 3.0;
             bool diffused = onbPanelSurface.x > .5 || widget;
-            float diffusion = diffused ? onbOptics.y : onbOptics.y-1.0;
+            float diffusion = diffused || frosted ? onbOptics.y : onbOptics.y-1.0;
             if (diffusion > 0.0) {
                 float radius = widget ? 12.0 : (onbPanelSurface.x == 2.0 || volumeMore ? 23.0 : (onbPanelSurface.x == 4.0 ? 26.0 : 17.0));
                 float spread = min(.28*shortSide,radius*density)*diffusion;
@@ -255,7 +259,7 @@ internal object SoftGlassShader {
             float inset = -sdf;
             float shine = 0.0;
             float stockShine = 0.0;
-            if (rounded && uEnableMetaBall == 0 && inset >= 0.0 && inset < edge &&
+            if (!frosted && rounded && uEnableMetaBall == 0 && inset >= 0.0 && inset < edge &&
                 u_commonArray[6] > 0.0 && (onbLauncher || onbToneControls.x > 0.0 || onbOptics.w > 0.0)) {
                 float2 halfSize = max(float2(u_commonArray[4],u_commonArray[5]),float2(1.0));
                 float radius = min(u_commonArray[6],min(halfSize.x,halfSize.y));
@@ -264,6 +268,28 @@ internal object SoftGlassShader {
                 float2 corner = max(q,0.0);
                 float2 direction = length(corner) > .001 ? normalize(corner) :
                     (q.x>q.y ? float2(1,0) : float2(0,1));
+                if (liquid || kyant) {
+                    // Both lenses sample the same compositor image as the stock material.
+                    // Blend the normals at the diagonal to prevent a seam in rounded corners.
+                    float blend = max(1.0,min(radius*.22,min(halfSize.x,halfSize.y)*.07));
+                    float2 weights = corner+blend*exp(clamp((q-max(q.x,q.y))/blend,-16.0,0.0));
+                    float2 rimNormal = normalize(weights)*clamp(pos/blend,-1.0,1.0);
+                    float t = 1.0-clamp(inset/edge,0.0,1.0);
+                    float bend = kyant ? kyantCircularProfile(t) : t*t*(3.0-2.0*t);
+                    float force = onbToneControls.x;
+                    if (force > 0.0) {
+                        float depth = thickness*(kyant?.65:.40)*force/(1.0+.65*force);
+                        float2 ray = kyant
+                            ? normalize(rimNormal+.28*pos/max(length(pos),.001)+float2(.0001))
+                            : rimNormal;
+                        float3 center = capture.rgb/max(.001,capture.a);
+                        color += onbSample(uv,scale,-ray*(bend*depth),center)-center;
+                    }
+                    float2 lamp = float2(-.4,-.6)+onbLampOffset;
+                    float angle = atan(lamp.y,lamp.x);
+                    float rim = 1.0-smoothstep(0.0,max(1.0,edge*(kyant?.25:.42)),inset);
+                    shine = rim * kyantDirectionalHighlight(rimNormal,angle,kyant?1.25:1.9);
+                } else {
                 float depth = onbHeight(inset/edge,3.8);
                 float slope = .5*edge*(onbHeight((inset+1.0)/edge,3.8)-onbHeight((inset-1.0)/edge,3.8));
                 float3 normal = normalize(float3(direction*sign(pos)*slope,1.0));
@@ -288,6 +314,7 @@ internal object SoftGlassShader {
                     float3 baseLamp = normalize(float3(-.4,-.6,-.8));
                     float2 baseLight = max(float2(dot(normal,baseLamp),dot(normal,float3(-baseLamp.xy,baseLamp.z))),0.0);
                     stockShine = dot(baseLight*(1.0-.602*sqrt(max(1.0-baseLight,0.0))),float2(1.4,.7));
+                }
                 }
             }
             float luminance = dot(color,float3(.2126,.7152,.0722));
@@ -321,8 +348,9 @@ internal object SoftGlassShader {
             if (onbPanelSurface.x > .5) {
                 float localLuma = dot(body,float3(.2126,.7152,.0722));
                 float diffuse = mix(onbPanelSurface.y,localLuma,.52);
-                float coverage = onbPanelSurface.x == 2.0 || volumeMore ? .48 : (onbPanelSurface.x == 3.0 || onbPanelSurface.x == 8.0 ? .22 :
-                    (externalPanel ? .20 : .34));
+                float coverage = frosted ? .52 : (liquid || kyant ? .17 :
+                    (onbPanelSurface.x == 2.0 || volumeMore ? .48 : (onbPanelSurface.x == 3.0 || onbPanelSurface.x == 8.0 ? .22 :
+                    (externalPanel ? .20 : .34))));
                 float3 diffuseColor = float3(diffuse);
                 // Keep the exposure of the frosted surface while transmitting its blurred backdrop hue.
                 if (sideVolumeGlass || externalPanel) diffuseColor += .84*(body-localLuma);

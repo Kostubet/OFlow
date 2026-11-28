@@ -5,6 +5,12 @@ internal enum class FolderPreviewKind(val previewWidth:Int,val previewHeight:Int
     STANDARD(195,195,47f),
     STRETCHED(456,195,47f),
     LARGE(456,465,70f);
+
+    fun radius(shortSide: Int, nativeRadius: Float): Float {
+        val reference = corner * shortSide / minOf(previewWidth, previewHeight)
+        return if (nativeRadius.isFinite() && nativeRadius > 0f) minOf(nativeRadius, reference) else reference
+    }
+
     companion object {
         fun classify(name:String,spanX:Int,spanY:Int):FolderPreviewKind? {
             if(!name.contains("FolderIcon"))return null

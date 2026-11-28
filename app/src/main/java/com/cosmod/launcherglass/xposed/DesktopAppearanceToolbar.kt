@@ -24,7 +24,6 @@ import java.lang.ref.WeakReference
 /** Adds an action using the launcher's own edit toolbar and button style. */
 internal object DesktopAppearanceToolbar {
     private const val TOOLBAR = "com.android.launcher.togglebar.views.ToggleStateToolbar"
-    private const val BUTTON = "com.android.launcher.views.PressFeedbackButton"
     private val wallpaperShades = WeakHashMap<Activity, WeakReference<View>>()
     private val appearanceButtonId by lazy { View.generateViewId() }
 
@@ -62,70 +61,83 @@ internal object DesktopAppearanceToolbar {
     fun install(loader: ClassLoader) {
         runCatching {
             val toolbar = loader.loadClass(TOOLBAR)
-            val button = loader.loadClass(BUTTON).getConstructor(Context::class.java, AttributeSet::class.java)
-            val sheet = DesktopAppearancePanel.contract(loader)
-            val editState by lazy {
-                runCatching {
-                    XposedHelpers.getStaticObjectField(
-                        loader.loadClass("com.android.launcher3.LauncherState"), "TOGGLE_BAR",
-                    )
-                }.getOrNull()
-            }
-            val attach = runCatching { toolbar.getDeclaredMethod("onAttachedToWindow") }.getOrElse {
-                toolbar.getDeclaredMethod("onFinishInflate")
-            }
             // The editor can be inflated before the module preferences are ready.
-            XposedBridge.hookMethod(attach, object : XC_MethodHook() {
+            val lifecycle = object : XC_MethodHook() {
                 override fun afterHookedMethod(param: MethodHookParam) {
                     if (param.hasThrowable()) return
                     val view = param.thisObject as? ViewGroup ?: return
                     view.post {
-                        if (!view.isAttachedToWindow) return@post
-                        runCatching {
-                            bind(view, { context, attrs -> button.newInstance(context, attrs) as TextView }, sheet, editState)
-                        }.onFailure { report(it) }
+                        if (view.isAttachedToWindow) bindSafely(view)
                     }
                 }
-            })
+            }
+            listOf("onAttachedToWindow", "onFinishInflate").forEach { name ->
+                runCatching { toolbar.getDeclaredMethod(name) }.getOrNull()?.let { XposedBridge.hookMethod(it, lifecycle) }
+            }
             GlassLogger.i("DesktopAppearance", "ColorOS edit toolbar contract installed")
         }.onFailure { report(it) }
     }
 
-    private fun bind(
-        toolbar: ViewGroup,
-        makeButton: (Context, AttributeSet) -> TextView,
-        sheet: DesktopAppearancePanel.Contract,
-        editState: Any?,
-    ) {
+    fun onEditorEntered(manager: Any) {
+        val host = (NativeIconAccess.field(manager, "mLauncherRef") as? WeakReference<*>)?.get() as? Activity ?: return
+        val toolbarId = host.resources.getIdentifier("toggle_state_toolbar", "id", host.packageName)
+        if (toolbarId == 0) return
+        val decor = host.window.decorView
+        decor.postOnAnimation {
+            if (host.isFinishing || host.isDestroyed || !decor.isAttachedToWindow) return@postOnAnimation
+            host.findViewById<ViewGroup>(toolbarId)?.let(::bindSafely)
+        }
+    }
+
+    private fun bindSafely(toolbar: ViewGroup) {
+        runCatching { bind(toolbar) }.onFailure(::report)
+    }
+
+    private fun bind(toolbar: ViewGroup) {
         if (toolbar.findViewById<View>(appearanceButtonId) != null) return
-        val group = XposedHelpers.callMethod(toolbar, "getCancelButton") as? TextView ?: return
-        val done = XposedHelpers.callMethod(toolbar, "getDoneButton") as? TextView ?: return
-        val parent = done.parent as? ViewGroup ?: return
-        if (group.parent !== parent || group.javaClass.name != BUTTON || done.javaClass.name != BUTTON) return
         val context = toolbar.context
         val resources = context.resources
+        fun anchor(getter: String, resource: String): TextView? =
+            (NativeIconAccess.call(toolbar, getter) as? TextView)
+                ?: resources.getIdentifier(resource, "id", context.packageName).takeIf { it != 0 }
+                    ?.let { toolbar.findViewById<View>(it) as? TextView }
+        val group = anchor("getCancelButton", "back_to_main_page") ?: return
+        val done = anchor("getDoneButton", "apply") ?: return
+        val parent = done.parent as? ViewGroup ?: return
+        if (group.parent !== parent || group.id == View.NO_ID || done.id == View.NO_ID) return
         val groupText = resources.getIdentifier("edite_model_tidyup", "string", context.packageName)
         val doneText = resources.getIdentifier("toggle_bar_complete", "string", context.packageName)
         val layout = resources.getIdentifier("toggle_state_tool_bar", "layout", context.packageName)
-        if (layout == 0) return
         val host = activity(context) ?: return
-        val stateManager = runCatching { editState?.let { NativeIconAccess.call(host, "getStateManager") } }.getOrNull()
-        val groupSelection = runCatching {
-            stateManager?.let { NativeIconAccess.call(host, "getBatchDragViewManager") }
-        }.getOrNull()
+        val loader = host.classLoader
+        val stateType = runCatching { loader.loadClass("com.android.launcher3.LauncherState") }.getOrNull()
+        val editState = stateType?.let {
+            runCatching { XposedHelpers.getStaticObjectField(it, "TOGGLE_BAR") }.getOrNull()
+        }
+        val isInState = stateType?.let {
+            runCatching { host.javaClass.getMethod("isInState", it) }.getOrNull()
+        }
+        val stateManager = NativeIconAccess.call(host, "getStateManager")
+        val groupSelection = NativeIconAccess.call(host, "getBatchDragViewManager")
         val groupLabel = groupText.takeIf { it != 0 }?.let(resources::getString)
         val doneLabel = doneText.takeIf { it != 0 }?.let(resources::getString)
         // Use the actual button style from the matching resource. Creating the
         // class without attributes selects an unrelated stock button variant.
-        val copy = resources.getLayout(layout).use { parser ->
-            while (parser.next() != XmlPullParser.END_DOCUMENT) {
-                if (parser.eventType == XmlPullParser.START_TAG && parser.name == BUTTON &&
-                    parser.getAttributeResourceValue("http://schemas.android.com/apk/res/android", "id", 0) == done.id) {
-                    return@use makeButton(context, parser)
+        val stock = if (layout == 0) null else runCatching {
+            val button = done.javaClass.getConstructor(Context::class.java, AttributeSet::class.java)
+            resources.getLayout(layout).use { parser ->
+                while (parser.next() != XmlPullParser.END_DOCUMENT) {
+                    if (parser.eventType == XmlPullParser.START_TAG && parser.name == done.javaClass.name &&
+                        parser.getAttributeResourceValue("http://schemas.android.com/apk/res/android", "id", 0) == done.id) {
+                        return@use button.newInstance(context, parser)
+                    }
                 }
+                null
             }
-            null
-        } ?: return
+        }.getOrNull()
+        val copy = stock ?: TextView(context).apply {
+            background = done.background?.constantState?.newDrawable(resources)?.mutate()
+        }
         val doneLayout = done.layoutParams as? ViewGroup.MarginLayoutParams ?: return
         val params = doneLayout.javaClass.getConstructor(Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)
             .newInstance(ViewGroup.LayoutParams.WRAP_CONTENT, doneLayout.height) as ViewGroup.MarginLayoutParams
@@ -157,15 +169,12 @@ internal object DesktopAppearanceToolbar {
         var opening = false
         fun editorVisible(): Boolean {
             if (!done.isShown) return false
-            val state = runCatching { stateManager?.let { NativeIconAccess.call(it, "getState") } }.getOrNull()
-            if (state != null) {
-                if (state !== editState) return false
-                val selected = runCatching {
-                    groupSelection?.let { NativeIconAccess.call(it, "getSelectedViewCount") } as? Number
-                }.getOrNull()
-                return (selected?.toInt() ?: 0) == 0
-            }
-            return group.isShown && group.text.toString() == groupLabel && done.text.toString() == doneLabel
+            val selected = groupSelection?.let { NativeIconAccess.call(it, "getSelectedViewCount") } as? Number
+            if ((selected?.toInt() ?: 0) > 0) return false
+            val inEditState = editState != null && (runCatching { isInState?.invoke(host, editState) }.getOrNull() == true ||
+                stateManager?.let { NativeIconAccess.call(it, "getState") } === editState)
+            return inEditState || (group.isShown && groupLabel != null && doneLabel != null &&
+                group.text.toString() == groupLabel && done.text.toString() == doneLabel)
         }
         var confirmedVisible = false
         val listener = ViewTreeObserver.OnPreDrawListener {
@@ -200,7 +209,9 @@ internal object DesktopAppearanceToolbar {
                     val now = SystemClock.uptimeMillis()
                     if (!editorVisible() || (editorWasTracked && !LiveBlurEngine.isEditing)) {
                         opening = false
-                        runCatching { dialog = DesktopAppearancePanel.open(host, sheet) }.onFailure { report(it) }
+                        runCatching {
+                            dialog = DesktopAppearancePanel.open(host, DesktopAppearancePanel.contract(loader))
+                        }.onFailure(::report)
                         return
                     }
                     if (now >= deadline) {

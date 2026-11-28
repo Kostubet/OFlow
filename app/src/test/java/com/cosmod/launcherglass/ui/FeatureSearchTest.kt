@@ -84,7 +84,8 @@ class FeatureSearchTest {
         assertTrue(R.string.soft_glass_width in labels)
         assertTrue(R.string.soft_glass_width in FeatureSearch.labels("ICONS"))
         assertTrue(R.string.shade_glass_control_background in labels)
-        assertTrue(R.string.soft_glass_title in labels)
+        assertTrue(R.string.ui_blur_style in labels)
+        assertTrue(R.string.ui_blur_style in FeatureSearch.labels("SIDEBAR"))
         assertTrue(R.string.soft_glass_direction in FeatureSearch.labels("SIDEBAR"))
         assertTrue(R.string.soft_glass_lock in FeatureSearch.labels("LOCKSCREEN"))
     }

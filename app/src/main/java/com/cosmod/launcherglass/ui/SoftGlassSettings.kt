@@ -6,6 +6,19 @@ import com.cosmod.launcherglass.R
 internal object SoftGlassSettings {
     const val SIDEBAR_PACKAGE = "com.coloros.smartsidebar"
 
+    enum class Material(val id: Int, val title: Int) {
+        SOFT_LIGHT(0, R.string.soft_glass_material),
+        FROSTED(1, R.string.community_glass_frosted),
+        LIQUID(2, R.string.community_glass_liquid),
+        NEW_ENGINE(3, R.string.glass_engine_new);
+
+        val hasLens get() = this != FROSTED
+
+        companion object {
+            fun fromId(id: Int) = entries.firstOrNull { it.id == id } ?: SOFT_LIGHT
+        }
+    }
+
     enum class Surface(val prefix: String, val section: String, val shaderRole: Float) {
         CONTROL("shade_glass_control_soft_", "SHADE", 1f),
         SHADE("shade_glass_notifications_soft_", "SHADE", 0f),
@@ -15,7 +28,12 @@ internal object SoftGlassSettings {
         val enabled = prefix + "enabled"
         val white = prefix + "keep_white"
         val tilt = prefix + "tilt"
+        val material = prefix + "material"
+        val supportsMaterials get() = this != LOCK
         fun key(parameter: Parameter) = prefix + parameter.id
+        fun material(id: Int) = if (supportsMaterials) Material.fromId(id) else Material.SOFT_LIGHT
+        fun keys() = listOf(enabled, white, tilt) + Parameter.entries.map(::key) +
+            listOf(material).filter { supportsMaterials }
     }
 
     enum class Parameter(val id: String, val title: Int, val range: IntRange = 0..300, val default: Int = 100) {
@@ -30,15 +48,22 @@ internal object SoftGlassSettings {
         WARMTH("warmth", R.string.soft_glass_warmth, -200..200, 0),
         CONTRAST("contrast", R.string.shade_glass_contrast, -150..150, 0),
         ANGLE("angle", R.string.soft_glass_direction, -180..180, 0),
-        RESPONSE("response", R.string.soft_glass_response, 0..400),
+        RESPONSE("response", R.string.soft_glass_response, 0..400);
+
+        val lensOnly get() = when (this) {
+            WIDTH, SHINE, REFRACTION, ANGLE, RESPONSE -> true
+            else -> false
+        }
     }
 
     private val keys = Surface.entries.flatMap { surface -> Parameter.entries.map { surface.key(it) to it } }.toMap()
+    private val materials = Surface.entries.filter { it.supportsMaterials }.map { it.material }.toSet()
     val booleans = Surface.entries.flatMap { listOf(it.enabled, it.white, it.tilt) }.associateWith { false }
-    val integers = keys.mapValues { it.value.default }
-    fun range(key: String) = keys[key]?.range
+    val integers = keys.mapValues { it.value.default } + materials.associateWith { Material.SOFT_LIGHT.id }
+    fun range(key: String) = keys[key]?.range ?: (0..Material.entries.last().id).takeIf { key in materials }
 
-    data class Profile(val values: List<Int>, val white: Boolean, val tilt: Boolean) {
+    data class Profile(val values: List<Int>, val white: Boolean, val tilt: Boolean,
+        val material: Material = Material.SOFT_LIGHT) {
         fun value(parameter: Parameter) = values[parameter.ordinal]
         operator fun get(parameter: Parameter) = value(parameter) / 100f
     }
@@ -48,6 +73,7 @@ internal object SoftGlassSettings {
             !bundle.getBoolean(FeatureSections.key(surface.section), true)) return null
         val values = Parameter.entries.map { bundle.getInt(surface.key(it), it.default).coerceIn(it.range) }
         if (values[Parameter.STRENGTH.ordinal] == 0) return null
-        return Profile(values, bundle.getBoolean(surface.white), bundle.getBoolean(surface.tilt))
+        return Profile(values, bundle.getBoolean(surface.white), bundle.getBoolean(surface.tilt),
+            surface.material(bundle.getInt(surface.material)))
     }
 }

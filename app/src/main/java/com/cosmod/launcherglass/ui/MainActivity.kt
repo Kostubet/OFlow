@@ -1644,7 +1644,7 @@ class MainActivity : AppCompatActivity() {
             else SoftGlassSettings.Profile(SoftGlassSettings.Parameter.entries.map { parameter ->
                 val key = surface.key(parameter)
                 previewDraft[key] ?: number(key)
-            }, bool(surface.white), bool(surface.tilt))
+            }, bool(surface.white), bool(surface.tilt), surface.material(number(surface.material)))
         }
         shadePreview = preview
         add(pageBody, text(getString(R.string.shade_glass_preview),16f), bottom=5)
@@ -1654,10 +1654,7 @@ class MainActivity : AppCompatActivity() {
         val reset = optionRow(getString(R.string.shade_glass_reset), "").apply {
             setOnClickListener {
                 prefs.edit().apply {
-                    remove(surface.enabled)
-                    remove(surface.white)
-                    remove(surface.tilt)
-                    SoftGlassSettings.Parameter.entries.forEach { remove(surface.key(it)) }
+                    surface.keys().forEach { remove(it) }
                 }.apply()
                 contentResolver.notifyChange(SettingsProvider.CONTENT_URI,null)
                 refreshCatalogStyle()
@@ -2170,8 +2167,14 @@ class MainActivity : AppCompatActivity() {
         val controls = column()
         val available = { master() && Build.VERSION.SDK_INT >= 37 && bool(FeatureSections.key(surface.section)) }
         val active = { available() && bool(surface.enabled) }
-        val title = if (surface == SoftGlassSettings.Surface.LOCK) R.string.soft_glass_lock else R.string.soft_glass_title
+        val title = if (surface.supportsMaterials) R.string.soft_glass_panel_material else R.string.soft_glass_lock
         add(controls, switchRow(getString(title), surface.enabled, getString(R.string.soft_glass_hint)).also { gate(it, available) })
+        if (surface.supportsMaterials) {
+            divider(controls)
+            modeChoice(controls, R.string.ui_blur_style, surface.material,
+                SoftGlassSettings.Material.entries.map { getString(it.title) }, allowed = active)
+        }
+        val lens = { surface.material(if (surface.supportsMaterials) number(surface.material) else 0).hasLens }
         if (surface == SoftGlassSettings.Surface.CONTROL) {
             divider(controls)
             add(controls, switchRow(getString(R.string.soft_glass_keep_white), surface.white).also { gate(it, active) })
@@ -2179,13 +2182,16 @@ class MainActivity : AppCompatActivity() {
         for (parameter in SoftGlassSettings.Parameter.entries) {
             if (parameter == SoftGlassSettings.Parameter.RESPONSE) {
                 divider(controls)
-                add(controls, switchRow(getString(R.string.soft_glass_tilt), surface.tilt).also { gate(it, active) })
+                add(controls, switchRow(getString(R.string.soft_glass_tilt), surface.tilt).also {
+                    gate(it) { active() && lens() }
+                })
             }
             divider(controls)
             val unit = if (parameter == SoftGlassSettings.Parameter.ANGLE) "°" else "%"
             add(controls, slider(getString(parameter.title), surface.key(parameter), parameter.range.first,
                 parameter.range.last, unit).also {
-                    gate(it) { active() && (parameter != SoftGlassSettings.Parameter.RESPONSE || bool(surface.tilt)) }
+                    gate(it) { active() && (!parameter.lensOnly || lens()) &&
+                        (parameter != SoftGlassSettings.Parameter.RESPONSE || bool(surface.tilt)) }
                 })
         }
         accordionCard(body, title, controls)

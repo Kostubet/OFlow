@@ -4,6 +4,14 @@
 
 ## Русский
 
+### Сборка 489
+
+- На странице открытой папки помещается до девяти приложений. Иконки крупнее, остальные приложения переходят на следующие страницы.
+- Иконки снова движутся по штатной траектории ColorOS. Стеклянная панель открывается и закрывается с постепенным разгоном и торможением.
+- Скругление закрытых папок рабочего стола ограничено пропорциями обычных, растянутых и больших папок.
+- Для боковой панели, центра управления и центра уведомлений можно отдельно выбрать Frosted, Liquid Glass, «Жидкое стекло (Новый движок)» или «Мягкий свет».
+- «Оформление» ищет кнопки редактора также по системным ресурсам. Изменения в виджетах COUI больше не мешают добавлению кнопки.
+
 ### Сборка 488
 
 - Рабочий стол и док плавно размываются при открытии папки и просматриваются сквозь её стекло. Стекло, сетка и заголовок раскрываются и сворачиваются с мягким разгоном и торможением.
@@ -445,6 +453,14 @@
 - Основная конфигурация разработки — **OnePlus 13, ColorOS 17**. Набор системных эффектов зависит от версии System UI и лаунчера. Стекло обеих шторок рассчитано на ColorOS 17. Для его работы включите **System UI** в области LSPosed, а для стекла иконок выберите **Flux** в ColorOS. [Инструкция по установке](https://github.com/Kostubet/CPI-Kostubet-Edition/blob/main/INSTALL.md#русский)
 
 ## English
+
+### Build 489
+
+- Open folders show up to nine apps per page with larger icons. Remaining apps stay accessible on subsequent pages.
+- ColorOS animates the icons again. The glass panel gradually accelerates and decelerates in both directions.
+- Closed home-screen folders limit rounding according to their standard, stretched, or large proportions.
+- The sidebar, Control Center, and Notification Center can independently use Frosted, Liquid Glass, Liquid Glass (New engine), or Soft Light.
+- Appearance can find the editor buttons through their system resources. Changes to COUI controls no longer prevent the action from being added.
 
 ### Build 488
 

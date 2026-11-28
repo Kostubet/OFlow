@@ -32,10 +32,7 @@ internal class FolderPresentation(
     val pagerClip = RectF()
     var radius = 0f
         private set
-    private var pagerScale = 1f
     private var pagerVisibleWidth = 0f
-    private var pagerX = 0f
-    private var pagerY = 0f
     private var headerX = 0f
     private var headerY = 0f
     private var indicatorY = 0f
@@ -70,16 +67,22 @@ internal class FolderPresentation(
         bounds.set(left, top, left + width, top + height)
         radius = width * .125f
 
-        val columns = ((NativeIconAccess.field(content, "mGridCountX") as? Number)?.toInt() ?: 3).coerceAtLeast(3)
+        val columns = ((NativeIconAccess.field(content, "mGridCountX") as? Number)?.toInt() ?: 3).coerceAtLeast(1)
         val rows = ((NativeIconAccess.field(content, "mGridCountY") as? Number)?.toInt() ?: 3).coerceAtLeast(3)
         val gridWidth = columns * cellWidth
-        pagerScale = minOf(width * .90f / gridWidth, height * .87f / (rows * cellHeight), 1f)
-        pagerVisibleWidth = minOf(width.toFloat(), gridWidth * pagerScale + width * .12f)
+        val pagerScale = minOf(width * .94f / gridWidth, height * .88f / (rows * cellHeight), 1.12f)
+        pagerVisibleWidth = minOf(width.toFloat(), gridWidth * pagerScale + width * .06f)
         // Page offsets repeat across the horizontal strip. Use the strip's
         // stable inset so a swipe never moves the panel or its visible aperture.
-        val cellInsetX = (content.width - cells.width) / 2f
-        pagerX = bounds.exactCenterX() - (cellInsetX + gridWidth / 2f) * pagerScale
-        pagerY = top + height * .075f - pageOffset[1] * pagerScale
+        val extraColumns = if (page.layoutDirection == View.LAYOUT_DIRECTION_RTL)
+            ((NativeIconAccess.call(page, "getCountX") as? Number)?.toInt() ?: columns) - columns else 0
+        val cellInsetX = (content.width - cells.width) / 2f + extraColumns.coerceAtLeast(0) * cellWidth
+        val pagerX = bounds.exactCenterX() - (cellInsetX + gridWidth / 2f) * pagerScale
+        val pagerY = top + height * .055f - pageOffset[1] * pagerScale
+        pager.apply(
+            pagerX - content.left - content.pivotX * (1f - pagerScale),
+            pagerY - content.top - content.pivotY * (1f - pagerScale), pagerScale,
+        )
 
         val padding = width * .075f
         val rtl = titleBar.layoutDirection == View.LAYOUT_DIRECTION_RTL
@@ -100,6 +103,8 @@ internal class FolderPresentation(
         val gravity = Gravity.START or Gravity.CENTER_VERTICAL
         if (name.gravity != gravity) name.gravity = gravity
         if (name.typeface?.isBold != true) name.typeface = Typeface.create(titleTypeface, Typeface.BOLD)
+        header.apply(headerX, headerY)
+        indicator?.apply(y = indicatorY)
         return true
     }
 
@@ -118,21 +123,8 @@ internal class FolderPresentation(
         val corner = radius * minOf(scaleX, scaleY)
         clipPath.rewind()
         clipPath.addRoundRect(frame, corner, corner, Path.Direction.CW)
-        // Tall native pages scale down to fit. Keep neighboring page previews
-        // out of the exposed margins while retaining the native page swipe.
-        val halfPage = pagerVisibleWidth * scaleX / 2f
-        pagerClip.set(frame.centerX() - halfPage, frame.top, frame.centerX() + halfPage, frame.bottom)
-        val content = pager.view.get()
-        if (content != null) {
-            val scale = pagerScale * minOf(scaleX, scaleY)
-            val x = frame.left + (pagerX - bounds.left) * scaleX
-            val y = frame.top + (pagerY - bounds.top) * scaleY
-            pager.apply(x - content.left - content.pivotX * (1f - scale),
-                y - content.top - content.pivotY * (1f - scale), scale, contentOpacity(progress))
-        }
-        val caption = smoothStep((progress - .33f) / .60f)
-        header.apply(headerX, headerY + (frame.top - bounds.top) * .22f, alpha = caption)
-        indicator?.apply(y = indicatorY + (frame.bottom - bounds.bottom), alpha = caption)
+        val halfPage = pagerVisibleWidth / 2f
+        pagerClip.set(bounds.exactCenterX() - halfPage, frame.top, bounds.exactCenterX() + halfPage, frame.bottom)
     }
 
     fun restore() {
@@ -158,24 +150,24 @@ internal class FolderPresentation(
         private val scaleY = view.scaleY
         private val alpha = view.alpha
 
-        fun apply(x: Float = 0f, y: Float = 0f, scale: Float = 1f, alpha: Float = 1f) {
+        fun apply(x: Float = 0f, y: Float = 0f, scale: Float = 1f) {
             val target = view.get() ?: return
             target.translationX = this.x + x
             target.translationY = this.y + y
             target.scaleX = scaleX * scale
             target.scaleY = scaleY * scale
-            target.alpha = this.alpha * alpha
         }
 
-        fun restore() = apply()
+        fun restore() {
+            apply()
+            view.get()?.alpha = alpha
+        }
     }
 
     companion object {
-        fun contentOpacity(progress: Float) = smoothStep(progress / .44f)
-
-        fun smoothStep(value: Float): Float {
-            val t = value.coerceIn(0f, 1f)
-            return t * t * (3f - 2f * t)
+        fun ease(progress: Float): Float {
+            val t = progress.coerceIn(0f, 1f)
+            return t * t * t * (t * (t * 6f - 15f) + 10f)
         }
 
         fun create(folder: View, root: View): FolderPresentation? {
