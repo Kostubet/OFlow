@@ -4,6 +4,11 @@
 
 ## Русский
 
+### Сборка 488
+
+- Рабочий стол и док плавно размываются при открытии папки и просматриваются сквозь её стекло. Стекло, сетка и заголовок раскрываются и сворачиваются с мягким разгоном и торможением.
+- Возврат из приложений внутри папки учитывает масштаб и смещение сетки. Док восстанавливает видимость при возвращении на рабочий стол. Соседняя страница не выглядывает из-за края.
+
 ### Сборка 482
 
 - Стекло и штатная сетка папки раскрываются и сворачиваются одним переходом. Открытая панель стала немного выше своей ширины, а перелистывание остаётся внутри её границ.
@@ -440,6 +445,11 @@
 - Основная конфигурация разработки — **OnePlus 13, ColorOS 17**. Набор системных эффектов зависит от версии System UI и лаунчера. Стекло обеих шторок рассчитано на ColorOS 17. Для его работы включите **System UI** в области LSPosed, а для стекла иконок выберите **Flux** в ColorOS. [Инструкция по установке](https://github.com/Kostubet/CPI-Kostubet-Edition/blob/main/INSTALL.md#русский)
 
 ## English
+
+### Build 488
+
+- The home screen and dock blur as a folder opens and remain visible through its glass. The folder glass, grid, and title share smoother acceleration and deceleration.
+- App return animations account for the open folder grid’s scale and offset. Restores dock visibility when returning to the home screen. Adjacent pages stay out of the folder margins.
 
 ### Build 482
 
