@@ -7,6 +7,7 @@ import android.graphics.Matrix
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.view.View
 import com.cosmod.launcherglass.util.GlassLogger
@@ -61,6 +62,8 @@ internal object VolumeGlass {
         var nativeBlur:Int?=null
         var appliedBlur:Int?=null
         var blurDrawable:WeakReference<Any>?=null
+        var platformBackground: WeakReference<Drawable>? = null
+        var platformProxy: WeakReference<Any>? = null
     }
 
     private class LegacyTrack(type:Class<*>) {
@@ -107,9 +110,76 @@ internal object VolumeGlass {
         }
     }
 
-    private val hooks=ArrayList<XC_MethodHook.Unhook>(5)
+    // Recent ColorOS uses post-effect blur on the track instead of BackgroundBlurDrawable.
+    private class PlatformBlur(type: Class<*>, loader: ClassLoader) {
+        private val getDrawable = type.getDeclaredMethod("getPlatformAutoBlurDrawable").apply { isAccessible = true }
+        private val getProxy = getDrawable.returnType.getMethod("getViewBlurProxy")
+        private val applyConfig = getProxy.returnType.getMethod("applyConfigToPlatformBlur")
+        private val params = loader.loadClass("com.oplus.posteffect.BlurParam")
+        private val setParams = loader.loadClass("com.oplus.posteffect.BlurDrawable")
+            .getMethod("setBlurParamsSync", params)
+        private val getRadius = params.getMethod("getBlurRadius")
+        private val setRadius = params.getMethod("setBlurRadius", Int::class.javaPrimitiveType)
+        private val copyParams = params.getMethod("detachedCopy\$app_sdk_release")
+        private val views = WeakHashMap<Any, WeakReference<View>>()
+        private val applying = ThreadLocal<View>()
+
+        fun install(hooks: MutableList<XC_MethodHook.Unhook>) {
+            hooks += XposedBridge.hookMethod(applyConfig, object : XC_MethodHook() {
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) return
+                    param.setObjectExtra("cpiPreviousVolumeTrack", applying.get())
+                    param.setObjectExtra("cpiVolumeTrackScope", true)
+                    applying.set(views[param.thisObject]?.get())
+                }
+
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    if (param.getObjectExtra("cpiVolumeTrackScope") == true) {
+                        applying.set(param.getObjectExtra("cpiPreviousVolumeTrack") as? View)
+                    }
+                }
+            })
+            hooks += XposedBridge.hookMethod(setParams, object : XC_MethodHook() {
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    val view = applying.get() ?: return
+                    val original = param.args[0] ?: return
+                    runCatching {
+                        val native = getRadius.invoke(original) as Int
+                        if (native <= 0) return
+                        val radius = scaledRadius(view, native)
+                        if (radius == native) return
+                        val copy = copyParams.invoke(original) ?: return
+                        setRadius.invoke(copy, radius)
+                        param.args[0] = copy
+                    }.onFailure {
+                        GlassLogger.limited("VolumeGlass", "platform-radius") { "Stock platform radius retained: " + it.javaClass.simpleName }
+                    }
+                }
+            })
+        }
+
+        fun bind(view: View, plate: Plate) {
+            val background = view.background ?: return
+            if (plate.platformBackground?.get() === background && plate.platformProxy?.get() != null) return
+            val drawable = getDrawable.invoke(view) ?: return
+            val proxy = getProxy.invoke(drawable) ?: return
+            plate.platformProxy?.get()?.let { old -> if (old !== proxy) views.remove(old) }
+            plate.platformBackground = WeakReference(background)
+            plate.platformProxy = WeakReference(proxy)
+            views[proxy] = WeakReference(view)
+            // Apply once when the native track becomes available, and let ColorOS drive subsequent frames.
+            applyConfig.invoke(proxy)
+        }
+
+        fun refresh(plate: Plate) {
+            plate.platformProxy?.get()?.let { applyConfig.invoke(it) }
+        }
+    }
+
+    private val hooks=ArrayList<XC_MethodHook.Unhook>(7)
     private var setBlur:Method?=null
     private var legacyBlur:LegacyBlur?=null
+    private var platformBlur: PlatformBlur? = null
     private var radiusDp=14
     private var liquid=true
     private var opacity=18
@@ -146,6 +216,7 @@ internal object VolumeGlass {
                 AlertBackdrop.forgetVolume(view)
                 runCatching {
                     legacyBlur?.restore(plate)
+                    platformBlur?.refresh(plate)
                     if(view.isAttachedToWindow){
                         val radius=plate.nativeBlur
                         if(radius!=null && plate.appliedBlur!=radius)setBlur?.invoke(view,radius)
@@ -156,11 +227,16 @@ internal object VolumeGlass {
             targets.clear()
             setBlur=null
             legacyBlur=null
+            platformBlur = null
             failed=false
             return
         }
         if(hooks.isNotEmpty() || failed || loader==null){
-            targets.keys.weakSnapshot().forEach {if(!liquid)AlertBackdrop.forgetVolume(it);it.invalidate()}
+            targets.strongSnapshot().forEach { (view, plate) ->
+                if (!liquid) AlertBackdrop.forgetVolume(view)
+                runCatching { platformBlur?.refresh(plate) }
+                view.invalidate()
+            }
             return
         }
         runCatching {
@@ -175,6 +251,13 @@ internal object VolumeGlass {
             }.getOrNull()
             setBlur=apply
             legacyBlur=if(apply==null)runCatching {LegacyBlur(type)}.getOrNull() else null
+            if (apply == null) {
+                val platformHooks = ArrayList<XC_MethodHook.Unhook>(2)
+                platformBlur = runCatching { PlatformBlur(type, loader).also { it.install(platformHooks) } }
+                    .onSuccess { hooks.addAll(platformHooks) }
+                    .onFailure { platformHooks.forEach { hook -> hook.unhook() } }
+                    .getOrNull()
+            }
             // The OEM derives the full portrait container and touch geometry from
             // this resource. Scale the layout input, never just stretch the paint.
             heightIds.clear()
@@ -239,6 +322,9 @@ internal object VolumeGlass {
                         legacyBlur?.let {blur -> runCatching {blur.update(view,plate)}.onFailure {
                             GlassLogger.limited("VolumeGlass","blur") {"Native blur control unavailable: "+it.javaClass.simpleName}
                         }}
+                        runCatching { platformBlur?.bind(view, plate) }.onFailure {
+                            GlassLogger.limited("VolumeGlass", "platform-track") { "Stock platform track retained: " + it.javaClass.simpleName }
+                        }
                         drawFinish(canvas,view,plate)
                     }.onFailure {GlassLogger.limited("VolumeGlass","draw") {"Native volume retained: "+it.javaClass.simpleName}}
                 }
@@ -251,6 +337,7 @@ internal object VolumeGlass {
             hooks.clear()
             setBlur=null
             legacyBlur=null
+            platformBlur = null
             failed=true
             GlassLogger.limited("VolumeGlass","hook") {"Volume slider unavailable: "+it.javaClass.simpleName+" "+it.message}
         }

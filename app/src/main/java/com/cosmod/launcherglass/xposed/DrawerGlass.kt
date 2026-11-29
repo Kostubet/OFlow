@@ -17,6 +17,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.Choreographer
 import android.view.View
 import androidx.annotation.RequiresApi
 import com.cosmod.launcherglass.ui.FeatureSections
@@ -40,6 +41,8 @@ internal object DrawerGlass {
     @Volatile private var categoryStyle: GlassStyle? = null
     val categoriesEnabled get() = categoryStyle != null
     private val visibleBounds = Rect()
+    private var cardInvalidationPosted = false
+    private val clearCardInvalidation = Choreographer.FrameCallback { cardInvalidationPosted = false }
 
     private class Card {
         val bounds = RectF()
@@ -99,9 +102,13 @@ internal object DrawerGlass {
     }
 
     fun invalidateCards() {
-        if (!categoriesEnabled) return
+        if (!categoriesEnabled || cards.isEmpty() || cardInvalidationPosted) return
+        cardInvalidationPosted = true
+        Choreographer.getInstance().postFrameCallback(clearCardInvalidation)
         for (view in cards.keys) {
-            if (view.isAttachedToWindow && view.isShown && view.getGlobalVisibleRect(visibleBounds)) view.invalidate()
+            if (view.isAttachedToWindow && view.isShown && view.getGlobalVisibleRect(visibleBounds)) {
+                view.postInvalidateOnAnimation()
+            }
         }
     }
 

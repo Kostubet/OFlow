@@ -5,6 +5,21 @@ import org.junit.Test
 
 class LauncherGridIconScaleTest {
     @Test
+    fun rebuildKeepsTheRequestedSizeAfterStockResetsItsTransform() {
+        for (requested in listOf(.88f, 1.18f)) {
+            val current = LauncherGridIconScale.baseScale(requested, requested, 1f, null) * requested
+            val restored = LauncherGridIconScale.baseScale(1f, requested, 1f, null) * requested
+            assertEquals(requested, current, .001f)
+            assertEquals(requested, restored, .001f)
+        }
+    }
+
+    @Test
+    fun aNewStockAnimationScaleOverridesTheCachedScale() {
+        assertEquals(.8f, LauncherGridIconScale.baseScale(1.18f, 1.18f, 1f, .8f), .001f)
+    }
+
+    @Test
     fun keepsStretchedShortcutInsideBothCells() {
         assertEquals(1.03f, LauncherGridIconScale.fit(1.18f, 1f, 420, 245, 210f, 119f, 392, 177, 8f), .001f)
     }

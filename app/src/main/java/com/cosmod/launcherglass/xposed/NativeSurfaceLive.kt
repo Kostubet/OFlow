@@ -54,10 +54,11 @@ object NativeSurfaceLive {
     private var hooksInstalled=false
     private val nativeDrawingSource=ThreadLocal<View>()
     val originalDrawingSource:View? get()=nativeDrawingSource.get()
-    private fun canStream()=PerformancePolicy.transitionGlass && !PerformancePolicy.economy &&
-        SystemClock.uptimeMillis()>=LiveBlurEngine.rapidTransitionsUntil &&
-        PrefsHelper.shortcutGlassEnabled && PrefsHelper.blurMode==SettingsProvider.BLUR_MODE_LIVE &&
+    private fun streamEnabled() = PerformancePolicy.transitionGlass && !PerformancePolicy.economy &&
+        PrefsHelper.shortcutGlassEnabled && PrefsHelper.blurMode == SettingsProvider.BLUR_MODE_LIVE &&
         !AppGenieTransition.usesProjectedIcon()
+    private fun canStream() = streamEnabled() && SystemClock.uptimeMillis() >= LiveBlurEngine.rapidTransitionsUntil
+    private var wasStreamEnabled = false
     val recordingMaterial get()=recording.get()!=null
     private val warmed=AtomicBoolean(false)
     fun prewarm(materialWidth:Int,canvasSize:Int) {
@@ -81,11 +82,13 @@ object NativeSurfaceLive {
     }
     fun onSettingsChanged(){
         if(PerformancePolicy.transitionGlass && !hooksInstalled)hookLoader?.let(::installStreamHooks)
-        if(!canStream()){
+        val enabled = streamEnabled()
+        if (!enabled && (wasStreamEnabled || active || warmed.get())) {
             retire("live transition disabled") {true}
             synchronized(lock){leases.clear();controls.clear();templates.clear()}
             trimPool()
         }
+        wasStreamEnabled = enabled
     }
     private fun trimPool(){
         if(submitterDelegate.isInitialized())submitter.post {pool.forEach {it.close()};pool.clear();warmed.set(false)}

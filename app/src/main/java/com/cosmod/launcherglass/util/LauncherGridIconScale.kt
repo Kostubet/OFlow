@@ -1,6 +1,11 @@
 package com.cosmod.launcherglass.util
 
 internal object LauncherGridIconScale {
+    fun baseScale(observed: Float, previouslyApplied: Float?, previousBase: Float?, explicit: Float?): Float {
+        if (explicit != null) return explicit
+        return if (observed == previouslyApplied) previousBase ?: observed else observed
+    }
+
     fun interpolate(normal: Float, enlarged: Float, progress: Float): Float =
         normal + (enlarged - normal) * progress
 

@@ -4,6 +4,12 @@
 
 ## Русский
 
+### Сборка 492
+
+- На ColorOS 17.0.1 масштаб обычных и растянутых ярлыков, папок и иконок дока рассчитывается по их штатным границам. Элементы остаются в пределах выделенных ячеек.
+- Перерисовка иконок и смена оформления сохраняют выбранный размер. При возврате из приложения анимация учитывает его.
+- Подключена настройка размытия панели громкости к системному рендереру новой прошивки. В меню приложений повторные запросы отрисовки стекла объединены в один на кадр.
+
 ### Сборка 491
 
 - Ширина блика управляет свечением на краях стекла. Ширина зоны преломления регулирует область искажения фона.
@@ -466,6 +472,12 @@
 - Основная конфигурация разработки — **OnePlus 13, ColorOS 17**. Набор системных эффектов зависит от версии System UI и лаунчера. Стекло обеих шторок рассчитано на ColorOS 17. Для его работы включите **System UI** в области LSPosed, а для стекла иконок выберите **Flux** в ColorOS. [Инструкция по установке](https://github.com/Kostubet/CPI-Kostubet-Edition/blob/main/INSTALL.md#русский)
 
 ## English
+
+### Build 492
+
+- On ColorOS 17.0.1, regular and stretched shortcuts, folders, and dock icons scale from their stock bounds and stay within their assigned grid cells.
+- Icon redraws and appearance changes preserve the chosen size. The return animation uses that size as its target.
+- Volume blur settings are wired into the firmware's native renderer. Duplicate glass redraw requests in the app drawer are coalesced per frame.
 
 ### Build 491
 

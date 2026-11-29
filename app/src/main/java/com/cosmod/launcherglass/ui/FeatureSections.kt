@@ -13,7 +13,7 @@ internal object FeatureSections {
     fun apply(bundle:Bundle){
         fun off(section:String)=!bundle.getBoolean(key(section),true)
         fun disable(vararg keys:String){keys.forEach {bundle.putBoolean(it,false)}}
-        if(off("ICONS")){bundle.putInt("color_mode",0);bundle.putInt("launcher_icon_size",100);disable("design_enabled","icon_logo_tint")}
+        if(off("ICONS")){bundle.putInt("color_mode",0);disable("design_enabled","icon_logo_tint")}
         if(off("FOLDERS"))disable("folder_blur_enabled","folder_icons_blur_enabled")
         if(off("PHOTO"))disable("photo_widget_blur","photo_widget_tint","widget_logo_tint")
         if(off("DOCK")){bundle.putInt("dock_style",0);bundle.putInt("indicator_glass_style",0);disable("indicator_keep_visible")}
