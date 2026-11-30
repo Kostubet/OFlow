@@ -2,10 +2,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.cosmod.launcherglass.xposed
 
+import android.animation.ValueAnimator
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorFilter
 import android.graphics.Path
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.Drawable
+import android.os.Looper
 import android.view.View
 import com.cosmod.launcherglass.util.GlassLogger
 import de.robv.android.xposed.XC_MethodHook
@@ -19,6 +24,8 @@ import java.util.WeakHashMap
 internal class SoftGlassPanelTargets(
     private val active: (Kind) -> Boolean,
     private val notificationHost: (View) -> Boolean,
+    private val selectedEnabled: () -> Boolean,
+    private val drawSelected: (Canvas, Drawable, Owner, Int, Float, ColorFilter?) -> Boolean,
     private val fallback: (Canvas, Drawable, Owner) -> Unit
 ) {
     enum class Kind(val role: Float) {
@@ -31,6 +38,7 @@ internal class SoftGlassPanelTargets(
     }
 
     private val owners = Collections.synchronizedMap(WeakHashMap<Drawable, Owner>())
+    private val tileSelections = WeakHashMap<Drawable, ControlTileFill>()
     private class Draw(val owner: Owner, val nested: Draw?, var rendered: Boolean = false)
     private val drawing = ThreadLocal<Draw>()
     private val hooked = mutableSetOf<Method>()
@@ -163,8 +171,13 @@ internal class SoftGlassPanelTargets(
                     owners[background] = Owner(Kind.CONTROL_TILE, host, corner.invoke(background) as Float, path)
                 }
             })
-            // Draw with stock geometry underneath FluidGlass's independent contour/highlight.
-            hookDraw(gradient.getDeclaredMethod("draw", Canvas::class.java))
+            // Only the fill is replaced. FluidGlass draws its contour and highlight separately.
+            val gradientDraw = gradient.getDeclaredMethod("draw", Canvas::class.java)
+            hookDraw(gradientDraw)
+            installSelectedFill(loader, gradient, gradientDraw, isGradient = true)
+        }
+        find(loader, "com.oplus.systemui.qs.base.res.drawable.MixColorTileDrawable")?.let {
+            installSelectedFill(loader, it, it.getDeclaredMethod("draw", Canvas::class.java), isGradient = false)
         }
 
         val backends = listOf(
@@ -183,6 +196,82 @@ internal class SoftGlassPanelTargets(
                 owners[drawable] = Owner(Kind.NOTIFICATION, host, radius.invoke(config.invoke(param.thisObject)) as Float)
             }
         })
+    }
+
+    private fun installSelectedFill(loader: ClassLoader, type: Class<*>, draw: Method, isGradient: Boolean) {
+        runCatching {
+            val flags = loader.loadClass("com.oplus.systemui.qs.base.res.model.TileViewFlag")
+            val selected = flags.getDeclaredField("Active").get(null)
+            val attr = flags.getDeclaredMethod("getAttr").invoke(selected) as Int
+            val animator = type.getDeclaredField("animator").apply { isAccessible = true }
+            val deforming = type.getMethod("isDeforming")
+            val gradientColor = if (isGradient) type.getDeclaredField("colorDrawable").apply { isAccessible = true } else null
+            val targetColor = if (isGradient) type.getDeclaredField("currentColor").apply { isAccessible = true } else null
+            val maskColor = if (isGradient) null else type.getDeclaredField("maskColor").apply { isAccessible = true }
+            val nativePath = type.getMethod("getPath")
+            val mixConfig = if (isGradient) null else type.getDeclaredField("currentConfig").apply { isAccessible = true }
+            val mixTargetColor = mixConfig?.type?.getMethod("getSecond")
+            val builder = if (isGradient) null else loader.loadClass(type.name + "\$Builder")
+            builder?.declaredMethods?.singleOrNull { it.name == "build" && it.returnType == type }?.let { method ->
+                val corner = type.getMethod("getCornerRadius")
+                XposedBridge.hookMethod(method, object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        val view = param.args[0] as? View ?: return
+                        val drawable = param.result as? Drawable ?: return
+                        owners[drawable] = Owner(Kind.CONTROL_TILE, view, corner.invoke(drawable) as Float, nativePath)
+                    }
+                })
+            }
+            XposedBridge.hookMethod(draw, object : XC_MethodHook(PRIORITY_HIGHEST) {
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    if (!selectedEnabled() || Looper.myLooper() != Looper.getMainLooper()) return
+                    val drawable = param.thisObject as Drawable
+                    val owner = owners[drawable] ?: return
+                    val activeState = attr in drawable.state
+                    val existing = tileSelections[drawable]
+                    if (!activeState && existing?.hasSelection != true) {
+                        if (existing == null) tileSelections[drawable] = ControlTileFill(initiallyActive = false)
+                        return
+                    }
+                    runCatching {
+                        val nativeAnimation = animator.get(drawable) as ValueAnimator
+                        val progress = if (nativeAnimation.isRunning) nativeAnimation.animatedFraction else null
+                        val fill = existing ?: ControlTileFill(initiallyActive = activeState)
+                            .also { tileSelections[drawable] = it }
+                        val selection = fill.selection(activeState, progress)
+                        if (selection <= 0f) {
+                            return
+                        }
+                        // MixColor schedules its own blur/stroke child during these transitions.
+                        // Leave that recording intact while it owns the animated fill.
+                        if (!isGradient && (fill.toggling || deforming.invoke(drawable) == true)) return
+                        val useTarget = activeState && !fill.toggling
+                        val stock = gradientColor?.get(drawable) as? ColorDrawable
+                        val color = if (stock != null) {
+                            if (useTarget) applyTileAlpha(targetColor!!.getInt(drawable), drawable.alpha) else stock.color
+                        } else {
+                            val mask = if (useTarget) {
+                                mixTargetColor!!.invoke(mixConfig.get(drawable)) as Int
+                            } else maskColor!!.getInt(drawable)
+                            applyTileAlpha(mask, drawable.alpha)
+                        }
+                        val canvas = param.args[0] as Canvas
+                        if (drawSelected(canvas, drawable, owner, color, selection, stock?.colorFilter)) {
+                            param.result = null
+                        }
+                    }.onFailure { error ->
+                        GlassLogger.limited("SoftGlass", "selectedTile") { "Native tile fill retained: ${error.javaClass.simpleName}" }
+                    }
+                }
+            })
+        }.onFailure { error ->
+            GlassLogger.limited("SoftGlass", "tileFillContract") { "Tile fill contract unavailable: ${error.javaClass.simpleName}" }
+        }
+    }
+
+    private fun applyTileAlpha(color: Int, alpha: Int): Int {
+        val effectiveAlpha = (Color.alpha(color) * (alpha + (alpha shr 7))) shr 8
+        return (color and 0x00ffffff) or (effectiveAlpha shl 24)
     }
 
     private fun hookDraw(method: Method) = hook(method, drawingMethod = true, resolve = { param ->

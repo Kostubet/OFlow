@@ -25,6 +25,7 @@ internal class ShadeBackdrop(context: Context, private val onHidden: (View) -> U
     private class Reader(val visible: (View) -> Boolean, val controlTrack: Boolean) {
         val bounds = RectF()
         var padding = 0
+        var retainOnMiss = false
     }
 
     private val power = context.getSystemService(PowerManager::class.java)
@@ -36,6 +37,7 @@ internal class ShadeBackdrop(context: Context, private val onHidden: (View) -> U
     private val metrics = DisplayMetrics()
     private val tick = Runnable { runCatching(::sample).onFailure(onFailure) }
     private var frame: Frame? = null
+    private var stale = false
     private var rotation = -1
     private var epoch = 0
     private var queued = false
@@ -53,7 +55,8 @@ internal class ShadeBackdrop(context: Context, private val onHidden: (View) -> U
         return minOf(limit, (edge.coerceIn(0, limit) + if (upper) band - 1 else 0) / band * band)
     }
 
-    fun frameFor(view: View, bounds: RectF, padding: Int, visible: (View) -> Boolean, controlTrack: Boolean): Frame? {
+    fun frameFor(view: View, bounds: RectF, padding: Int, visible: (View) -> Boolean, controlTrack: Boolean,
+        retainOnMiss: Boolean = false): Frame? {
         val display = view.display ?: return null
         if (display.displayId != Display.DEFAULT_DISPLAY) return null
         val reader = readers[view]?.takeIf { it.visible === visible && it.controlTrack == controlTrack }
@@ -62,9 +65,10 @@ internal class ShadeBackdrop(context: Context, private val onHidden: (View) -> U
             movingTrackUntil = SystemClock.uptimeMillis() + 90L
         }
         reader.padding = padding
+        reader.retainOnMiss = retainOnMiss
         reader.bounds.set(bounds)
         schedule()
-        return frame?.takeIf { rotation == display.rotation }
+        return frame?.takeIf { rotation == display.rotation && (!stale || retainOnMiss) }
     }
 
     // The legacy sliders can reuse their existing backdrop while their live
@@ -81,6 +85,7 @@ internal class ShadeBackdrop(context: Context, private val onHidden: (View) -> U
         val notify = if (frame != null) readers.keys.weakSnapshot() else emptyList()
         readers.clear()
         frame = null
+        stale = false
         rotation = -1
         retryAt = 0L
         movingTrackUntil = 0L
@@ -193,9 +198,11 @@ internal class ShadeBackdrop(context: Context, private val onHidden: (View) -> U
                             onFailure(it)
                         } else {
                             retryAt = SystemClock.uptimeMillis() + (80L shl (consecutiveFailures-1))
-                            if (frame != null) {
-                                frame = null
-                                readers.keys.weakSnapshot().forEach(onHidden)
+                            if (frame != null && !stale) {
+                                stale = true
+                                for ((view, reader) in readers) {
+                                    if (!reader.retainOnMiss) onHidden(view)
+                                }
                             }
                             GlassLogger.limited("ShadeGlass","transient-backdrop") { "Backdrop unavailable: ${it.javaClass.simpleName}" }
                             schedule()
@@ -204,6 +211,7 @@ internal class ShadeBackdrop(context: Context, private val onHidden: (View) -> U
                     }
                     consecutiveFailures = 0
                     frame = Frame(image,area)
+                    stale = false
                     rotation = requestedRotation
                     captures++
                     retryAt = 0L

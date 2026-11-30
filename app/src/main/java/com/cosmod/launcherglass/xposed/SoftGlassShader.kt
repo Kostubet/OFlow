@@ -84,6 +84,10 @@ internal object SoftGlassShader {
         private var screenHeight = 0
         private var lightX = 0f
         private var lightY = 0f
+        private var tileColor = 0
+        private var tileSelection = 0f
+        private var tileStrength = 0f
+        private var tileOpacity = 0
 
         fun apply(profile: Profile, role: Float, dark: Boolean, metrics: DisplayMetrics, x: Float, y: Float) {
             if (this.profile == profile && this.role == role && this.dark == dark &&
@@ -118,6 +122,17 @@ internal object SoftGlassShader {
             shader.setInputShader(INPUT, emptyInput)
             input = null
             bitmap = null
+        }
+
+        fun setTileFill(color: Int, selection: Float, strength: Float, opacity: Int) {
+            if (color == tileColor && selection == tileSelection && strength == tileStrength && opacity == tileOpacity) return
+            tileColor = color
+            tileSelection = selection
+            tileStrength = strength
+            tileOpacity = opacity
+            shader.setFloatUniform("cpiTileFill", Color.red(color) / 255f, Color.green(color) / 255f,
+                Color.blue(color) / 255f, selection)
+            shader.setFloatUniform("cpiTileTone", strength, Color.alpha(color) / 255f, opacity / 255f * strength)
         }
 
         fun setShape(width: Float, height: Float, radius: Float) {
@@ -183,6 +198,8 @@ internal object SoftGlassShader {
         uniform float2 onbPanelSurface;
         uniform float4 cpiEngineBlur;
         uniform float2 cpiPanelOptics;
+        uniform float4 cpiTileFill;
+        uniform float3 cpiTileTone;
         uniform shader uniBDFBitmap;
         uniform float2 u_size;
         uniform float u_commonArray[8];
@@ -197,7 +214,24 @@ internal object SoftGlassShader {
             float sdf = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
             half4 capture = uniBDFBitmap.eval(p);
             half3 stock = capture.rgb / max(.001, capture.a);
-            return half4(onbMaterial(stock, capture, p, p, float2(1.0), sdf, true), 1.0);
+            half3 glass = half3(cpiTileFill.rgb);
+            if (cpiTileFill.a < 1.0) {
+                glass = onbMaterial(stock, capture, p, p, float2(1.0), sdf, true);
+            }
+            if (cpiTileFill.a > 0.0) {
+                // The active tint comes from the tile palette, never from the captured pixel.
+                // A missing sample leaves the same fill and alpha in place.
+                half3 activeGlass = onbMaterial(half3(.66), capture, p, p, float2(1.0), sdf, true);
+                float transmission = mix(.28,.10,onbKeepWhite);
+                float3 tinted = cpiTileFill.rgb + (float3(activeGlass)-float3(.66)) *
+                    transmission * cpiTileTone.x * smoothstep(0.0,.85,capture.a);
+                float4 selectedFill = float4(clamp(tinted,0.0,1.0)*cpiTileTone.y,cpiTileTone.y);
+                if (cpiTileFill.a >= 1.0) return half4(selectedFill);
+                float base = cpiTileTone.y * (1.0-cpiTileTone.z);
+                float4 unselectedFill = float4(float3(glass)*cpiTileTone.z+cpiTileFill.rgb*base,cpiTileTone.z+base);
+                return half4(mix(unselectedFill,selectedFill,cpiTileFill.a));
+            }
+            return half4(glass, 1.0);
         }
     """.trimIndent() }
 

@@ -151,6 +151,17 @@ internal object SoftGlassNative {
                 panelSurface(kind) in profiles
             },
             notificationHost = { owner(it) == Surface.SHADE },
+            selectedEnabled = {
+                val material = profiles[Surface.CONTROL]?.material
+                material == SoftGlassSettings.Material.LIQUID || material == SoftGlassSettings.Material.NEW_ENGINE
+            },
+            drawSelected = selected@{ canvas, drawable, target, color, selection, filter ->
+                if (Looper.myLooper() != main.looper) return@selected false
+                val view = target.view.get() ?: return@selected false
+                val state = state(view, target) ?: return@selected false
+                sliderMaterial?.draw(canvas, drawable, view, state.profile, target, state.dark, state.x, state.y,
+                    color, selection, filter) == true
+            },
         ) { canvas, drawable, target ->
             if (Looper.myLooper() != Looper.getMainLooper()) return@SoftGlassPanelTargets
             val view = target.view.get() ?: host(drawable) ?: return@SoftGlassPanelTargets
