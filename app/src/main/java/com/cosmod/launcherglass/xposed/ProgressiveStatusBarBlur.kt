@@ -44,6 +44,8 @@ internal object ProgressiveStatusBarBlur {
     private var shadeOpen = false
     private var keyguard = false
 
+    // This contract runs inside the LSPosed-injected SystemUI process.
+    @android.annotation.SuppressLint("BlockedPrivateApi")
     fun install(loader: ClassLoader) {
         if (installed) return
         val hooks = mutableListOf<XC_MethodHook.Unhook>()
