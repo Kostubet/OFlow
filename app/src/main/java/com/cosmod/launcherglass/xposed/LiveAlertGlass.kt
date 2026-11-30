@@ -155,7 +155,9 @@ internal object LiveAlertGlass {
         if (!allowed) return
         val needsMaterial = islandActive() ||
             SoftGlassNative.replaces(com.cosmod.launcherglass.ui.SoftGlassSettings.Surface.LOCK)
-        try {LiveAlertTargets.visitViews(root){view->
+        val inspectVolume = if (VolumeGlass.needsDiscovery) VolumeGlass::onViewDiscovered else null
+        try {LiveAlertTargets.visitViews(root, inspectVolume){view->
+            if (!needsMaterial) return@visitViews
             SoftGlassNative.liveActivityLoader(view.javaClass.classLoader)
             hookBackground(view.javaClass)
             var parent=view.parent as? View
@@ -183,6 +185,7 @@ internal object LiveAlertGlass {
             return
         }
         if (!discoveryEnabled) return
+        if (VolumeGlass.needsDiscovery) VolumeGlass.onViewDiscovered(view)
         if (view.javaClass.name == LiveAlertTargets.CARD) {
             discover(view)
         } else if (view is ViewGroup && discoveryRoots.add(view) && !main.hasCallbacks(scanPendingRoots)) {
@@ -294,7 +297,7 @@ internal object LiveAlertGlass {
             NativeAlertMaterial.adjustBlur(view, if (active) nativeBlur else 12, false)
             view.postInvalidateOnAnimation()
         }
-        enableDiscovery(needsMaterial)
+        enableDiscovery(needsMaterial || VolumeGlass.needsDiscovery)
     }
     fun install(loader:ClassLoader){
         hostLoader=loader

@@ -110,7 +110,9 @@ class HookEntry : IXposedHookLoadPackage {
                                     return
                                 }
                                 android.content.Intent.ACTION_USER_PRESENT -> {
-                                    com.cosmod.launcherglass.util.LauncherWallpaperCapture.onUserPresent();return
+                                    com.cosmod.launcherglass.util.LauncherWallpaperCapture.onUserPresent()
+                                    LauncherIconSize.onWorkspaceVisible()
+                                    return
                                 }
                             }
                             GlassLogger.i("HookEntry", "Wallpaper changed, invalidating blur cache")

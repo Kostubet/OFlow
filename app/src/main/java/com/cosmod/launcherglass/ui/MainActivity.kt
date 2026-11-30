@@ -1523,21 +1523,23 @@ class MainActivity : AppCompatActivity() {
     private val featureTabSelection=mutableMapOf<Screen,Int>()
 
     private fun buildFeaturePage(pageBody:LinearLayout,section:Screen){
+        val isPreview=previewSection!=null
+        val selected=featureTabSelection[section] ?: if(section==Screen.ICONS)0 else 2
+        val content=if(isPreview)column() else pageBody
         val separated=section in setOf(Screen.GLASS,Screen.ICONS,Screen.FOLDERS,Screen.PHOTO,Screen.DOCK,
             Screen.BANNERS,Screen.LIVE,Screen.VOLUME,Screen.SHADE,Screen.LOCKSCREEN)
         val groups=if(separated)FeatureGroups(column(),column(),column())
-            else FeatureGroups(pageBody,pageBody,pageBody)
+            else FeatureGroups(content,content,content)
         val (general,colors,body)=groups
         if(separated){
             val pages=listOf(general,colors,body)
-            val selected=featureTabSelection[section] ?: if(section==Screen.ICONS)0 else 2
             val titles=listOf(R.string.ui_feature_tab_general,R.string.ui_feature_tab_colors,
                 R.string.ui_feature_tab_style).map(::getString)
             add(pageBody,CouiSectionTabs(this,darkUi,primary,titles,selected){index->
-                featureTabSelection[section]=index
+                if(!isPreview)featureTabSelection[section]=index
                 pages.forEachIndexed {i, tab->tab.visibility=if(i==index)View.VISIBLE else View.GONE}
             },bottom=12)
-            addGlassPreview(pageBody)
+            addGlassPreview(content)
             pages.forEachIndexed {i,tab->tab.visibility=if(i==selected)View.VISIBLE else View.GONE}
         }
         val common=if(section==Screen.ICONS)body else general
@@ -1557,7 +1559,7 @@ class MainActivity : AppCompatActivity() {
             Screen.BANNERS->bannerSection(body,general,colors)
             Screen.LIVE->liveAlertSection(body,colors)
             Screen.VOLUME->volumeSection(body,general,colors)
-            Screen.SHADE->buildShadeGlass(body,colors,pageBody)
+            Screen.SHADE->buildShadeGlass(body,colors,content)
             Screen.SIDEBAR->sidebarGlass(body)
             Screen.LOCKSCREEN->lockscreenSection(body,general,colors)
             Screen.LIGHT->buildLight(body)
@@ -1570,7 +1572,18 @@ class MainActivity : AppCompatActivity() {
         if(section !in setOf(Screen.SETTINGS,Screen.MOTION,Screen.SHADE,Screen.CAMERA_ZOOM))
             addSavedSettings(common,position=savedPosition)
         if(separated){
-            for(tab in listOf(general,colors,body))add(pageBody,tab)
+            for(tab in listOf(general,colors,body))add(content,tab)
+        }
+        if(isPreview){
+            val readOnly=object:FrameLayout(this){
+                override fun onInterceptTouchEvent(event:MotionEvent)=true
+                override fun onTouchEvent(event:MotionEvent)=true
+            }.apply {
+                descendantFocusability=ViewGroup.FOCUS_BLOCK_DESCENDANTS
+                importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                addView(content,FrameLayout.LayoutParams(-1,-2))
+            }
+            add(pageBody,readOnly)
         }
     }
 
@@ -1682,7 +1695,6 @@ class MainActivity : AppCompatActivity() {
         clearGlassPreview()
         val body=column().apply {
             setPadding(dp(12),dp(51),dp(12),dp(12))
-            importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         }
         previewSection=item
         previewControls=SectionControls()
@@ -1698,9 +1710,6 @@ class MainActivity : AppCompatActivity() {
         val scroll=object:androidx.core.widget.NestedScrollView(this){
             private var viewportHeight=0
 
-            // A preview can be scrolled without invoking the real controls inside it.
-            override fun onInterceptTouchEvent(event:MotionEvent):Boolean=true
-
             override fun onMeasure(widthMeasureSpec:Int,heightMeasureSpec:Int){
                 val available=if(View.MeasureSpec.getMode(heightMeasureSpec)==View.MeasureSpec.UNSPECIFIED)
                     maxHeight else minOf(maxHeight,View.MeasureSpec.getSize(heightMeasureSpec))
@@ -1710,7 +1719,6 @@ class MainActivity : AppCompatActivity() {
                 if(viewportHeight==0)viewportHeight=measuredHeight
             }
         }.apply {
-            descendantFocusability=ViewGroup.FOCUS_BLOCK_DESCENDANTS
             isVerticalScrollBarEnabled=true
             clipChildren=true
             clipToPadding=true
@@ -2938,6 +2946,7 @@ class MainActivity : AppCompatActivity() {
                 val scene=when(screen){
                     Screen.PHOTO->widget?.let {com.cosmod.launcherglass.util.NativeWidgetPreviews.read(context,it)}
                     Screen.DOCK->com.cosmod.launcherglass.util.NativeWidgetPreviews.material(context,SurfacePreviewKind.DOCK)
+                        ?: dockPreviewSample(context)
                     Screen.LIVE->com.cosmod.launcherglass.util.NativeWidgetPreviews.material(context,SurfacePreviewKind.LIVE)
                     Screen.VOLUME->com.cosmod.launcherglass.util.NativeWidgetPreviews.material(context,SurfacePreviewKind.VOLUME)
                     else->null
@@ -3568,6 +3577,7 @@ class MainActivity : AppCompatActivity() {
         val context=applicationContext
         previewExecutor.execute {
             val scene=com.cosmod.launcherglass.util.NativeWidgetPreviews.material(context,kind)
+                ?: if(kind==SurfacePreviewKind.DOCK)dockPreviewSample(context) else null
             runOnUiThread {
                 if(isDestroyed)return@runOnUiThread
                 previewMaterialPending.remove(kind)
@@ -3576,6 +3586,10 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
+
+    private fun dockPreviewSample(context: Context) = runCatching {
+        NativePreviewScenes.dock(com.cosmod.launcherglass.util.PreviewIcons.readInstalled(context, emptyList(), limit = 4))
+    }.getOrNull()
 
     private var previewAppsOverlay:CouiPreviewApps?=null
     private fun showPreviewApps(){
@@ -3601,7 +3615,7 @@ class MainActivity : AppCompatActivity() {
             previewWallpaperId = wallpaperId
             previewLastAttempt = 0L
         }
-        preview.setScene(previewWallpaper, previewIcons)
+        preview.setScene(previewWallpaper, if(screen==Screen.ICONS || screen==Screen.GLASS)previewIcons else emptyList())
         if (previewLoading) return
         val now = SystemClock.uptimeMillis()
         if (previewLastSurface==screen && previewLastAttempt != 0L && now - previewLastAttempt < 5000) return
@@ -3609,7 +3623,7 @@ class MainActivity : AppCompatActivity() {
         previewLastSurface=screen
         previewLoading = true
         val epoch=previewSettingsEpoch
-        val needsIcons=screen==Screen.ICONS || screen==Screen.FOLDERS
+        val needsIcons=screen==Screen.ICONS || screen==Screen.FOLDERS || screen==Screen.GLASS
         val needsPhoto = screen == Screen.PHOTO && previewPhoto == null
         val needsWallpaper = previewWallpaper == null
         val context = applicationContext
@@ -3639,7 +3653,7 @@ class MainActivity : AppCompatActivity() {
                 if (photo != null) {
                     if (previewPhoto == null) setPreviewPhoto(photo) else photo.recycle()
                 }
-                preview.setScene(previewWallpaper, previewIcons)
+                preview.setScene(previewWallpaper, if(screen==Screen.ICONS || screen==Screen.GLASS)previewIcons else emptyList())
                 previewStatusRefresh?.invoke()
                 previewWidgetRefresh?.invoke()
                 previewFolderRefresh?.invoke()

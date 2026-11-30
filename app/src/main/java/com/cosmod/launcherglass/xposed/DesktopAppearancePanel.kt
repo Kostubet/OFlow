@@ -49,6 +49,8 @@ import com.cosmod.launcherglass.ui.DesktopAppearance
 import com.cosmod.launcherglass.ui.DesktopAppearance.ColorSource
 import com.cosmod.launcherglass.ui.DesktopAppearance.Mode
 import com.cosmod.launcherglass.ui.DesktopAppearance.Theme
+import com.cosmod.launcherglass.ui.GlassEngineSettings
+import com.cosmod.launcherglass.ui.SettingsDefaults
 import com.cosmod.launcherglass.ui.SettingsProvider.Companion as Keys
 import com.cosmod.launcherglass.ui.onextbox.ColorOsDialogButtonMotion
 import com.cosmod.launcherglass.ui.onextbox.ColorOsPopupMaterialView
@@ -358,11 +360,13 @@ internal object DesktopAppearancePanel {
         }
         sizeButton.isSelected = large
         header.addView(sizeButton, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.END or Gravity.CENTER_VERTICAL))
+        var updateControlLayout: () -> Unit = {}
         lateinit var blurButton: View
         blurButton = appearanceButton(resources.icon("ic_nav_glass"), "icon_blur_toggle", filled = true) {
             profile = profile.copy(frostedBackdrop = !profile.frostedBackdrop)
             blurButton.isSelected = profile.frostedBackdrop
             save(DesktopAppearance.FROSTED_BACKDROP to if (profile.frostedBackdrop) 1 else 0)
+            updateControlLayout()
         }
         header.addView(blurButton, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.END or Gravity.CENTER_VERTICAL)
             .apply { marginEnd = dp(50) })
@@ -380,10 +384,16 @@ internal object DesktopAppearancePanel {
             clipChildren = false
             alpha = 0f
         }
-        val darkLogoHeight = dp(18) + dp(36) * 2 + dp(5)
+        val blurControls = LinearLayout(host).apply {
+            orientation = LinearLayout.VERTICAL
+            clipChildren = false
+            alpha = 0f
+        }
+        val materialRowHeight = dp(18) + dp(34)
+        val darkLogoHeight = dp(18) + dp(36) * 2 + dp(5) + materialRowHeight
         val themeControls = FrameLayout(host).apply { alpha = 0f }.also(horizontalControls::add)
         val sliderBlur = arrayOfNulls<RenderEffect>(SLIDER_BLUR_STEPS + 1)
-        val sliderBlurLevel = IntArray(2)
+        val sliderBlurLevel = IntArray(3)
         val colorHeight = dp(36) * 3 + dp(18) + dp(54) + dp(5)
         val themeHeight = dp(41) + dp(4)
         lateinit var fullTheme: AppearanceSegment
@@ -509,18 +519,28 @@ internal object DesktopAppearancePanel {
             val oldTheme = displayedTheme
             val showColor = profile.hasTintControls
             val showDarkLogo = profile.mode == Mode.DARK
-            val targetColor = when {
+            val baseColorHeight = when {
                 showColor -> colorHeight
                 showDarkLogo -> darkLogoHeight
                 else -> 0
             }
+            val showBlur = profile.usesIconBlur
+            if (showBlur) {
+                val params = blurControls.layoutParams as FrameLayout.LayoutParams
+                if (params.topMargin != baseColorHeight) {
+                    params.topMargin = baseColorHeight
+                    blurControls.layoutParams = params
+                }
+            }
+            val targetColor = baseColorHeight + if (showBlur) materialRowHeight * 2 else 0
             val targetTheme = if (choices.isNotEmpty()) themeHeight else 0
             val targets = listOf(colorControls to showColor, darkLogoControls to showDarkLogo,
-                themeControls to (targetTheme > 0))
+                blurControls to showBlur, themeControls to (targetTheme > 0))
             when {
                 showColor -> colorControls.bringToFront()
                 showDarkLogo -> darkLogoControls.bringToFront()
             }
+            if (showBlur) blurControls.bringToFront()
             val opacity = targets.map { (view, _) -> if (entering) 0f else view.alpha }
             val scale = targets.mapIndexed { index, (view, _) -> if (opacity[index] == 0f) .76f else view.scaleX }
 
@@ -629,6 +649,7 @@ internal object DesktopAppearancePanel {
                 start()
             }
         }
+        updateControlLayout = { updateLayout() }
         for (mode in listOf(Mode.STOCK, Mode.DARK, Mode.CLEAR, Mode.TINTED)) {
             val sample = AppearanceSample(host, mode)
             val caption = label(resources.text(mode.name.lowercase()), 11.5f).apply {
@@ -868,6 +889,47 @@ internal object DesktopAppearancePanel {
         colorReveal.addView(darkLogoControls, FrameLayout.LayoutParams(-1, darkLogoHeight - dp(5)).apply {
             topMargin = dp(5)
         })
+        fun materialSlider(controls: LinearLayout, titleKey: String, max: Int, value: Int,
+            key: String, change: (Int) -> Unit) {
+            val title = resources.text(titleKey)
+            controls.addView(label(title, 11f), LinearLayout.LayoutParams(-1, dp(18)))
+            val input = native.seek.newInstance(host) as View
+            input.contentDescription = title
+            native.max.invoke(input, max)
+            native.progress.invoke(input, value.coerceIn(0, max))
+            val callback = Proxy.newProxyInstance(native.listenerType.classLoader, arrayOf(native.listenerType)) { proxy, method, args ->
+                when {
+                    method.name == "hashCode" -> System.identityHashCode(proxy)
+                    method.name == "equals" -> proxy === args?.getOrNull(0)
+                    method.name == "toString" -> "CPI material slider listener"
+                    method == native.progressCallback && args?.getOrNull(2) != false -> {
+                        val next = (args?.get(1) as Int).coerceIn(0, max)
+                        change(next)
+                        save(key to next)
+                        null
+                    }
+                    else -> null
+                }
+            }
+            native.listener.invoke(input, callback)
+            controls.addView(input, LinearLayout.LayoutParams(-1, dp(34)))
+            horizontalControls.add(input)
+        }
+        materialSlider(darkLogoControls, "dark_backdrop_transparency", 100,
+            profile.darkBackdropTransparency, DesktopAppearance.DARK_BACKDROP_TRANSPARENCY) {
+            profile = profile.copy(darkBackdropTransparency = it)
+        }
+        val iconBlurRadius = profile.blurRadius.takeIf { it >= 0 }
+            ?: stored.getInt(Keys.KEY_BLUR_RADIUS, SettingsDefaults.integer(Keys.KEY_BLUR_RADIUS))
+        val iconBlurTransparency = profile.blurTransparency.takeIf { it >= 0 }
+            ?: (100 - GlassEngineSettings.optics(stored, GlassEngineSettings.ICONS).blur.opacity)
+        materialSlider(blurControls, "icon_blur_radius", 50, iconBlurRadius, DesktopAppearance.BLUR_RADIUS) {
+            profile = profile.copy(blurRadius = it)
+        }
+        materialSlider(blurControls, "icon_blur_transparency", 100, iconBlurTransparency, DesktopAppearance.BLUR_TRANSPARENCY) {
+            profile = profile.copy(blurTransparency = it)
+        }
+        colorReveal.addView(blurControls, FrameLayout.LayoutParams(-1, materialRowHeight * 2))
         body.addView(themeControls, LinearLayout.LayoutParams(-1, 0))
 
         fun showColor(hueValue: Int, saturationValue: Int) {
@@ -1180,6 +1242,7 @@ internal object DesktopAppearancePanel {
             heightMotion?.cancel()
             colorControls.setRenderEffect(null)
             darkLogoControls.setRenderEffect(null)
+            blurControls.setRenderEffect(null)
             handler.removeCallbacks(flush)
             flush.run()
         }

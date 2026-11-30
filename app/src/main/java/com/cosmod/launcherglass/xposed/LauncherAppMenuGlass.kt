@@ -110,12 +110,6 @@ internal object LauncherAppMenuGlass {
                 .map { it.apply { isAccessible = true } }
                 .toList()
             val radius = frameType.getDeclaredMethod("getSmoothRadiusAndWeight").apply { isAccessible = true }
-            val blurBuilder = frameType.getDeclaredField("w").type
-            val builderTarget = blurBuilder.getDeclaredField("b").apply { isAccessible = true }
-            check(builderTarget.type == View::class.java)
-            val applyBlur = blurBuilder.getDeclaredMethod("a")
-            val refreshBlur = blurBuilder.getDeclaredMethod("e", String::class.java)
-            check(applyBlur.returnType == Void.TYPE && refreshBlur.returnType == Void.TYPE)
             val dragLayer = loader.loadClass("com.android.launcher3.OplusDragLayer")
             val blurFactory = loader.loadClass("com.android.launcher3.popup.PopupBlurView\$Companion")
                 .getDeclaredMethod("getPopBlurView", Context::class.java, dragLayer)
@@ -180,7 +174,7 @@ internal object LauncherAppMenuGlass {
             val retainMaterial = object : XC_MethodHook() {
                 override fun beforeHookedMethod(param: MethodHookParam) {
                     if (bindings.isEmpty()) return
-                    val view = builderTarget.get(param.thisObject) as? View ?: return
+                    val view = param.thisObject as? View ?: resolveLegacyBlurTarget(param.thisObject) ?: return
                     val menu = bindings[view] ?: return
                     if (menu.frame == null || material == null) return
                     param.setObjectExtra(BOUND_FRAME, view)
@@ -194,10 +188,26 @@ internal object LauncherAppMenuGlass {
             }
             // The native builder can replace the drawable during menu morphs or theme refreshes.
             // Give it its own drawable during both calls so it never caches the CPI wrapper.
-            ModuleHooks.hookMethod(applyBlur, retainMaterial)
-            ModuleHooks.hookMethod(refreshBlur, retainMaterial)
+            val modern = runCatching {
+                check(frameType.getDeclaredField("w").type == Float::class.javaPrimitiveType)
+                frameType.getDeclaredMethod("onMaterialStateChange", Int::class.javaPrimitiveType,
+                    Boolean::class.javaPrimitiveType)
+            }.getOrNull()
+            if (modern != null) {
+                ModuleHooks.hookMethod(modern, retainMaterial)
+            } else runCatching {
+                val builder = frameType.getDeclaredField("w").type
+                val target = builder.getDeclaredField("b").apply { isAccessible = true }
+                check(target.type == View::class.java)
+                val apply = builder.getDeclaredMethod("a")
+                val refresh = builder.getDeclaredMethod("e", String::class.java)
+                check(apply.returnType == Void.TYPE && refresh.returnType == Void.TYPE)
+                legacyBlurTarget = target
+                ModuleHooks.hookMethod(apply, retainMaterial)
+                ModuleHooks.hookMethod(refresh, retainMaterial)
+            }
             runCatching {
-                val edge = frameType.getDeclaredField("A").apply { isAccessible = true }
+                val edge = frameType.getDeclaredField(if (modern != null) "G" else "A").apply { isAccessible = true }
                 check(edge.type == Boolean::class.javaPrimitiveType)
                 val draw = frameType.getDeclaredMethod("onDraw", Canvas::class.java)
                 ModuleHooks.hookMethod(draw, object : XC_MethodHook() {
@@ -217,9 +227,9 @@ internal object LauncherAppMenuGlass {
                 GlassLogger.limited(TAG, "menu-native-edge") { "Stock popup edge hook unavailable" }
             }
             runCatching {
-                val nativeSpotlight = frameType.getDeclaredField("d").apply { isAccessible = true }
-                val spotlightEnabled = frameType.getDeclaredField("z").apply { isAccessible = true }
-                val spotlightFollowsTouch = frameType.getDeclaredField("B").apply { isAccessible = true }
+                val nativeSpotlight = frameType.getDeclaredField(if (modern != null) "s" else "d").apply { isAccessible = true }
+                val spotlightEnabled = frameType.getDeclaredField(if (modern != null) "F" else "z").apply { isAccessible = true }
+                val spotlightFollowsTouch = frameType.getDeclaredField(if (modern != null) "H" else "B").apply { isAccessible = true }
                 val dispatch = frameType.getDeclaredMethod("dispatchTouchEvent", MotionEvent::class.java)
                 ModuleHooks.hookMethod(dispatch, object : XC_MethodHook() {
                     override fun beforeHookedMethod(param: MethodHookParam) {
@@ -242,6 +252,11 @@ internal object LauncherAppMenuGlass {
             }
         }
     }
+
+    private var legacyBlurTarget: java.lang.reflect.Field? = null
+
+    private fun resolveLegacyBlurTarget(builder: Any): View? =
+        legacyBlurTarget?.takeIf { it.declaringClass.isInstance(builder) }?.get(builder) as? View
 
     private class Menu(
         frames: List<View>,
@@ -360,7 +375,8 @@ internal object LauncherAppMenuGlass {
 
         override fun onPreDraw(): Boolean {
             backgrounds.forEach { (view, background) ->
-                if (view.background === background && background.updateTransform(view)) view.invalidate()
+                if (view.background !== background) applyBackground(view)
+                else if (background.updateTransform(view)) view.invalidate()
             }
             return true
         }

@@ -19,11 +19,12 @@ internal object LiveAlertTargets {
         return cls.declaredMethods.firstOrNull {it.name==name && it.parameterTypes.contentEquals(arrayOf(Canvas::class.java))}
     }
     fun visit(root:View,found:(Class<*>)->Unit)=visitViews(root){found(it.javaClass)}
-    fun visitViews(root:View,found:(View)->Unit){
+    fun visitViews(root:View,inspect:((View)->Unit)?=null,found:(View)->Unit){
         val pending=ArrayDeque<View>();pending.add(root)
         var remaining=1024
         while(pending.isNotEmpty() && remaining-->0){
             val view=pending.removeFirst();val cls=view.javaClass
+            inspect?.invoke(view)
             if(cls.name==CARD)found(view)
             if(view is ViewGroup)for(i in 0 until view.childCount)pending.addLast(view.getChildAt(i))
         }

@@ -427,7 +427,7 @@
     <string name="ui_tilt_smoothness">Плавность наклона</string>
     <string name="ui_page_indicator_keep_visible">Всегда показывать индикатор страниц</string>
     <string name="ui_page_indicator_glass">Стекло индикатора страниц</string>
-    <string name="ui_volume_glass">Стекло панели громкости</string>
+    <string name="ui_volume_glass">Панель громкости</string>
     <string name="ui_volume_glass_hint">Стекло на незаполненной части ползунка. Liquid Glass преломляет фон приложения под панелью.</string>
     <string name="lock_aod_blur">Размытие обоев полноэкранного AOD</string>
 <string name="ui_volume_background_brightness">Яркость фона</string>
@@ -520,10 +520,10 @@
     <string name="ui_folder_icons_blur">Стекло иконок внутри папок</string>
     <string name="ui_haptic_studio">Haptic Studio</string>
     <string name="ui_haptic_studio_keywords">вибрация тактильный отклик паттерн рингтон</string>
-    <string name="ui_drawer_folders_title">Папки в меню приложений</string>
+    <string name="ui_drawer_folders_title">Карточки категорий приложений</string>
     <string name="ui_drawer_folders_keywords">категории список приложений предлагаемые приложения стекло папок</string>
     <string name="ui_drawer_folders_material">Стекло карточек категорий</string>
-    <string name="ui_app_menu_title">Меню иконок</string>
+    <string name="ui_app_menu_title">Контекстное меню приложений</string>
     <string name="ui_app_menu_keywords">лаунчер долгое нажатие ярлыки контекстное меню другие функции</string>
     <string name="ui_app_menu_material">Стекло меню</string>
     <string name="ui_app_menu_background_blur">Размытие за меню</string>

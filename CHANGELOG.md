@@ -4,6 +4,14 @@
 
 ## Русский
 
+### Сборка 493
+
+- Выбранный размер иконок и папок учитывается при разблокировке и закрытии папок. Растянутые папки подстраиваются по ширине и высоте в пределах сетки.
+- Исправлена подмена перекрашенных динамических иконок стоковыми при перелистывании папок.
+- Обновлена совместимость контекстного меню приложений, карточек категорий и панели громкости с ColorOS 17.0.1.
+- Предпросмотры показывают содержимое выбранного раздела. В карточке, открытой долгим нажатием, можно переключать вкладки настроек.
+- В «Оформлении» добавлены регулировки размытия, прозрачности размытия и тёмной подложки. Для тёмного стиля матовое размытие включается отдельной кнопкой.
+
 ### Сборка 492
 
 - На ColorOS 17.0.1 масштаб обычных и растянутых ярлыков, папок и иконок дока рассчитывается по их штатным границам. Элементы остаются в пределах выделенных ячеек.
@@ -472,6 +480,14 @@
 - Основная конфигурация разработки — **OnePlus 13, ColorOS 17**. Набор системных эффектов зависит от версии System UI и лаунчера. Стекло обеих шторок рассчитано на ColorOS 17. Для его работы включите **System UI** в области LSPosed, а для стекла иконок выберите **Flux** в ColorOS. [Инструкция по установке](https://github.com/Kostubet/CPI-Kostubet-Edition/blob/main/INSTALL.md#русский)
 
 ## English
+
+### Build 493
+
+- The selected icon and folder sizes carry through unlock and folder closing. Wide folders adjust their width and height within the launcher grid.
+- Fixed dynamic icons briefly switching to stock colors while paging through folders.
+- Updated ColorOS 17.0.1 support for the app context menu, app category cards, and the volume panel.
+- Previews use the selected section's content. The settings tabs are available in long-press previews.
+- Appearance now includes blur, blur transparency, and dark background transparency controls. Dark icons can enable Frosted blur via the dedicated button.
 
 ### Build 492
 

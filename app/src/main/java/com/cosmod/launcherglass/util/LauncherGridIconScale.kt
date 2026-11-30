@@ -13,10 +13,14 @@ internal object LauncherGridIconScale {
         requested: Float, nativeRatio: Float, slotWidth: Int, slotHeight: Int,
         centerX: Float, centerY: Float, iconWidth: Int, iconHeight: Int, gap: Float,
     ): Float {
-        if (requested <= nativeRatio || iconWidth <= 0 || iconHeight <= 0) return requested
-        val width = 2f * (minOf(centerX, slotWidth - centerX) - gap)
-        val height = 2f * (minOf(centerY, slotHeight - centerY) - gap)
-        val available = minOf(width / iconWidth, height / iconHeight)
+        if (iconWidth <= 0 || iconHeight <= 0) return requested
+        return minOf(fitAxis(requested, nativeRatio, slotWidth, centerX, iconWidth.toFloat(), gap),
+            fitAxis(requested, nativeRatio, slotHeight, centerY, iconHeight.toFloat(), gap))
+    }
+
+    fun fitAxis(requested: Float, nativeRatio: Float, slot: Int, center: Float, footprint: Float, gap: Float): Float {
+        if (requested <= nativeRatio || footprint <= 0f) return requested
+        val available = 2f * (minOf(center, slot - center) - gap) / footprint
         return minOf(requested, maxOf(nativeRatio, available))
     }
 }

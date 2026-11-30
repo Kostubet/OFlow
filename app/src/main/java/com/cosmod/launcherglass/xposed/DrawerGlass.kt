@@ -44,7 +44,7 @@ internal object DrawerGlass {
     private var cardInvalidationPosted = false
     private val clearCardInvalidation = Choreographer.FrameCallback { cardInvalidationPosted = false }
 
-    private class Card {
+    private class Card(val radiusId: Int) {
         val bounds = RectF()
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val backdropPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -70,7 +70,7 @@ internal object DrawerGlass {
         val iconWidth: Field?,
         val columns: Method?,
         val padding: Method,
-        val radius: Method,
+        val legacyRadius: Method?,
     )
 
     fun update(settings: Bundle, enabled: Boolean) {
@@ -127,7 +127,7 @@ internal object DrawerGlass {
                 optionalField("mIconWidth"),
                 runCatching { category.getDeclaredMethod("getColumn").apply { isAccessible = true } }.getOrNull(),
                 dimensions.getDeclaredMethod("getCategoryFolderPaddingStart", Resources::class.java),
-                dimensions.getDeclaredMethod("getCategoryBgRadius", Resources::class.java),
+                runCatching { dimensions.getDeclaredMethod("getCategoryBgRadius", Resources::class.java) }.getOrNull(),
             )
             val draw = category.getDeclaredMethod("onDraw", Canvas::class.java)
             XposedBridge.hookMethod(draw, object : XC_MethodHook() {
@@ -161,7 +161,9 @@ internal object DrawerGlass {
 
     private fun drawCategory(canvas: Canvas, view: View, access: CategoryContract, style: GlassStyle): Boolean {
         if (view.width <= 0 || view.height <= 0 || !view.isAttachedToWindow) return false
-        val card = cards.getOrPut(view, ::Card)
+        val card = cards.getOrPut(view) {
+            Card(view.resources.getIdentifier("category_bg_radius_corner", "dimen", view.context.packageName))
+        }
         val circle = access.circle.getBoolean(view)
         val tablet = !circle && access.tablet?.getBoolean(view) == true
         val native = access.blurDrawable?.get(view) as? Drawable
@@ -190,8 +192,11 @@ internal object DrawerGlass {
         val outlineRadius = card.outline.radius.takeIf {
             it >= 0f && card.outline.getRect(card.outlineRect) && card.outlineRect == nativeBounds
         }
-        val fallbackRadius = if (circle) edge / 2f else
-            (access.radius.invoke(null, view.resources) as Number).toFloat()
+        val fallbackRadius = if (circle) edge / 2f else {
+            val resources = view.resources
+            if (card.radiusId != 0) resources.getDimensionPixelSize(card.radiusId).toFloat()
+            else (access.legacyRadius?.invoke(null, resources) as? Number)?.toFloat() ?: 24f * metrics.density
+        }
         val corner = (outlineRadius ?: fallbackRadius).coerceIn(0f, edge / 2f)
         val smooth = nativeBounds == null && !circle
         val bounds = card.bounds

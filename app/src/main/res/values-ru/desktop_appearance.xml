@@ -19,6 +19,9 @@
     <string name="desktop_appearance_dim_wallpaper">Затемнить обои</string>
     <string name="desktop_appearance_icon_size_toggle">Крупные иконки</string>
     <string name="desktop_appearance_icon_blur_toggle">Матовое размытие подложек иконок</string>
+    <string name="desktop_appearance_icon_blur_radius">Размытие иконок</string>
+    <string name="desktop_appearance_icon_blur_transparency">Прозрачность размытия</string>
+    <string name="desktop_appearance_dark_backdrop_transparency">Прозрачность подложки</string>
     <string name="desktop_appearance_pick_color">Выбрать цвет с обоев</string>
     <string name="desktop_appearance_wallpaper_unavailable">Не удалось получить изображение обоев</string>
     <string name="desktop_appearance_dark_always">Всегда</string>

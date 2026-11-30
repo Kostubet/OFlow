@@ -200,7 +200,7 @@ internal class GlassPreview(
         }
         val input = blurred(base, current)
         val filter = current.backgroundFilter
-        val iconScene = icons.isNotEmpty()
+        val iconScene = contentScene == null && icons.isNotEmpty()
         val tiles = if (iconScene) minOf(current.tiles, 3, icons.size) else current.tiles
         val slotWidth=if(iconScene)(width-24*density)/tiles else width*.72f
         val gap=12*density

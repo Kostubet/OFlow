@@ -19,6 +19,9 @@
     <string name="desktop_appearance_dim_wallpaper">Darken wallpaper</string>
     <string name="desktop_appearance_icon_size_toggle">Large icons</string>
     <string name="desktop_appearance_icon_blur_toggle">Frosted icon backgrounds</string>
+    <string name="desktop_appearance_icon_blur_radius">Icon blur</string>
+    <string name="desktop_appearance_icon_blur_transparency">Blur transparency</string>
+    <string name="desktop_appearance_dark_backdrop_transparency">Background transparency</string>
     <string name="desktop_appearance_pick_color">Pick a color from wallpaper</string>
     <string name="desktop_appearance_wallpaper_unavailable">The wallpaper image is unavailable</string>
     <string name="desktop_appearance_dark_always">Always</string>

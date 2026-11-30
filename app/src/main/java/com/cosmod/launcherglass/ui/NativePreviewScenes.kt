@@ -136,6 +136,27 @@ internal object NativePreviewScenes {
         return Scene(content,shape=shape)
     }
 
+    fun dock(icons: List<PreviewIcons.Icon>): Scene? {
+        if (icons.isEmpty()) return null
+        val width = 512
+        val height = 112
+        val content = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(content)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val count = minOf(icons.size, 4)
+        val spacing = width.toFloat() / count
+        repeat(count) { index ->
+            val icon = icons[index].source
+            val scale = 82f / maxOf(icon.width, icon.height)
+            val halfWidth = icon.width * scale / 2f
+            val halfHeight = icon.height * scale / 2f
+            val x = (index + .5f) * spacing
+            canvas.drawBitmap(icon, null, RectF(x - halfWidth, height / 2f - halfHeight,
+                x + halfWidth, height / 2f + halfHeight), paint)
+        }
+        return Scene(content, shape = roundMask(width, height, height * .34f))
+    }
+
     fun volume(context:Context,dark:Boolean):Scene{
         val w=64
         val h=240

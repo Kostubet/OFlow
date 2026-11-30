@@ -25,12 +25,16 @@ internal object LauncherIconSize {
     private class Scale(
         var nativeX: Float, var nativeY: Float, var appliedX: Float, var appliedY: Float,
         var nativePivotX: Float, var nativePivotY: Float, var pivotX: Float, var pivotY: Float,
+        var ratioX: Float, var ratioY: Float,
     )
     private val scales = WeakHashMap<View, Scale>()
+    private var applyingScale = false
     private class ContainerGeometry {
         val bounds = RectF()
         var normal = 1f
         var enlarged = 1f
+        var normalY = 1f
+        var enlargedY = 1f
         var suspended = false
     }
 
@@ -46,20 +50,27 @@ internal object LauncherIconSize {
 
     private fun scaleAround(
         view: View, ratio: Float, centerX: Float, centerY: Float, nativeScale: Float? = null,
+        ratioY: Float = ratio,
     ) {
         val previous = scales[view]
-        if (ratio == 1f && previous == null) return
+        val restore = ratio == 1f && ratioY == 1f
+        if (restore && previous == null) return
         val currentX=view.scaleX
         val currentY=view.scaleY
         val nativeX=LauncherGridIconScale.baseScale(currentX, previous?.appliedX, previous?.nativeX, nativeScale)
         val nativeY=LauncherGridIconScale.baseScale(currentY, previous?.appliedY, previous?.nativeY, nativeScale)
         val x=nativeX*ratio
-        val y=nativeY*ratio
-        if (x != currentX) view.scaleX = x
-        if (y != currentY) view.scaleY = y
+        val y=nativeY*ratioY
+        applyingScale = true
+        try {
+            if (x != currentX) view.scaleX = x
+            if (y != currentY) view.scaleY = y
+        } finally {
+            applyingScale = false
+        }
         val nativePivotX = previous?.takeIf { view.pivotX == it.pivotX }?.nativePivotX ?: view.pivotX
         val nativePivotY = previous?.takeIf { view.pivotY == it.pivotY }?.nativePivotY ?: view.pivotY
-        if (ratio == 1f) {
+        if (restore) {
             if (previous != null) {
                 view.pivotX = nativePivotX
                 view.pivotY = nativePivotY
@@ -70,7 +81,7 @@ internal object LauncherIconSize {
         if (view.pivotX != centerX) view.pivotX = centerX
         if (view.pivotY != centerY) view.pivotY = centerY
         if (previous == null) {
-            scales[view] = Scale(nativeX, nativeY, x, y, nativePivotX, nativePivotY, centerX, centerY)
+            scales[view] = Scale(nativeX, nativeY, x, y, nativePivotX, nativePivotY, centerX, centerY, ratio, ratioY)
         } else {
             previous.nativeX = nativeX
             previous.nativeY = nativeY
@@ -80,6 +91,8 @@ internal object LauncherIconSize {
             previous.nativePivotY = nativePivotY
             previous.pivotX = centerX
             previous.pivotY = centerY
+            previous.ratioX = ratio
+            previous.ratioY = ratioY
         }
     }
     private var refresh:((View)->Unit)?=null
@@ -145,6 +158,13 @@ internal object LauncherIconSize {
         else scaleWorkspaceIcon?.invoke(view, null, false)
     }
 
+    fun onWorkspaceVisible() {
+        if (!large && percent == 100) return
+        updateWorkspaceSizes(rebuild = true)
+        // The unlock animation may restore a RenderNode after the user-present broadcast.
+        Handler(Looper.getMainLooper()).postDelayed({ updateWorkspaceSizes(rebuild = true) }, 450L)
+    }
+
     private const val SHORTCUT="com.android.launcher3.viewcontainer.ShortcutContainer"
     private const val FOLDER="com.android.launcher3.folder.FolderIcon"
     private const val FLEX_FOLDER="com.android.launcher3.folder.FlexibleFolderIcon"
@@ -176,15 +196,23 @@ internal object LauncherIconSize {
                 if (native.isEmpty) return
                 geometry.bounds.set(native)
             }
-            val limit = fitCell(view, geometry.bounds)
-            geometry.normal = minOf(normalScale, limit)
-            geometry.enlarged = minOf(enlargedScale, limit)
+            val bounds = geometry.bounds
+            val gap = 2f * view.resources.displayMetrics.density
+            val horizontal = LauncherGridIconScale.fitAxis(1.30f, 1f, view.width, bounds.centerX(), bounds.width(), gap)
+            val vertical = LauncherGridIconScale.fitAxis(1.30f, 1f, view.height, bounds.centerY(), bounds.height(), gap)
+            val limitX = if (isShortcut) minOf(horizontal, vertical) else horizontal
+            val limitY = if (isShortcut) limitX else vertical
+            geometry.normal = minOf(normalScale, limitX)
+            geometry.enlarged = minOf(enlargedScale, limitX)
+            geometry.normalY = minOf(normalScale, limitY)
+            geometry.enlargedY = minOf(enlargedScale, limitY)
             val label = NativeIconAccess.call(view, if (isShortcut) "getMContainerName" else "getFolderName") as? View
             if (label != null && labelViews.put(label, true) == null && largeProgress > 0f) updateLabel?.invoke(label)
         }
         val ratio = LauncherGridIconScale.interpolate(geometry.normal, geometry.enlarged, largeProgress)
+        val ratioY = LauncherGridIconScale.interpolate(geometry.normalY, geometry.enlargedY, largeProgress)
         // Scale the background, icons and native transition image together.
-        scaleAround(view, ratio, geometry.bounds.centerX(), geometry.bounds.centerY(), nativeScale)
+        scaleAround(view, ratio, geometry.bounds.centerX(), geometry.bounds.centerY(), nativeScale, ratioY)
     }
 
     private fun fitCell(view: View, bounds: RectF): Float {
@@ -194,6 +222,25 @@ internal object LauncherIconSize {
     }
 
     fun install(loader:ClassLoader){
+        for ((name, horizontal) in listOf("setScaleX" to true, "setScaleY" to false)) {
+            val method = View::class.java.getMethod(name, Float::class.javaPrimitiveType!!)
+            ModuleHooks.hookMethod(method, object : XC_MethodHook() {
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    if (Looper.myLooper() != Looper.getMainLooper() || applyingScale || scales.isEmpty()) return
+                    val scale = scales[param.thisObject as View] ?: return
+                    val value = param.args[0] as Float
+                    if (horizontal) {
+                        scale.nativeX = value
+                        scale.appliedX = value * scale.ratioX
+                        param.args[0] = scale.appliedX
+                    } else {
+                        scale.nativeY = value
+                        scale.appliedY = value * scale.ratioY
+                        param.args[0] = scale.appliedY
+                    }
+                }
+            })
+        }
         val targets=listOf(FOLDER,FLEX_FOLDER,SHORTCUT).mapNotNull {XposedHelpers.findClassIfExists(it,loader)}
         shortcutType = targets.firstOrNull { it.name == SHORTCUT }
         val methods=targets.mapNotNull {type->
@@ -215,6 +262,9 @@ internal object LauncherIconSize {
                 val view=param.thisObject as? View ?: return
                 if (param.method.name == "notifyFrameAttachedToWindow") {
                     if (!param.hasThrowable() && param.args[0] == true) return
+                }
+                if (param.method.name == "notifyFrameAttachedToWindow" || param.method.name == "resetState" ||
+                    param.method.name == "onFolderClose") {
                     containers[view]?.suspended = false
                 }
                 if(param.hasThrowable())return
@@ -235,6 +285,7 @@ internal object LauncherIconSize {
         }
         targets.flatMap { target -> target.declaredMethods.filter {
             (it.name == "resetState" && it.parameterCount == 0) ||
+                (it.name == "onFolderClose" && it.parameterTypes.contentEquals(arrayOf(Int::class.javaPrimitiveType))) ||
                 (it.name == "notifyFrameAttachedToWindow" &&
                     it.parameterTypes.contentEquals(arrayOf(Boolean::class.javaPrimitiveType)))
         } }.distinct().forEach { ModuleHooks.hookMethod(it, resize) }
@@ -468,6 +519,8 @@ internal object LauncherIconSize {
                     val view = param.thisObject as View
                     if (param.method.name == "notifyFrameAttachedToWindow") {
                         if (!param.hasThrowable() && param.args[0] == true) return
+                    }
+                    if (param.method.name == "notifyFrameAttachedToWindow" || param.method.name == "resetState") {
                         resizingIcons.remove(view)
                     }
                     if (param.hasThrowable()) return

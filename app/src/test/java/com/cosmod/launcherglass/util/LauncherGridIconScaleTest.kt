@@ -31,6 +31,12 @@ class LauncherGridIconScaleTest {
     }
 
     @Test
+    fun aWideFolderCanGrowVerticallyWhenTheHorizontalLimitIsReached() {
+        assertEquals(1.03f, LauncherGridIconScale.fitAxis(1.18f, 1f, 420, 210f, 392f, 8f), .001f)
+        assertEquals(1.18f, LauncherGridIconScale.fitAxis(1.18f, 1f, 245, 119f, 177f, 8f), .001f)
+    }
+
+    @Test
     fun aTightCellUsesTheWholeAnimationToReachItsLimit() {
         val end = LauncherGridIconScale.fit(1.18f, 1f, 420, 245, 210f, 119f, 392, 177, 8f)
         assertEquals(1f, LauncherGridIconScale.interpolate(1f, end, 0f), .001f)

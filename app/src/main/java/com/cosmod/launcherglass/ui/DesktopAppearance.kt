@@ -13,6 +13,9 @@ internal object DesktopAppearance {
     const val SATURATION = "desktop_appearance_saturation"
     const val DARK_LOGO_HUE = "desktop_appearance_dark_logo_hue"
     const val DARK_LOGO_SATURATION = "desktop_appearance_dark_logo_saturation"
+    const val DARK_BACKDROP_TRANSPARENCY = "desktop_appearance_dark_backdrop_transparency"
+    const val BLUR_RADIUS = "desktop_appearance_blur_radius"
+    const val BLUR_TRANSPARENCY = "desktop_appearance_blur_transparency"
     const val TINT_TRANSPARENCY = "desktop_appearance_tint_transparency"
     const val COLOR_SOURCE = "desktop_appearance_color_source"
     const val LARGE_ICONS = "desktop_appearance_large_icons"
@@ -20,9 +23,11 @@ internal object DesktopAppearance {
     const val DIM_WALLPAPER = "desktop_appearance_dim_wallpaper"
     const val LARGE_ICON_PERCENT = 118
     val defaults = mapOf(MODE to 0, THEME to 0, HUE to -1, SATURATION to -1, TINT_TRANSPARENCY to -1,
-        COLOR_SOURCE to 0, LARGE_ICONS to 0, FROSTED_BACKDROP to 0, DIM_WALLPAPER to 0, DARK_LOGO_HUE to 0, DARK_LOGO_SATURATION to 0)
+        COLOR_SOURCE to 0, LARGE_ICONS to 0, FROSTED_BACKDROP to 0, DIM_WALLPAPER to 0, DARK_LOGO_HUE to 0, DARK_LOGO_SATURATION to 0,
+        DARK_BACKDROP_TRANSPARENCY to 0, BLUR_RADIUS to -1, BLUR_TRANSPARENCY to -1)
     val ranges = mapOf(MODE to 0..4, THEME to 0..2, HUE to -1..360, SATURATION to -1..100, TINT_TRANSPARENCY to -1..100, COLOR_SOURCE to 0..2,
-        LARGE_ICONS to 0..1, FROSTED_BACKDROP to 0..1, DIM_WALLPAPER to 0..1, DARK_LOGO_HUE to 0..360, DARK_LOGO_SATURATION to 0..100)
+        LARGE_ICONS to 0..1, FROSTED_BACKDROP to 0..1, DIM_WALLPAPER to 0..1, DARK_LOGO_HUE to 0..360, DARK_LOGO_SATURATION to 0..100,
+        DARK_BACKDROP_TRANSPARENCY to 0..100, BLUR_RADIUS to -1..50, BLUR_TRANSPARENCY to -1..100)
 
     enum class Mode(val label: Int) {
         MANUAL(R.string.desktop_appearance_manual),
@@ -43,6 +48,9 @@ internal object DesktopAppearance {
         val darkLogoHue: Int = 0,
         val darkLogoSaturation: Int = 0,
         val frostedBackdrop: Boolean = false,
+        val darkBackdropTransparency: Int = 0,
+        val blurRadius: Int = -1,
+        val blurTransparency: Int = -1,
     ) {
         val hasTintControls get() = mode == Mode.TINTED
         val canBlurBackdrop get() = mode == Mode.DARK || mode == Mode.CLEAR || mode == Mode.TINTED
@@ -104,6 +112,9 @@ internal object DesktopAppearance {
             tintTransparency = settings.getInt(TINT_TRANSPARENCY, -1).coerceIn(-1, 100),
             darkLogoHue = settings.getInt(DARK_LOGO_HUE).coerceIn(0, 360),
             darkLogoSaturation = settings.getInt(DARK_LOGO_SATURATION).coerceIn(0, 100),
+            darkBackdropTransparency = settings.getInt(DARK_BACKDROP_TRANSPARENCY).coerceIn(0, 100),
+            blurRadius = settings.getInt(BLUR_RADIUS, -1).coerceIn(-1, 50),
+            blurTransparency = settings.getInt(BLUR_TRANSPARENCY, -1).coerceIn(-1, 100),
             frostedBackdrop = settings.getInt(FROSTED_BACKDROP) == 1)
     }
 
@@ -138,6 +149,12 @@ internal object DesktopAppearance {
         }
         if (settings.getBoolean(iconSection, true)) {
             settings.putBoolean(Keys.KEY_BLUR_ENABLED, profile.usesIconBlur)
+            if (profile.usesIconBlur) {
+                if (profile.blurRadius >= 0) settings.putInt(Keys.KEY_BLUR_RADIUS, profile.blurRadius)
+                if (profile.blurTransparency >= 0) {
+                    settings.putInt(GlassEngineSettings.blurOpacityKey(GlassEngineSettings.ICONS), 100 - profile.blurTransparency)
+                }
+            }
             settings.putBoolean(Keys.KEY_BLUR_TONE_ENABLED, true)
             settings.putInt(Keys.KEY_COLOR_MODE, 1)
             settings.putInt(Keys.KEY_ICON_APPEARANCE, if (transparent) 0 else 1)
@@ -166,8 +183,11 @@ internal object DesktopAppearance {
             when (profile.mode) {
                 Mode.DARK -> {
                     applyFrosted(settings, Keys.KEY_BLUR_STYLE, GlassEngineSettings.ICONS)
-                    settings.putInt(Keys.KEY_BG_OPACITY, 100)
+                    settings.putInt(Keys.KEY_BG_OPACITY, 100 - profile.darkBackdropTransparency)
                     settings.putInt(Keys.KEY_BLUR_VIBRANCY, 0)
+                    settings.putBoolean(Keys.KEY_ICON_STROKE, false)
+                    settings.putBoolean(Keys.KEY_GLYPH_STROKE, false)
+                    settings.putInt(Keys.KEY_GRADIENT_OPACITY, 0)
                 }
                 Mode.CLEAR, Mode.TINTED -> {
                     if (profile.frostedBackdrop) applyFrosted(settings, Keys.KEY_BLUR_STYLE, GlassEngineSettings.ICONS)
@@ -182,7 +202,7 @@ internal object DesktopAppearance {
         }
 
         if (settings.getBoolean(widgetSection, true)) {
-            settings.putBoolean(Keys.KEY_PHOTO_WIDGET_BLUR, true)
+            settings.putBoolean(Keys.KEY_PHOTO_WIDGET_BLUR, !frosted)
             if (frosted) {
                 applyFrosted(settings, Keys.KEY_PHOTO_WIDGET_MATERIAL, GlassEngineSettings.WIDGETS)
                 settings.putInt(WidgetSettings.RADIUS, 0)
@@ -217,7 +237,8 @@ internal object DesktopAppearance {
 
     fun affectsManualSettings(key: String): Boolean =
         key in setOf(Keys.KEY_BLUR_ENABLED, Keys.KEY_BLUR_STYLE, Keys.KEY_COLOR_MODE, Keys.KEY_ICON_APPEARANCE,
-            Keys.KEY_BG_OPACITY, Keys.KEY_BLUR_SATURATION, Keys.KEY_BLUR_TONE_ENABLED,
+            Keys.KEY_BG_OPACITY, Keys.KEY_BLUR_SATURATION, Keys.KEY_BLUR_TONE_ENABLED, Keys.KEY_BLUR_RADIUS,
+            GlassEngineSettings.blurOpacityKey(GlassEngineSettings.ICONS),
             Keys.KEY_CLEAR_BRIGHTNESS, Keys.KEY_PHOTO_WIDGET_BLUR, "widget_elements_follow_background",
             Keys.KEY_PHOTO_WIDGET_MATERIAL, Keys.KEY_PHOTO_WIDGET_TINT, Keys.KEY_PHOTO_WIDGET_OPACITY,
             WidgetSettings.SCOPE, IconPalette.FOLLOW_WALLPAPER) ||

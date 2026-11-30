@@ -458,9 +458,12 @@ object IconGlassHook {
         val width=(nativeWidth*scale).toInt().coerceAtLeast(1)
         val height=(nativeHeight*scale).toInt().coerceAtLeast(1)
         val priorRecording=recording.get()
+        val originalAlpha=drawable.alpha
+        val captureOpaque=SpecialIconSupport.dynamic(drawable) && originalAlpha in 1..254
         android.os.Trace.beginSection("CherryPick.captureNativeIcon")
         return try {
             recording.set(true)
+            if(captureOpaque)drawable.alpha=255
             val node=RenderNode("CherryPickSource");node.setPosition(0,0,width,height)
             try {
                 // Retain native bounds and Flux path. Changing bounds to a square
@@ -474,6 +477,7 @@ object IconGlassHook {
             }finally{node.discardDisplayList()}
         }catch(_:Throwable){if(forceRender)null else bitmap?.takeUnless {it.isRecycled}}
         finally{
+            if(captureOpaque)drawable.alpha=originalAlpha
             if(priorRecording==null)recording.remove() else recording.set(priorRecording)
             android.os.Trace.endSection()
         }
@@ -868,7 +872,7 @@ object IconGlassHook {
                 // Never extract an icon from a composed drag preview snapshot.
                 if(nativeDrawables.containsKey(drawable) || DragPreviewMaterial.isPreview(drawable))return false
                 if(bounds.isEmpty)return false
-                if(SpecialIconSupport.dynamic(drawable) && drawable.alpha<255 && rawFrames[drawable]==null)return false
+                if(drawable.alpha==0)return true
                 // FolderPagedView records the adjacent page during opening.
                 // Reject fully clipped icons before reading pixels, extracting
                 // layers or baking glyph shadows/contours for that hidden page.
@@ -912,7 +916,8 @@ object IconGlassHook {
                     val mini=MiniIconRefresh.isMini(preview,rect.width(),rect.height(),bounds.width(),bounds.height())
                     if(DragPreviewMaterial.captureIcon(canvas,sourceIcon,bounds,owner,drawable.alpha,mini,nativeParts.plateMaskBitmap))return true
                 }
-                val gpuDynamic=PrefsHelper.gpuEffects && SpecialIconSupport.dynamic(sourceIcon) && android.os.Build.VERSION.SDK_INT>=33 && canvas.isHardwareAccelerated && surfaceSource==null
+                val gpuDynamic=PrefsHelper.gpuEffects && SpecialIconSupport.dynamic(sourceIcon) && sourceIcon.alpha==255 &&
+                    android.os.Build.VERSION.SDK_INT>=33 && canvas.isHardwareAccelerated && surfaceSource==null
                 val parts=if(gpuDynamic)DynamicIconForeground.plate(nativeParts)else nativeParts
                 val bitmap=raw(sourceIcon)
                 val saved=bitmap?.let {anchors[it]}
@@ -1155,7 +1160,7 @@ object IconGlassHook {
         XposedHelpers.findClassIfExists("com.android.launcher3.folder.PreviewItemManager",loader)?.let {manager->
             ModuleHooks.hookAllMethods(manager,"drawCache",object:XC_MethodHook(){
                 override fun beforeHookedMethod(param:MethodHookParam){
-                    if(!PrefsHelper.enabled || !PrefsHelper.iconBackdropBlurEnabled)return
+                    if(!PrefsHelper.enabled || !PrefsHelper.iconsFeatureEnabled)return
                     val owner=NativeIconAccess.field(param.thisObject,"mIcon") as? View ?: return
                     if(NativeIconAccess.field(owner,"mIsScrolling")==true || FolderMaterialHook.isAnimatingPreview(owner))
                         param.result=false
@@ -1163,7 +1168,7 @@ object IconGlassHook {
             })
             ModuleHooks.hookAllMethods(manager,"drawParams",object:XC_MethodHook(){
                 override fun beforeHookedMethod(param:MethodHookParam){
-                    if(!PrefsHelper.enabled || param.args.size !in 4..5 || drawingView.get()!=null)return
+                    if(!PrefsHelper.enabled || param.args.size !in 4..5 || folderPreview.get()==true)return
                     val owner=NativeIconAccess.field(param.thisObject,"mIcon") as? View ?: return
                     param.setObjectExtra("cpiPreviewDraw",true)
                     param.setObjectExtra("cpiPriorView",drawingView.get())

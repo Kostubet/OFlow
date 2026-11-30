@@ -191,9 +191,25 @@ internal object VolumeGlass {
 
     fun isVisibleTrack(view:View)=liquid && hooks.isNotEmpty() && view.isShown &&
         targets[view]?.track?.isEmpty==false
-    private var failed=false
+    private var enabled = false
+    private var attemptedType: Class<*>? = null
+    val needsDiscovery get() = enabled && hooks.isEmpty()
+
+    fun onViewDiscovered(view: View) {
+        if (!needsDiscovery) return
+        var type: Class<*>? = view.javaClass
+        while (type != null && type != View::class.java) {
+            if (type.name == TYPE) {
+                install(type)
+                if (hooks.isNotEmpty()) view.postInvalidateOnAnimation()
+                return
+            }
+            type = type.superclass
+        }
+    }
 
     fun configure(active:Boolean,prefs:Bundle,loader:ClassLoader?){
+        enabled = active
         radiusDp=prefs.getInt("volume_glass_blur",14).coerceIn(0,32)
         brightness=prefs.getInt("volume_glass_brightness",0).coerceIn(-100,100)
         rimStrength=prefs.getInt("volume_glass_rim",100).coerceIn(0,200)
@@ -228,10 +244,10 @@ internal object VolumeGlass {
             setBlur=null
             legacyBlur=null
             platformBlur = null
-            failed=false
+            attemptedType = null
             return
         }
-        if(hooks.isNotEmpty() || failed || loader==null){
+        if(hooks.isNotEmpty()){
             targets.strongSnapshot().forEach { (view, plate) ->
                 if (!liquid) AlertBackdrop.forgetVolume(view)
                 runCatching { platformBlur?.refresh(plate) }
@@ -239,8 +255,14 @@ internal object VolumeGlass {
             }
             return
         }
+        loader?.let { XposedHelpers.findClassIfExists(TYPE, it) }?.let(::install)
+    }
+
+    private fun install(type: Class<*>) {
+        if (attemptedType === type) return
+        attemptedType = type
+        val loader = type.classLoader ?: return
         runCatching {
-            val type=XposedHelpers.findClass(TYPE,loader)
             val modernDraw=runCatching {type.getDeclaredMethod("onDraw",Canvas::class.java)}.getOrNull()
             val track=runCatching {type.getDeclaredMethod("copyBackgroundRect",Rect::class.java).apply {isAccessible=true}}.getOrNull()
             val progress=runCatching {type.getDeclaredMethod("copyProgressRect",Rect::class.java).apply {isAccessible=true}}.getOrNull()
@@ -338,7 +360,6 @@ internal object VolumeGlass {
             setBlur=null
             legacyBlur=null
             platformBlur = null
-            failed=true
             GlassLogger.limited("VolumeGlass","hook") {"Volume slider unavailable: "+it.javaClass.simpleName+" "+it.message}
         }
     }
@@ -361,10 +382,11 @@ internal object VolumeGlass {
         val saved=canvas.save()
         try {
             if(!plate.progress.isEmpty && !canvas.clipOutRect(plate.progress))return
+            var lensDrawn = false
             if(liquid){
                 val frame=AlertBackdrop.volumeFrame(view)
                 if(frame!=null){
-                    AlertGlassLens.render(canvas,view,optics,frame.bitmap,frame.area,rect,nativeRadius,255)
+                    lensDrawn = AlertGlassLens.render(canvas,view,optics,frame.bitmap,frame.area,rect,nativeRadius,255)
                 }else if(AlertBackdrop.isOnLockscreen()){
                     val wallpaper=LockscreenBackdrop.frame?.images?.entries?.minByOrNull {it.key}?.value
                     if(wallpaper!=null){
@@ -375,12 +397,11 @@ internal object VolumeGlass {
                         val left=(metrics.widthPixels-width)/2
                         val top=(metrics.heightPixels-height)/2
                         plate.wallpaperArea.set(left,top,left+width,top+height)
-                        AlertGlassLens.render(canvas,view,optics,wallpaper,plate.wallpaperArea,rect,nativeRadius,255)
+                        lensDrawn = AlertGlassLens.render(canvas,view,optics,wallpaper,plate.wallpaperArea,rect,nativeRadius,255)
                     }
                 }
-            }else{
-                SurfaceTints.draw(canvas,rect,nativeRadius,13)
             }
+            if (!lensDrawn) SurfaceTints.draw(canvas,rect,nativeRadius,13)
             if(opacity>0){
                 val night=view.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
                     android.content.res.Configuration.UI_MODE_NIGHT_YES
