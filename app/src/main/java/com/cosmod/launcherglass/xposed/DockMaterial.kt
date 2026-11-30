@@ -1,10 +1,13 @@
 package com.cosmod.launcherglass.xposed
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.graphics.*
 import android.graphics.drawable.ColorDrawable
 import android.view.View
 import android.view.ViewGroup
 import com.cosmod.launcherglass.util.GlassLogger
+import com.cosmod.launcherglass.util.LiveBlurEngine
 import de.robv.android.xposed.*
 import java.util.WeakHashMap
 
@@ -18,20 +21,27 @@ internal object DockMaterial {
         private var unclippedNode:RenderNode?=null
         private var originalClip=true
 
-        fun useNativeLayer(view:View):Boolean {
-            val node=renderNode(view) ?: return false
-            if(unclippedNode!==node){
+        fun useNativeLayer(view: View): Boolean {
+            val node = renderNode(view) ?: return false
+            if (unclippedNode !== node) {
                 restoreClip()
-                originalClip=node.clipToBounds
-                unclippedNode=node
+                originalClip = node.clipToBounds
+                unclippedNode = node
             }
-            node.setClipToBounds(false)
+            keepPlateUnclipped()
             return true
         }
 
-        fun restoreClip(){
-            unclippedNode?.let {it.setClipToBounds(originalClip)}
-            unclippedNode=null
+        fun keepPlateUnclipped() {
+            val node = unclippedNode ?: return
+            if (node.clipToBounds) node.setClipToBounds(false)
+        }
+
+        fun restoreClip() {
+            val node = unclippedNode ?: return
+            unclippedNode = null
+            val parent = owner.get()?.parent as? ViewGroup
+            node.setClipToBounds(parent?.clipChildren ?: originalClip)
         }
 
         fun hostView()=host?.get()
@@ -52,7 +62,6 @@ internal object DockMaterial {
         val bounds=Rect()
         var menuBounds: Rect? = null
         var dirty=true
-        var unlockHosted=false
         var drawing=false
         var style:GlassStyle?=null
 
@@ -62,8 +71,6 @@ internal object DockMaterial {
         }
         override fun onGlobalLayout(){
             dirty=true
-            if(enabled() && com.cosmod.launcherglass.util.LiveBlurEngine.isUnlockMotion)
-                owner.get()?.let {view->safely {refreshGeometry(view,this)}}
         }
         override fun onViewAttachedToWindow(view:View) = Unit
         override fun onViewDetachedFromWindow(view:View){
@@ -87,28 +94,17 @@ internal object DockMaterial {
 
     private val surfaces=WeakHashMap<View,Surface>()
     private val hosted=WeakHashMap<View,Surface>()
-    private var dragLayer:Class<*>?=null
     private data class UnlockTuning(val speed:Float=1f,val softness:Float=0f,val travel:Float=1f,
         val impulse:Float=0f,val blurDp:Int=0)
     @Volatile private var unlock=UnlockTuning()
     private var unlockBlur:android.animation.ValueAnimator?=null
-    private val nativeAlpha=WeakHashMap<View,Float>()
-    private val nativeTranslation=WeakHashMap<View,Float>()
-    private val settleUnlockPlacement=Runnable {
-        for((view,state) in surfaces.strongSnapshot()){
-            state.dirty=true
-            if(view is ViewGroup && enabled())safely {refreshGeometry(view,state)}
-            view.invalidate()
-            state.hostView()?.invalidate()
+    fun onUnlockMotionEnded() {
+        for ((view, state) in surfaces) {
+            state.keepPlateUnclipped()
+            if (state.dirty) view.postInvalidateOnAnimation()
         }
     }
-    private val unlockPlacementHandler=android.os.Handler(android.os.Looper.getMainLooper())
-    fun onUnlockMotionStarted(){
-        if(!enabled())return
-        unlockPlacementHandler.removeCallbacks(settleUnlockPlacement)
-        settleUnlockPlacement.run()
-        unlockPlacementHandler.postDelayed(settleUnlockPlacement,860L)
-    }
+
     private val renderNodeField by lazy {
         runCatching {View::class.java.getDeclaredField("mRenderNode").apply {isAccessible=true}}.getOrNull()
     }
@@ -229,26 +225,6 @@ internal object DockMaterial {
                 }
                 override fun afterHookedMethod(param:MethodHookParam){
                     if(param.getObjectExtra("cpiUnlockImpulse")==true)pendingUnlockVelocity.remove()
-                }
-            })
-        }
-        for((holder,alpha) in listOf("getAsyncAlphaHolder" to true,"getAsyncTranslationYHolder" to false)){
-            val name=type.name+"$"+holder+"$"+"1"
-            val cls=XposedHelpers.findClassIfExists(name,loader) ?: continue
-            val views=cls.declaredFields.firstOrNull {it.type.componentType==View::class.java}?.apply {isAccessible=true} ?: continue
-            val set=cls.getDeclaredMethod("setValue",Float::class.javaPrimitiveType)
-            ModuleHooks.hookMethod(set,object:XC_MethodHook(){
-                override fun afterHookedMethod(param:MethodHookParam){
-                    if(param.hasThrowable() || !enabled())return
-                    val value=(param.args[0] as? Float)?.takeIf {it.isFinite()} ?: return
-                    val children=views.get(param.thisObject) as? Array<*> ?: return
-                    val dock=children.firstOrNull {it is View && it.javaClass.simpleName.endsWith("Hotseat")} as? View ?: return
-                    fun changed(){
-                        val values=if(alpha)nativeAlpha else nativeTranslation
-                        values[dock]=value
-                        surfaces[dock]?.hostView()?.invalidate()
-                    }
-                    if(android.os.Looper.myLooper()==android.os.Looper.getMainLooper())changed()else dock.post {changed()}
                 }
             })
         }
@@ -397,33 +373,13 @@ internal object DockMaterial {
     }
 
     private fun refreshGeometry(view:ViewGroup,state:Surface){
-        val unlocking=com.cosmod.launcherglass.util.LiveBlurEngine.isUnlockMotion
-        if(!state.dirty && state.unlockHosted==unlocking)return
+        if (!state.dirty) return
         val menuBounds = state.menuBounds
-        if(menuBounds != null){
-            state.bounds.set(menuBounds)
-        }else if(unlocking && !state.bounds.isEmpty){
-            val previous=Rect(state.bounds)
-            footprint(view,state.bounds)
-            if(state.bounds.isEmpty)state.bounds.set(previous)
-        }else footprint(view,state.bounds)
-        state.dirty=false
-        state.unlockHosted=unlocking
-        if(unlocking){
-            // Draw above the moving hotseat's clipping ancestors; retain the
-            // native spring's alpha and translation via the hosted draw path.
-            var branch:View=view
-            var parent=branch.parent as? ViewGroup
-            while(parent!=null){
-                if(dragLayer?.isInstance(parent)==true){
-                    state.restoreClip()
-                    state.placeIn(parent,branch)
-                    return
-                }
-                branch=parent
-                parent=parent.parent as? ViewGroup
-            }
-        }
+        // During unlock the launcher can temporarily replace icon drawables.
+        // Keep the established local footprint and let Hotseat move the plate.
+        if (menuBounds == null && LiveBlurEngine.isUnlockMotion && !state.bounds.isEmpty) return
+        if (menuBounds != null) state.bounds.set(menuBounds) else footprint(view, state.bounds)
+        state.dirty = false
         if(state.bounds.top<0 || state.bounds.bottom>view.height){
             // Keep the plate in the native RenderNode so RenderThread alpha
             // and translation are identical to the hotseat during folder transitions.
@@ -491,9 +447,69 @@ internal object DockMaterial {
         }
     }
 
+    private fun observeUnlock(animation: Animator, alreadyStarted: Boolean) {
+        val listener = object : AnimatorListenerAdapter() {
+            override fun onAnimationStart(animator: Animator) = LiveBlurEngine.onUnlockMotionStarted(animator)
+            override fun onAnimationEnd(animator: Animator) {
+                animator.removeListener(this)
+                LiveBlurEngine.onUnlockMotionEnded(animator)
+            }
+        }
+        animation.addListener(listener)
+        if (alreadyStarted) LiveBlurEngine.onUnlockMotionStarted(animation)
+    }
+
+    private fun installWorkspaceUnlockLifecycle(loader: ClassLoader): Boolean = runCatching {
+        val workspace = XposedHelpers.findClass("com.android.launcher3.OplusWorkspace", loader)
+        val animator = XposedHelpers.findField(workspace, "mDismissKeyguardRenderAnimator")
+        if (!Animator::class.java.isAssignableFrom(animator.type)) return false
+        val method = workspace.declaredMethods.singleOrNull {
+            it.name == "doUnlockAnim" && it.parameterCount in 0..1 && it.returnType == Void.TYPE
+        } ?: return false
+        ModuleHooks.hookMethod(method, object : XC_MethodHook() {
+            override fun beforeHookedMethod(param: MethodHookParam) {
+                param.setObjectExtra("cpiPreviousUnlock", animator.get(param.thisObject))
+            }
+
+            override fun afterHookedMethod(param: MethodHookParam) {
+                if (param.hasThrowable() || !PrefsHelper.enabled || !PrefsHelper.wallpaperEffectsEnabled) return
+                val animation = animator.get(param.thisObject) as? Animator ?: return
+                if (animation !== param.getObjectExtra("cpiPreviousUnlock") && animation.isStarted) {
+                    observeUnlock(animation, alreadyStarted = true)
+                }
+            }
+        })
+        true
+    }.getOrDefault(false)
+
+    private fun installPlateClipHooks() {
+        // Android copies clipChildren into the node after recording dispatchDraw.
+        val displayListWriter = runCatching {
+            View::class.java.getDeclaredMethod("setDisplayListProperties", RenderNode::class.java)
+        }.recoverCatching {
+            View::class.java.getDeclaredMethod("updateDisplayListIfDirty")
+        }.getOrNull()
+        displayListWriter?.let { method ->
+            ModuleHooks.hookMethod(method, object : XC_MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    surfaces[param.thisObject]?.keepPlateUnclipped()
+                }
+            })
+        }
+        // Restoring clipChildren also updates existing nodes without recording them.
+        val setClipChildren = ViewGroup::class.java.getDeclaredMethod("setClipChildren", Boolean::class.javaPrimitiveType)
+        ModuleHooks.hookMethod(setClipChildren, object : XC_MethodHook() {
+            override fun afterHookedMethod(param: MethodHookParam) {
+                if (param.args[0] != true) return
+                for ((dock, state) in surfaces) {
+                    if (dock.parent === param.thisObject) state.keepPlateUnclipped()
+                }
+            }
+        })
+    }
+
     fun install(loader:ClassLoader){
-        dragLayer=XposedHelpers.findClassIfExists("com.android.launcher3.views.BaseDragLayer",loader)
-            ?: XposedHelpers.findClassIfExists("com.android.launcher3.dragndrop.DragLayer",loader)
+        installPlateClipHooks()
         val methods=HashSet<java.lang.reflect.Method>()
         val hook=object:XC_MethodHook(){
             override fun beforeHookedMethod(param:MethodHookParam){
@@ -516,20 +532,18 @@ internal object DockMaterial {
                 (param.getObjectExtra("cpiDockDrawing") as? Surface)?.drawing=false
             }
         }
+        val observeWorkspace = installWorkspaceUnlockLifecycle(loader)
         runCatching {
             val unlockHelper=XposedHelpers.findClassIfExists("com.android.keyguardservice.UnlockAnimHelper",loader)
             unlockHelper?.declaredMethods
                 ?.firstOrNull {it.name=="e" && it.parameterCount==3 &&
                     it.returnType.name=="com.android.launcher3.stack.view.edit.StackEditAnimationSet"}?.let {method->
                     ModuleHooks.hookMethod(method,object:XC_MethodHook(){
-                        override fun beforeHookedMethod(param:MethodHookParam){
-                            nativeAlpha.clear()
-                            nativeTranslation.clear()
-                            com.cosmod.launcherglass.util.LiveBlurEngine.onUnlockMotionStarted()
-                        }
                         override fun afterHookedMethod(param:MethodHookParam){
-                            if(param.hasThrowable() || unlock.blurDp==0)return
-                            val animation=param.result as? android.animation.Animator ?: return
+                            if(param.hasThrowable())return
+                            val animation=param.result as? Animator ?: return
+                            if (!observeWorkspace) observeUnlock(animation, alreadyStarted = false)
+                            if (unlock.blurDp == 0) return
                             addUnlockBlur(animation,param.args.filterIsInstance<View>().distinct())
                         }
                     })
@@ -564,8 +578,7 @@ internal object DockMaterial {
                     var opacity=1f
                     var node:View?=view
                     while(node!=null && node!==host){
-                        opacity*=if(node===view && com.cosmod.launcherglass.util.LiveBlurEngine.isUnlockMotion)
-                            nativeAlpha[view]?.coerceIn(0f,1f) ?: renderAlpha(node) else renderAlpha(node)
+                        opacity*=renderAlpha(node)
                         node=node.parent as? View
                     }
                     if(node!==host)return@safely
@@ -574,9 +587,6 @@ internal object DockMaterial {
                         state.matrix.reset()
                         view.transformMatrixToGlobal(state.matrix)
                         host.transformMatrixToLocal(state.matrix)
-                        if(com.cosmod.launcherglass.util.LiveBlurEngine.isUnlockMotion){
-                            nativeTranslation[view]?.let {state.matrix.postTranslate(0f,it-view.translationY)}
-                        }
                         canvas.concat(state.matrix)
                         draw(canvas,view,state,(opacity*255).toInt())
                     }finally{canvas.restoreToCount(save)}

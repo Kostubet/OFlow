@@ -54,6 +54,9 @@ object IconMaterialRenderer {
         var source:RectF?=null
         var style:GlassStyle?=null
         var finish=-1
+        var owner: java.lang.ref.WeakReference<View>? = null
+        val local = RectF()
+        var sampledDuringUnlock = false
         val clock=SampleFrameClock()
     }
     private val cpuFrames=object:LruCache<Key,CpuFrame>(16*1024*1024){
@@ -322,7 +325,7 @@ object IconMaterialRenderer {
         return false
     }
 
-    private fun samplerEffect(sampler:Sampler,wallpaper:Bitmap,source:RectF,nowNs:Long=System.nanoTime(),view:View?=null):Boolean {
+    private fun samplerEffect(sampler:Sampler,wallpaper:Bitmap,source:RectF,nowNs:Long=System.nanoTime(),view:View?=null,force:Boolean=false):Boolean {
         val style=sampler.style
         val filter=style.backdropFilter
         val finishKey=opticalKey()
@@ -342,9 +345,8 @@ object IconMaterialRenderer {
         val fps=MiniIconRefresh.fps(PrefsHelper.liveFps,sampler.mini,PrefsHelper.optimizeMiniIcons).let {if(constrained)minOf(it,30)else it}
         val motion=com.cosmod.launcherglass.util.LiveBlurEngine
         val geometryMoved=sampler.source!=source && motion.hasRecentMotion
-        val syncWorkspace=geometryMoved && (motion.isWorkspaceScrolling ||
-            motion.isUnlockMotion && style.surfaceScope==GlassSurface.DOCK) && !drawer
-        if(sampler.source!=null && sampler.appliedStyle==style && sampler.finishKey==finishKey &&
+        val syncWorkspace=geometryMoved && motion.isWorkspaceScrolling && !drawer
+        if(!force && sampler.source!=null && sampler.appliedStyle==style && sampler.finishKey==finishKey &&
             !syncWorkspace && (constrained || !geometryMoved)){
             val remaining=sampler.clock.remainingNs(nowNs,fps)
             if(remaining>0L){scheduleSampleRefresh(view,remaining);return false}
@@ -376,8 +378,14 @@ object IconMaterialRenderer {
     private val samplerFootprint = ThreadLocal.withInitial { RectF() }
     private val sampleTransform = ThreadLocal.withInitial { Matrix() }
 
+    private fun holdUnlockSample(style: GlassStyle, drawer: Boolean): Boolean {
+        return com.cosmod.launcherglass.util.LiveBlurEngine.isUnlockMotion && !drawer &&
+            !style.openFolderBackdrop && (style.surfaceScope == 0 || style.surfaceScope == GlassSurface.DOCK ||
+            style.surfaceScope == GlassSurface.FOLDERS)
+    }
+
     @Synchronized internal fun updateSamplers(view:View,wallpaper:Bitmap?,transform:Matrix?=null,
-        nowNs:Long=System.nanoTime()):SampleUpdate {
+        nowNs:Long=System.nanoTime(),settledUnlock:Boolean=false):SampleUpdate {
         val entries=samplers[view] ?: return SampleUpdate.RECORD
         prune(entries)
         if(entries.isEmpty())return SampleUpdate.RECORD
@@ -387,7 +395,9 @@ object IconMaterialRenderer {
         var restored = false
         var changed = false
         var folderImage:Bitmap?=null
-        val scroll=com.cosmod.launcherglass.util.LiveBlurEngine.wallpaperScrollRatio
+        val motion = com.cosmod.launcherglass.util.LiveBlurEngine
+        val scroll = motion.wallpaperScrollRatio
+        val drawer = (motion.isUnlockMotion || motion.holdHomeGlassGeometry) && IconGlassHook.isDrawerIcon(view)
         val finish=opticalKey()
         val footprint=samplerFootprint.get()!!
         for(sampler in entries.values){
@@ -409,20 +419,23 @@ object IconMaterialRenderer {
                 folderImage ?: (com.cosmod.launcherglass.util.WallpaperHelper.getFolderWallpaper(view.context) ?: wallpaper).also {folderImage=it}
             }else wallpaper
             if(image==null)continue
-            val hold=com.cosmod.launcherglass.util.LiveBlurEngine.holdHomeGlassGeometry && !IconGlassHook.isDrawerIcon(view) && sampler.lift==null
-            val samePosition=sampler.worldValid && (hold || sampler.world==world) && sampler.scroll==scroll
+            val holdUnlock = sampler.lift == null && holdUnlockSample(sampler.style, drawer)
+            val hold = sampler.lift == null && (holdUnlock || motion.holdHomeGlassGeometry && !drawer)
+            val samePosition = sampler.worldValid && (holdUnlock || (hold || sampler.world == world) && sampler.scroll == scroll)
             if(samePosition && sampler.wallpaper===image && sampler.appliedStyle==sampler.style && sampler.finishKey==finish)continue
             val previous=sampler.wallpaper
             val previousFootprint=if(samePosition && previous!=null && previous.width==image.width && previous.height==image.height)
                 sampler.source else null
             val source=previousFootprint ?: run {
                 footprint.set(sampler.local)
-                world.mapRect(footprint)
+                val position = if (holdUnlock && sampler.worldValid) sampler.world else world
+                position.mapRect(footprint)
                 WallpaperFootprint.source(image,sampler.screenW,sampler.screenH,footprint,footprint)
             }
-            if(samplerEffect(sampler,image,source,nowNs,view)){
-                if(!hold || !sampler.worldValid)sampler.world.set(world)
-                sampler.worldValid=true;sampler.scroll=scroll
+            if(samplerEffect(sampler,image,source,nowNs,view,force=settledUnlock)){
+                if (!hold || !sampler.worldValid) sampler.world.set(world)
+                sampler.worldValid = true
+                if (!holdUnlock) sampler.scroll = scroll
                 changed = changed || previousRevision != sampler.sampleRevision
             }
         }
@@ -474,27 +487,40 @@ object IconMaterialRenderer {
             if(binding?.foreign==true)frame.bitmap?.let {canvas.drawBitmap(it,null,bounds,outputPaint);return}
             val sampleWallpaper = wallpaper.takeIf { sampleEnabled && !style.folderBackdrop }
             var footprint = source.takeIf { sampleWallpaper != null }
-            if(binding!=null && sampleWallpaper!=null && !binding.foreign){
-                val world=Matrix()
-                try {
-                    XposedHelpers.callMethod(binding.view,"transformMatrixToGlobal",world)
-                    val rect=RectF(binding.local);world.mapRect(rect)
-                    footprint=WallpaperFootprint.source(sampleWallpaper,binding.screenW,binding.screenH,rect)
-                }catch(_:Throwable){}
+            val hold = binding?.dragPreview == false && holdUnlockSample(style, drawer)
+            var usedIntermediatePosition = false
+            if (binding != null && sampleWallpaper != null && !binding.foreign) {
+                val previous = frame.wallpaper
+                if (hold && frame.owner?.get() === binding.view && frame.local == binding.local &&
+                    previous != null && previous.width == sampleWallpaper.width && previous.height == sampleWallpaper.height) {
+                    footprint = frame.source ?: footprint
+                    usedIntermediatePosition = frame.sampledDuringUnlock || frame.source == null
+                } else if (!hold) {
+                    val world=Matrix()
+                    try {
+                        XposedHelpers.callMethod(binding.view,"transformMatrixToGlobal",world)
+                        val rect=RectF(binding.local);world.mapRect(rect)
+                        footprint=WallpaperFootprint.source(sampleWallpaper,binding.screenW,binding.screenH,rect)
+                    }catch(_:Throwable){}
+                } else usedIntermediatePosition = true
             }
             val finish = opticalKey()
             val changed=frame.bitmap==null || frame.wallpaper!==sampleWallpaper || frame.source!=footprint || frame.style!=style || frame.finish!=finish
             val now=System.nanoTime()
             val fps=MiniIconRefresh.fps(PrefsHelper.liveFps,binding?.mini==true,PrefsHelper.optimizeMiniIcons)
             val remaining=frame.clock.remainingNs(now,fps)
-            if(changed && (frame.bitmap==null || remaining==0L)){
+            if(changed && (frame.bitmap==null || remaining==0L || frame.sampledDuringUnlock && !hold)){
                 val bitmap=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888)
                 val output = Canvas(bitmap)
                 val software=sampleWallpaper?.let {com.cosmod.launcherglass.util.WallpaperHelper.forSoftwareCanvas(it)}
                 draw(output,Rect(0,0,width,height),mask,glyph,color,tintAlpha,hideGlyph,software,footprint,null,volume,style,displayEdge,glyphTint,
                     buildOverlay=buildOverlay)
                 frame.bitmap=bitmap;frame.wallpaper=sampleWallpaper;frame.source=footprint?.let(::RectF);frame.style=style;frame.finish=finish;frame.clock.record(now,fps)
+                if (frame.owner?.get() !== binding?.view) frame.owner = binding?.view?.let { java.lang.ref.WeakReference(it) }
+                if (binding != null) frame.local.set(binding.local)
+                frame.sampledDuringUnlock = usedIntermediatePosition
             }else if(changed)scheduleSampleRefresh(binding?.view,remaining)
+            else if (!hold) frame.sampledDuringUnlock = false
             frame.bitmap?.let {canvas.drawBitmap(it,null,bounds,outputPaint)}
             return
         }
@@ -587,22 +613,25 @@ object IconMaterialRenderer {
                     // Native overscroll can re-record the icon even when the
                     // live updater skips it. Retain its existing edge sample.
                     val motion=com.cosmod.launcherglass.util.LiveBlurEngine
-                    val hold=motion.holdHomeGlassGeometry &&
-                        !IconGlassHook.isDrawerIcon(binding.view) && sampler.worldValid && sampler.lift==null &&
-                        sampler.wallpaper===wallpaper && sampler.appliedStyle==style
+                    val holdUnlock = !binding.dragPreview && sampler.lift == null && sampler.worldValid &&
+                        holdUnlockSample(style, drawer)
+                    val hold = (holdUnlock || motion.holdHomeGlassGeometry && !IconGlassHook.isDrawerIcon(binding.view)) &&
+                        sampler.worldValid && sampler.lift == null && sampler.wallpaper === wallpaper && sampler.appliedStyle == style
                     if(!sampleFolderPanel(sampler,binding.view,style) && !style.folderBackdrop && wallpaper!=null &&
                         !hold && (sampler.source==null || binding.dragPreview || !motion.deferWorkspaceSampling)){
                         val world=sampleTransform.get()!!
-                        world.reset()
-                        binding.view.transformMatrixToGlobal(world)
-                        if(sampler.source==null || IconGlassHook.isDrawerIcon(binding.view) || !freezeEdge(binding.view,world)){
+                        if (holdUnlock) world.set(sampler.world) else {
+                            world.reset()
+                            binding.view.transformMatrixToGlobal(world)
+                        }
+                        if(holdUnlock || sampler.source==null || IconGlassHook.isDrawerIcon(binding.view) || !freezeEdge(binding.view,world)){
                             val rect=samplerFootprint.get()!!
                             rect.set(binding.local)
                             world.mapRect(rect)
                             val crop=WallpaperFootprint.source(wallpaper,binding.screenW,binding.screenH,rect,rect)
                             if(samplerEffect(sampler,wallpaper,crop,view=binding.view)){
                                 sampler.world.set(world);sampler.worldValid=true
-                                sampler.scroll=motion.wallpaperScrollRatio
+                                if (!holdUnlock) sampler.scroll = motion.wallpaperScrollRatio
                             }
                         }
                     }

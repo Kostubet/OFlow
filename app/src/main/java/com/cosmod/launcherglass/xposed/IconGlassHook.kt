@@ -244,6 +244,7 @@ object IconGlassHook {
     }
     private fun anchor(view:View,bounds:Rect):Anchor {
         val previous=viewAnchors[view]
+        if (previous != null && LiveBlurEngine.isUnlockMotion && !previous.drawer && !previous.openFolder) return previous
         var transformNode:View?=view
         var scaled=false
         repeat(16){
@@ -267,7 +268,7 @@ object IconGlassHook {
         return Anchor((location[0]+((view.width-iconWidth)/2).coerceAtLeast(0)).toFloat(),
             (location[1]+view.paddingTop).toFloat(),metrics.widthPixels,metrics.heightPixels,surface.folder,surface.drawer,
             iconWidth.toFloat(),iconHeight.toFloat(),surface.openFolder)
-            .also {if(!transition && !scaled)viewAnchors[view]=it}
+            .also {if(!transition && !scaled && !LiveBlurEngine.isUnlockMotion)viewAnchors[view]=it}
     }
     fun invalidateFolderPreviews(){revision++}
     fun invalidateShaders(){IconMaterialRenderer.clear();GlyphMaterialRenderer.clear();revision++}
@@ -353,7 +354,7 @@ object IconGlassHook {
         if(android.os.Looper.myLooper()==android.os.Looper.getMainLooper())restore()
         else view.post {restore()}
     }
-    fun invalidateActiveIcons(onlyChangedDrawerSamples:Boolean=false,beforeDraw:View?=null){
+    fun invalidateActiveIcons(onlyChangedDrawerSamples:Boolean=false,beforeDraw:View?=null,settledUnlock:Boolean=false){
         if(!PrefsHelper.enabled)return
         if(onlyChangedDrawerSamples && (LiveBlurEngine.isDrawerTransitioning || LiveBlurEngine.drawerOccludesWorkspace))return
         // Icon config resets may clear drawable associations while native
@@ -398,7 +399,7 @@ object IconGlassHook {
                 continue
             }
             if(onlyChangedDrawerSamples && !forceEdge && IconMaterialRenderer.hasBindings(view)){
-                when (IconMaterialRenderer.updateSamplers(view, wallpaper, world)) {
+                when (IconMaterialRenderer.updateSamplers(view, wallpaper, world, settledUnlock=settledUnlock)) {
                     IconMaterialRenderer.SampleUpdate.CHANGED -> roots?.add(view.rootView)
                     IconMaterialRenderer.SampleUpdate.RECORD -> {
                         if (beforeDraw != null && !LiveBlurEngine.isMoving) idleInvalidations++
@@ -414,7 +415,8 @@ object IconGlassHook {
             }
             view.getLocationOnScreen(location)
             val stamp=RepaintStamp(location[0],location[1],visible.width(),visible.height(),scroll,wallpaper,revision)
-            if(forceEdge || !onlyChangedDrawerSamples || repaintStamps[view]!=stamp || IconMaterialRenderer.needsRecording(view)){
+            if(forceEdge || !onlyChangedDrawerSamples || settledUnlock && !PrefsHelper.gpuEffects ||
+                repaintStamps[view]!=stamp || IconMaterialRenderer.needsRecording(view)){
                 repaintStamps[view]=stamp
                 if(beforeDraw!=null && !LiveBlurEngine.isMoving)idleInvalidations++
                 view.invalidate()

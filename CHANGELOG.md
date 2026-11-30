@@ -6,6 +6,7 @@
 
 ### Сборка 496
 
+- При разблокировке стекло движется вместе с доком и сохраняет верхний и нижний края, а текстуры иконок сохраняют привязку к самим иконкам на протяжении штатной анимации.
 - «Увеличенные иконки» плавно меняют размер иконок и папок на рабочем столе и в доке.
 - Штатные анимации рабочего стола и дока используют выбранный размер иконок при перетаскивании, долгом нажатии, редактировании и разблокировке.
 - Высота растянутых папок и ярлыков рассчитывается по тому же ряду сетки, что и высота обычных элементов. Ширина по-прежнему задаётся выбранным количеством ячеек.
@@ -505,6 +506,7 @@
 
 ### Build 496
 
+- During unlock, dock glass moves with the dock and keeps its top and bottom edges visible. Icon textures stay attached to their icons throughout the stock animation.
 - The Large Icons toggle smoothly resizes workspace and dock icons and folders together.
 - The native home screen and dock animations use the selected icon size during dragging, long presses, editing, and unlock.
 - Wide folders and shortcuts use the same grid row height as regular items and preserve their selected column span.

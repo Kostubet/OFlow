@@ -106,7 +106,7 @@ class HookEntry : IXposedHookLoadPackage {
                                 }
                                 android.content.Intent.ACTION_SCREEN_ON -> {
                                     val locked=appCtx.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked==true
-                                    if(!locked)com.cosmod.launcherglass.util.LauncherWallpaperCapture.prepareUnlock()
+                                    if(!locked)com.cosmod.launcherglass.util.LauncherWallpaperCapture.startMotionWatch()
                                     return
                                 }
                                 android.content.Intent.ACTION_USER_PRESENT -> {

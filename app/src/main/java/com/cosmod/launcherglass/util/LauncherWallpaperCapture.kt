@@ -125,27 +125,14 @@ object LauncherWallpaperCapture {
     @Volatile private var lastFrameMs = 0L
     private var watchStartedMs = 0L
     private var surfaceRetries = 0
-    private var awaitingUnlock=false
-    private var staticMotionUntilMs=0L
-    private var activeLiveWallpaper=false
-
     fun onScreenOff() {
         GlassLogger.i("WallpaperCapture","Screen off -> pause capture")
-        awaitingUnlock=true
-        staticMotionUntilMs=0L
+        LiveBlurEngine.clearUnlockMotion()
         stopMotionWatch()
-    }
-    fun prepareUnlock() {
-        GlassLogger.i("WallpaperCapture","Wake/unlock -> prepare live wallpaper sampling")
-        staticMotionUntilMs=SystemClock.uptimeMillis()+650L
-        surfaceRetries=0
-        startMotionWatch()
     }
     fun onUserPresent() {
         GlassLogger.i("WallpaperCapture","User present -> resume live wallpaper sampling")
-        awaitingUnlock=false
-        LiveBlurEngine.onUnlockMotionStarted()
-        prepareUnlock()
+        surfaceRetries = 0
         val root=window?.get()
         if(root?.hasWindowFocus()==true || LiveBlurEngine.isResumed) {
             LiveBlurEngine.onHomeReturnStarted()
@@ -156,9 +143,7 @@ object LauncherWallpaperCapture {
         override fun run() {
             if (motionFactory == null) return
             val now = SystemClock.uptimeMillis()
-            if ((!activeLiveWallpaper && now>=staticMotionUntilMs) ||
-                (!activeLiveWallpaper && (PrefsHelper.idlePause || PerformancePolicy.economy) && motionState.isSettled(now)) ||
-                (now - watchStartedMs > 2500L && lastFrameMs < watchStartedMs)) {
+            if (now - watchStartedMs > 2500L && lastFrameMs < watchStartedMs) {
                 stopMotionWatch()
             } else main.postDelayed(this, 100L)
         }
@@ -177,7 +162,6 @@ object LauncherWallpaperCapture {
         }
         window = WeakReference(view)
         surfaceRetries = 0
-        if(awaitingUnlock)staticMotionUntilMs=SystemClock.uptimeMillis()+650L
         startMotionWatch()
     }
     fun onModuleDisabled(){
@@ -226,11 +210,10 @@ object LauncherWallpaperCapture {
             (LiveBlurEngine.isAppLaunchInProgress && !com.cosmod.launcherglass.xposed.NativeSurfaceLive.active) ||
             LiveBlurEngine.isWorkspaceBlurSuspended ||
             PrefsHelper.blurMode != SettingsProvider.BLUR_MODE_LIVE) return
+        // Static glass already has a wallpaper sample. Capturing its window
+        // transform here would move the texture separately from the icon's RenderNode.
+        if (runCatching { WallpaperManager.getInstance(context).wallpaperInfo == null }.getOrDefault(true)) return
         val now = SystemClock.uptimeMillis()
-        // Static ImageWallpaper also moves during ColorOS unlock. Capture that
-        // short transition, without running a permanent static-wallpaper watch.
-        val liveWallpaper=runCatching { WallpaperManager.getInstance(context).wallpaperInfo != null }.getOrDefault(false)
-        if(now>=staticMotionUntilMs && !liveWallpaper)return
         val api=api(context) ?: return
         if (motionFactory != null) {
             motionState.wake(now)
@@ -249,7 +232,6 @@ object LauncherWallpaperCapture {
             val type = api.type
             val callback = api.callback
             val epoch = ++motionEpoch
-            activeLiveWallpaper = liveWallpaper
             watchStartedMs = now
             lastFrameMs = 0L
             motionState = WallpaperMotionState().apply { wake(now) }
@@ -274,7 +256,7 @@ object LauncherWallpaperCapture {
                             try {
                                 val copy = frame.copy(Bitmap.Config.HARDWARE, false)
                                 if (copy == null) frameBusy.set(false)
-                                else WallpaperHelper.processLiveFrame(copy,liveWallpaper,{epoch==motionEpoch}) { signature ->
+                                else WallpaperHelper.processLiveFrame(copy,true,{epoch==motionEpoch}) { signature ->
                                     frameBusy.set(false)
                                     if(signature!=null)main.post {
                                         if (epoch == motionEpoch && motionFactory != null) {

@@ -92,17 +92,31 @@ object LiveBlurEngine {
     private var transitionRefreshUntilMs = 0L
     private var lastAppTransition=0L
     private var holdHomeGeometryUntil=0L
-    private var unlockMotionUntil=0L
-    val isUnlockMotion get()=SystemClock.uptimeMillis()<unlockMotionUntil
+    private var unlockAnimator: android.animation.Animator? = null
+    val isUnlockMotion get() = unlockAnimator != null
     val holdHomeGlassGeometry get()=activePointerCount==0 && !isWorkspaceScrolling && !isUnlockMotion &&
         (isAppLaunchInProgress || SystemClock.uptimeMillis()<holdHomeGeometryUntil)
 
-    fun onUnlockMotionStarted()=onMainThread {
-        if(!PrefsHelper.enabled || !PrefsHelper.wallpaperEffectsEnabled)return@onMainThread
-        unlockMotionUntil=SystemClock.uptimeMillis()+850L
-        holdHomeGeometryUntil=0L
-        com.cosmod.launcherglass.xposed.DockMaterial.onUnlockMotionStarted()
-        IconGlassHook.requestLiveFrame(immediate=true)
+    fun onUnlockMotionStarted(animator: android.animation.Animator) = onMainThread {
+        if (!PrefsHelper.enabled || !PrefsHelper.wallpaperEffectsEnabled || unlockAnimator === animator) return@onMainThread
+        clearUnlockMotion()
+        unlockAnimator = animator
+        android.os.Trace.beginAsyncSection("CPI launcher unlock", System.identityHashCode(animator))
+        holdHomeGeometryUntil = 0L
+    }
+
+    fun onUnlockMotionEnded(animator: android.animation.Animator) = onMainThread {
+        if (unlockAnimator !== animator) return@onMainThread
+        clearUnlockMotion()
+        holdHomeGeometryUntil = 0L
+        com.cosmod.launcherglass.xposed.DockMaterial.onUnlockMotionEnded()
+        IconGlassHook.invalidateActiveIcons(onlyChangedDrawerSamples = true, settledUnlock = true)
+    }
+
+    fun clearUnlockMotion() {
+        val animator = unlockAnimator ?: return
+        unlockAnimator = null
+        android.os.Trace.endAsyncSection("CPI launcher unlock", System.identityHashCode(animator))
     }
     private var consecutiveTransitions=0
     @Volatile var rapidTransitionsUntil=0L
@@ -358,6 +372,7 @@ object LiveBlurEngine {
     }
 
     fun onPrefsChanged() = onMainThread {
+        if (!PrefsHelper.enabled || !PrefsHelper.wallpaperEffectsEnabled) clearUnlockMotion()
         if(!PrefsHelper.enabled){
             LauncherWallpaperCapture.stopMotionWatch()
             mainHandler.removeCallbacks(tickerRunnable);isTickerRunning.set(false)
@@ -441,6 +456,7 @@ object LiveBlurEngine {
     }
 
     fun onActivityPaused() = onMainThread {
+        clearUnlockMotion()
         draggingItem=false
         isResumed = false
         stopFrameLoop()
@@ -460,8 +476,7 @@ object LiveBlurEngine {
         transitionRefreshUntilMs = maxOf(transitionRefreshUntilMs, lastMotionTimeMs + 600L)
         startTickerIfNeeded()
         LauncherWallpaperCapture.startMotionWatch()
-        if(isUnlockMotion)IconGlassHook.requestLiveFrame(immediate=true)
-        else IconGlassHook.invalidateActiveIcons(onlyChangedDrawerSamples=true)
+        if(!isUnlockMotion)IconGlassHook.invalidateActiveIcons(onlyChangedDrawerSamples=true)
     }
 
     fun getLiveBlurBitmap(context: Context?, hostView: View?): Bitmap? {
