@@ -20,6 +20,13 @@ class LauncherGridIconScaleTest {
     }
 
     @Test
+    fun reorderBounceReturnsToTheIconCenterWithoutAnAbruptPivotChange() {
+        assertEquals(120f, LauncherGridIconScale.reorderPivot(120f, 100f, 1f), .001f)
+        assertEquals(110f, LauncherGridIconScale.reorderPivot(120f, 100f, .96f), .001f)
+        assertEquals(100f, LauncherGridIconScale.reorderPivot(120f, 100f, .9f), .001f)
+    }
+
+    @Test
     fun keepsStretchedShortcutInsideBothCells() {
         assertEquals(1.03f, LauncherGridIconScale.fit(1.18f, 1f, 420, 245, 210f, 119f, 392, 177, 8f), .001f)
     }
@@ -31,9 +38,26 @@ class LauncherGridIconScaleTest {
     }
 
     @Test
-    fun aWideFolderCanGrowVerticallyWhenTheHorizontalLimitIsReached() {
-        assertEquals(1.03f, LauncherGridIconScale.fitAxis(1.18f, 1f, 420, 210f, 392f, 8f), .001f)
-        assertEquals(1.18f, LauncherGridIconScale.fitAxis(1.18f, 1f, 245, 119f, 177f, 8f), .001f)
+    fun twoCellFolderFitsTheEnlargedIconColumns() {
+        val requested = 1.2f
+        val horizontal = LauncherGridIconScale.fitGridAxis(requested, 480, 240f, 420f, 230, 115f, 180, requested, 4f)
+        val vertical = LauncherGridIconScale.fitGridAxis(requested, 230, 115f, 180f, 230, 115f, 180, requested, 4f)
+        val scale = minOf(horizontal, vertical)
+        assertEquals(466f / 420f, scale, .001f)
+        val normalIconLeft = 115f - 180f * requested / 2f
+        assertEquals(normalIconLeft, 240f - 420f * scale / 2f, .001f)
+        assertEquals(1.2f, vertical, .001f)
+    }
+
+    @Test
+    fun folderPreservesNativeSizeAndHonorsAsymmetricIconInsets() {
+        val reference = 1.1f
+        assertEquals(432f / 410f,
+            LauncherGridIconScale.fitGridAxis(1.2f, 480, 222f, 410f, 230, 105f, 180, reference, 4f), .001f)
+        assertEquals(.9f,
+            LauncherGridIconScale.fitGridAxis(.9f, 480, 222f, 410f, 230, 105f, 180, reference, 4f), .001f)
+        assertEquals(1f,
+            LauncherGridIconScale.fitGridAxis(1f, 480, 222f, 410f, 230, 105f, 180, reference, 4f), .001f)
     }
 
     @Test

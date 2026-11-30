@@ -4,6 +4,13 @@
 
 ## Русский
 
+### Сборка 494
+
+- В «Оформлении» восстановлены штатные переключатели и ползунки COUI. Размытие и прозрачность показываются в процентах.
+- У тёмных иконок появился лёгкий градиент. Матовое размытие и прозрачность подложки регулируются независимо. Тёмный вариант прозрачных иконок сохраняет цвет фона при затемнении.
+- Папки подстраиваются под границы сетки. Иконки внутри папок сохраняют пропорции.
+- Сокращены лишние операции при обработке живых обоев, смене стиля в «Оформлении» и перерисовке системных ползунков.
+
 ### Сборка 493
 
 - Выбранный размер иконок и папок учитывается при разблокировке и закрытии папок. Растянутые папки подстраиваются по ширине и высоте в пределах сетки.
@@ -480,6 +487,13 @@
 - Основная конфигурация разработки — **OnePlus 13, ColorOS 17**. Набор системных эффектов зависит от версии System UI и лаунчера. Стекло обеих шторок рассчитано на ColorOS 17. Для его работы включите **System UI** в области LSPosed, а для стекла иконок выберите **Flux** в ColorOS. [Инструкция по установке](https://github.com/Kostubet/CPI-Kostubet-Edition/blob/main/INSTALL.md#русский)
 
 ## English
+
+### Build 494
+
+- Restored native COUI segmented controls and sliders in Appearance. Blur and transparency display percentages.
+- Dark icons have a subtle gradient. Frosted blur and plate transparency are independent. The dark variant of clear icons dims the backdrop while keeping its colors.
+- Folders fit the workspace grid, and the app icons inside them keep their proportions.
+- Reduced redundant work in live wallpaper rendering, Appearance transitions, and system slider updates.
 
 ### Build 493
 

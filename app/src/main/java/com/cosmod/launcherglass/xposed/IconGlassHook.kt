@@ -744,6 +744,7 @@ object IconGlassHook {
         val source=if(trackPosition) null else compatible?.let {sourceRect(it,a)}
         val plateColor = when {
             PrefsHelper.desktopLightIconGlass -> Color.WHITE
+            PrefsHelper.desktopClearDarkIcons -> Color.BLACK
             PrefsHelper.blurEnabled -> PrefsHelper.iconPlateColor(parts.bgColor)
             else -> parts.bgColor
         }
@@ -757,11 +758,11 @@ object IconGlassHook {
             style=style.copy(liquid=style.liquid && !lighterDrawer,extendedLens=width!=height,
                 newEngine=style.newEngine && !lighterDrawer),
             glyphTint=parts.glyphTint,drawer=drawer){target,local,blurred ->
-            if(!blurred){
+            if(!blurred && !style.darkIconFace){
                 val save=target.saveLayer(RectF(local),null)
                 val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply {colorFilter=PorterDuffColorFilter((plateOpacity*255/100 shl 24) or (plateColor and 0xffffff),PorterDuff.Mode.SRC_IN)}
                 target.drawBitmap(WallpaperHelper.forCanvas(plateMask,target),null,local,paint)
-                if (!PrefsHelper.desktopLightIconGlass && PrefsHelper.gradientOpacity > 0) {
+                if (!PrefsHelper.desktopLightIconGlass && !PrefsHelper.desktopClearDarkIcons && PrefsHelper.gradientOpacity > 0) {
                     paint.colorFilter=null;paint.shader=GlassVolume.shader(local.height().toFloat(),PrefsHelper.gradientOpacity)
                     paint.xfermode=PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)
                     target.drawRect(local,paint)
@@ -1256,7 +1257,8 @@ object IconGlassHook {
                         foreground.colorFilter=palette.filter
                         if (palette.custom && background!=null) {
                             background.color=(background.color and -0x1000000) or
-                                (PrefsHelper.iconPlateColor(palette.background) and 0xffffff)
+                                ((if (PrefsHelper.desktopClearDarkIcons) Color.BLACK
+                                    else PrefsHelper.iconPlateColor(palette.background)) and 0xffffff)
                         }
                     } catch(t:Throwable){
                         if(preparationFailures.add(t.javaClass.name+":"+t.message))

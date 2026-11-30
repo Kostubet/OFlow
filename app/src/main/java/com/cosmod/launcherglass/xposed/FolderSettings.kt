@@ -29,7 +29,8 @@ internal object FolderSettings {
         val ownStyle=if(own)selected else null
         val plateColor=if(dark)0x181818 else 0xeeeeee
         val normal=ownStyle?.copy(plateColor=plateColor) ?: GlassStyle.icons().copy(
-            folder=true,surfaceScope=GlassSurface.FOLDERS,plateColor=plateColor,volumeOpacity=0,filter=inheritedFilter)
+            folder=true,surfaceScope=GlassSurface.FOLDERS,plateColor=plateColor,volumeOpacity=0,
+            filter=inheritedFilter,darkIconFace=false,useWallpaperBrightness=false)
         val independent=if(expanded)large else null
         return independent?.let {
             val engine=KyantGlassEngine.largeFolderOptics()

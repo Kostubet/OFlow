@@ -64,6 +64,7 @@ import io.github.suqi8.coui.kmp.icon.COUIIcons
 import io.github.suqi8.coui.kmp.icon.extended.Copy
 import io.github.suqi8.coui.kmp.icon.extended.Image
 import java.lang.reflect.Proxy
+import java.text.NumberFormat
 import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlin.math.sign
@@ -81,38 +82,12 @@ internal object DesktopAppearancePanel {
     private const val SLIDER_BLUR_STEPS = 6
 
     class Contract(loader: ClassLoader) {
-        private fun findProgressListener(type: Class<*>): Pair<java.lang.reflect.Method, java.lang.reflect.Method>? {
-            val matches = type.methods.mapNotNull { setter ->
-                if (setter.name != "setOnSeekBarChangeListener" || setter.returnType != Void.TYPE) return@mapNotNull null
-                val listener = setter.parameterTypes.singleOrNull()?.takeIf { it.isInterface } ?: return@mapNotNull null
-                val progress = listener.methods.singleOrNull {
-                    val args = it.parameterTypes
-                    it.returnType == Void.TYPE && args.getOrNull(0)?.isAssignableFrom(type) == true &&
-                        args.getOrNull(1) == Int::class.javaPrimitiveType &&
-                        (args.size == 2 || args.size == 3 && args[2] == Boolean::class.javaPrimitiveType)
-                } ?: return@mapNotNull null
-                setter to progress
-            }
-            return matches.singleOrNull { it.first.declaringClass == type } ?: matches.singleOrNull()
-        }
-
         private val stock = runCatching {
-            val type = loader.loadClass("com.coui.appcompat.seekbar.COUISeekBar")
-            val constructor = type.getConstructor(Context::class.java)
-            findProgressListener(type)?.let { constructor to it }
+            AppearanceSeekContract(loader.loadClass("com.coui.appcompat.seekbar.COUISeekBar"))
         }.getOrNull()
-        private val seekType = stock?.first?.declaringClass ?: android.widget.SeekBar::class.java
-        val seek = seekType.getConstructor(Context::class.java)
-        val max = seekType.getMethod("setMax", Int::class.javaPrimitiveType)
-        val progress = seekType.getMethod("setProgress", Int::class.javaPrimitiveType)
-        val start = runCatching { seekType.getMethod("getProgressStart") }.getOrNull()
-        val length = runCatching { seekType.getMethod("getSeekBarLength") }.getOrNull()
-        // The system input beneath the color track also supports firmware without the COUI listener adapter.
-        private val changeListener = stock?.second ?: checkNotNull(findProgressListener(seekType))
-        val listener = changeListener.first
-        val listenerType: Class<*> = listener.parameterTypes[0]
-        val progressCallback = changeListener.second
         val segments = runCatching { AppearanceSegmentContract(loader) }.getOrNull()
+        fun seek(context: Context): AppearanceSeek =
+            runCatching { stock?.create(context) }.getOrNull() ?: AppearanceSeek.platform(context)
     }
 
     fun contract(loader: ClassLoader) = Contract(loader)
@@ -189,6 +164,8 @@ internal object DesktopAppearancePanel {
         }
         var heightMotion: ValueAnimator? = null
         var applyResizeFrame: (() -> Unit)? = null
+        val colorClip = Rect()
+        val themeClip = Rect()
         var animatedTopInset = 0
         var pickerMotion: ValueAnimator? = null
         var pickerActive = false
@@ -423,8 +400,8 @@ internal object DesktopAppearancePanel {
                 val sample = profile.selectMode(mode)
                 val dark = mode == Mode.DARK || sample.iconDark(systemDark)
                 val plate = when (mode) {
-                    Mode.DARK -> 0xff17181b.toInt()
-                    Mode.CLEAR -> if (dark) 0x80322e2c.toInt() else 0x28ffffff
+                    Mode.DARK -> Color.argb((100 - profile.darkBackdropTransparency) * 255 / 100, 23, 24, 26)
+                    Mode.CLEAR -> if (dark) 0x80000000.toInt() else 0x28ffffff
                     Mode.TINTED -> Color.HSVToColor((if (dark) 230 else 200) * (100 - displayTransparency) / 100,
                         floatArrayOf(displayHue, displaySaturation * if (dark) .35f else .5f,
                             if (dark) .18f else .72f))
@@ -556,6 +533,12 @@ internal object DesktopAppearancePanel {
                 if (colorChanged || themeChanged) body.requestLayout()
             }
 
+            fun updateClip(view: View, clip: Rect, height: Int) {
+                if (clip.right == view.width && clip.bottom == height) return
+                clip.set(0, 0, view.width, height)
+                view.clipBounds = clip
+            }
+
             fun clearResizeFrame() {
                 if (applyResizeFrame == null) return
                 applyResizeFrame = null
@@ -567,6 +550,8 @@ internal object DesktopAppearancePanel {
                 themeControls.translationY = 0f
                 colorReveal.clipBounds = null
                 themeControls.clipBounds = null
+                colorClip.set(0, 0, -1, -1)
+                themeClip.set(0, 0, -1, -1)
                 card.resetPivot()
             }
 
@@ -594,8 +579,8 @@ internal object DesktopAppearancePanel {
                     modes.translationY = topInset
                     colorReveal.translationY = topInset
                     themeControls.translationY = themeInset
-                    colorReveal.clipBounds = Rect(0, 0, colorReveal.width, displayedColor.roundToInt())
-                    themeControls.clipBounds = Rect(0, 0, themeControls.width, displayedTheme.roundToInt())
+                    updateClip(colorReveal, colorClip, displayedColor.roundToInt())
+                    updateClip(themeControls, themeClip, displayedTheme.roundToInt())
                     card.pivotY = (card.height + topInset) / 2f
                 }
             } else {
@@ -612,6 +597,11 @@ internal object DesktopAppearancePanel {
                 targets.forEachIndexed { index, (view, visible) ->
                     val targetAlpha = if (visible) 1f else 0f
                     val targetScale = if (visible) 1f else .76f
+                    val targetVisibility = if (visible) View.VISIBLE else View.INVISIBLE
+                    if (opacity[index] == targetAlpha && scale[index] == targetScale &&
+                        view.visibility == targetVisibility && (index >= sliderBlurLevel.size || sliderBlurLevel[index] == 0)) {
+                        return@forEachIndexed
+                    }
                     view.alpha = opacity[index] + (targetAlpha - opacity[index]) * progress
                     val scaleProgress = if (visible && scale[index] < 1f) bounce else progress
                     val amount = scale[index] + (targetScale - scale[index]) * scaleProgress
@@ -735,11 +725,12 @@ internal object DesktopAppearancePanel {
 
         fun slider(title: String, range: Int, value: Int, key: String, manualColor: Boolean = true,
             controls: LinearLayout = colorControls, change: (Int) -> Unit): ColorSlider {
-            val input = native.seek.newInstance(host) as View
+            val seek = native.seek(host)
+            val input = seek.view
             input.contentDescription = resources.text(title)
             input.alpha = .01f
-            native.max.invoke(input, range)
-            native.progress.invoke(input, value)
+            input.max = range
+            seek.setProgress(value)
             val track = AppearanceSpectrum(host, range).apply {
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 moveTo(value)
@@ -759,29 +750,19 @@ internal object DesktopAppearancePanel {
                 if (dirty) saveSliderValue(track.position)
                 dirty = false
             }
-            val callback = Proxy.newProxyInstance(native.listenerType.classLoader, arrayOf(native.listenerType)) { proxy, method, args ->
-                when {
-                    method.name == "hashCode" -> System.identityHashCode(proxy)
-                    method.name == "equals" -> proxy === args?.getOrNull(0)
-                    method.name == "toString" -> "CPI appearance slider listener"
-                    method == native.progressCallback && args?.getOrNull(2) != false -> {
-                        val next = (args?.get(1) as Int).coerceIn(0, range)
-                        if (next != track.position) {
-                            if (manualColor && profile.colorSource != ColorSource.MANUAL) {
-                                profile = profile.copy(colorSource = ColorSource.MANUAL)
-                                changedSource = true
-                                updateSourceButtons()
-                            }
-                            change(next)
-                            track.moveTo(next, animate = !dragging || !moved)
-                            if (dragging) dirty = true else saveSliderValue(next)
-                        }
-                        null
+            seek.onProgressChanged { progress ->
+                val next = progress.coerceIn(0, range)
+                if (next != track.position) {
+                    if (manualColor && profile.colorSource != ColorSource.MANUAL) {
+                        profile = profile.copy(colorSource = ColorSource.MANUAL)
+                        changedSource = true
+                        updateSourceButtons()
                     }
-                    else -> null
+                    change(next)
+                    track.moveTo(next, animate = !dragging || !moved)
+                    if (dragging) dirty = true else saveSliderValue(next)
                 }
             }
-            native.listener.invoke(input, callback)
             input.setOnTouchListener { _, event ->
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
@@ -807,13 +788,11 @@ internal object DesktopAppearancePanel {
             holder.addView(track, FrameLayout.LayoutParams(-1, -1))
             holder.addOnLayoutChangeListener { _, l, _, r, _, oldL, _, oldR, _ ->
                 if (r - l != oldR - oldL) input.doOnLayout {
-                    val start = runCatching { (native.start?.invoke(input) as? Number)?.toFloat() }.getOrNull()
-                    val length = runCatching { (native.length?.invoke(input) as? Number)?.toFloat() }.getOrNull()
-                    if (start != null && length != null) track.setInputBounds(start, length)
+                    runCatching { seek.syncTrackBounds(track) }
                 }
             }
             controls.addView(holder, LinearLayout.LayoutParams(-1, dp(36)))
-            return ColorSlider(input, track)
+            return ColorSlider(seek, track)
         }
         lateinit var saturation: ColorSlider
         lateinit var transparency: ColorSlider
@@ -889,35 +868,36 @@ internal object DesktopAppearancePanel {
         colorReveal.addView(darkLogoControls, FrameLayout.LayoutParams(-1, darkLogoHeight - dp(5)).apply {
             topMargin = dp(5)
         })
+        val percentFormat = NumberFormat.getPercentInstance(host.resources.configuration.locales[0])
         fun materialSlider(controls: LinearLayout, titleKey: String, max: Int, value: Int,
             key: String, change: (Int) -> Unit) {
             val title = resources.text(titleKey)
-            controls.addView(label(title, 11f), LinearLayout.LayoutParams(-1, dp(18)))
-            val input = native.seek.newInstance(host) as View
-            input.contentDescription = title
-            native.max.invoke(input, max)
-            native.progress.invoke(input, value.coerceIn(0, max))
-            val callback = Proxy.newProxyInstance(native.listenerType.classLoader, arrayOf(native.listenerType)) { proxy, method, args ->
-                when {
-                    method.name == "hashCode" -> System.identityHashCode(proxy)
-                    method.name == "equals" -> proxy === args?.getOrNull(0)
-                    method.name == "toString" -> "CPI material slider listener"
-                    method == native.progressCallback && args?.getOrNull(2) != false -> {
-                        val next = (args?.get(1) as Int).coerceIn(0, max)
-                        change(next)
-                        save(key to next)
-                        null
-                    }
-                    else -> null
-                }
+            val seek = native.seek(host)
+            val input = seek.view
+            val caption = label("", 11f).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+            fun updateCaption(progress: Int) {
+                val percent = percentFormat.format(progress.toDouble() / max)
+                caption.text = "$title  ·  $percent"
+                input.stateDescription = percent
             }
-            native.listener.invoke(input, callback)
+            input.contentDescription = title
+            input.max = max
+            seek.setProgress(value.coerceIn(0, max))
+            updateCaption(input.progress)
+            seek.onProgressChanged { progress ->
+                val next = progress.coerceIn(0, max)
+                updateCaption(next)
+                change(next)
+                save(key to next)
+            }
+            controls.addView(caption, LinearLayout.LayoutParams(-1, dp(18)))
             controls.addView(input, LinearLayout.LayoutParams(-1, dp(34)))
             horizontalControls.add(input)
         }
         materialSlider(darkLogoControls, "dark_backdrop_transparency", 100,
             profile.darkBackdropTransparency, DesktopAppearance.DARK_BACKDROP_TRANSPARENCY) {
             profile = profile.copy(darkBackdropTransparency = it)
+            updateSamples(Mode.DARK)
         }
         val iconBlurRadius = profile.blurRadius.takeIf { it >= 0 }
             ?: stored.getInt(Keys.KEY_BLUR_RADIUS, SettingsDefaults.integer(Keys.KEY_BLUR_RADIUS))
@@ -935,8 +915,8 @@ internal object DesktopAppearancePanel {
         fun showColor(hueValue: Int, saturationValue: Int) {
             hue.track.moveTo(hueValue, animate = true)
             saturation.track.moveTo(saturationValue, animate = true)
-            native.progress.invoke(hue.input, hueValue)
-            native.progress.invoke(saturation.input, saturationValue)
+            hue.seek.setProgress(hueValue)
+            saturation.seek.setProgress(saturationValue)
         }
         fun selectColorSource(source: ColorSource, tone: IconPalette.WallpaperTone?) {
             val selectedHue = tone?.hue ?: profile.hue
@@ -1303,5 +1283,5 @@ internal object DesktopAppearancePanel {
     }
 
     private data class Choice(val group: LinearLayout, val caption: TextView, val sample: AppearanceSample)
-    private data class ColorSlider(val input: View, val track: AppearanceSpectrum)
+    private data class ColorSlider(val seek: AppearanceSeek, val track: AppearanceSpectrum)
 }

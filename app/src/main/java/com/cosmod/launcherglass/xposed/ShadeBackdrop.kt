@@ -175,7 +175,19 @@ internal class ShadeBackdrop(context: Context, private val onHidden: (View) -> U
             val result = runCatching { AlertBackdrop.capture(area,scale,layers) }
             main.post {
                 busy = false
-                if (token == epoch && readers.isNotEmpty()) {
+                if (token == epoch) {
+                    val iterator = readers.keys.iterator()
+                    while (iterator.hasNext()) {
+                        val view = iterator.next()
+                        if (!view.isAttachedToWindow || !view.isShown || view.windowVisibility != View.VISIBLE) {
+                            iterator.remove()
+                        }
+                    }
+                    if (readers.isEmpty()) {
+                        result.getOrNull()?.recycle()
+                        clear()
+                        return@post
+                    }
                     val image = result.getOrElse {
                         if (++consecutiveFailures >= 5) {
                             onFailure(it)

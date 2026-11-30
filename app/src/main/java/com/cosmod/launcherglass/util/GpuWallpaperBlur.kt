@@ -20,6 +20,7 @@ object GpuWallpaperBlur {
         private var renderer: HardwareRenderer? = null
         private val node = RenderNode(name)
         private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+        private val destination = RectF()
         private var effectRadius = -1f
         private var effectOpacity = -1
         private var effectTone = Int.MIN_VALUE
@@ -87,7 +88,8 @@ object GpuWallpaperBlur {
             }
             val canvas = node.beginRecording(width, height)
             try {
-                canvas.drawBitmap(source, null, RectF(0f, 0f, width.toFloat(), height.toFloat()), paint)
+                destination.set(0f, 0f, width.toFloat(), height.toFloat())
+                canvas.drawBitmap(source, null, destination, paint)
             } finally { node.endRecording() }
         }
 
@@ -116,12 +118,14 @@ object GpuWallpaperBlur {
     private val dockTarget = Target("CherryPickDockBlur")
     private val photoTarget = Target("CherryPickPhotoBlur")
     private val sampleTarget = Target("CosmodMotionSample")
+    private val motionPixels = IntArray(12 * 12)
     private var count = 0
     private var elapsedMs = 0L
 
     fun blur(source: Bitmap, width: Int, height: Int, radius: Float): Bitmap {
         val start = SystemClock.uptimeMillis()
-        val result = blurTarget.render(source, width, height, radius,com.cosmod.launcherglass.xposed.PrefsHelper.blurLightening,PrefsHelper.blurVibrancy,opacity=com.cosmod.launcherglass.xposed.KyantGlassEngine.optics(0).blur.opacity)
+        val result = blurTarget.render(source, width, height, radius, PrefsHelper.blurLightening,
+            PrefsHelper.blurVibrancy, opacity = PrefsHelper.iconWallpaperBlurOpacity)
         elapsedMs += SystemClock.uptimeMillis() - start
         count++
         if (count == 1 || count % 60 == 0) {
@@ -141,9 +145,10 @@ object GpuWallpaperBlur {
         try {
             val pixels = thumbnail.copy(Bitmap.Config.ARGB_8888, false) ?: error("Cannot read motion thumbnail")
             try {
+                pixels.getPixels(motionPixels, 0, 12, 0, 0, 12, 12)
                 var signature = 17L
-                for (y in 0 until 12) for (x in 0 until 12) {
-                    signature = signature * 31L + (pixels.getPixel(x, y) and 0x00F8F8F8)
+                for (pixel in motionPixels) {
+                    signature = signature * 31L + (pixel and 0x00F8F8F8)
                 }
                 return signature
             } finally { pixels.recycle() }

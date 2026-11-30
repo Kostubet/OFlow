@@ -164,7 +164,7 @@ internal object DesktopAppearance {
             settings.putInt(keys[1], saturation)
             settings.putInt(keys[2], brightness)
             settings.putInt(Keys.KEY_CLEAR_BRIGHTNESS, brightness)
-            if (lightGlass) {
+            if (transparent) {
                 settings.putInt(Keys.KEY_BLUR_VIBRANCY, 0)
                 settings.putInt(Keys.KEY_BLUR_LIGHTENING, 50)
             }

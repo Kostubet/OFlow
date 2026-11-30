@@ -9,12 +9,14 @@ import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.os.Looper
 import android.view.View
+import android.view.ViewGroup
 import android.view.animation.PathInterpolator
 import com.cosmod.launcherglass.ui.DesktopAppearance
 import com.cosmod.launcherglass.util.LauncherGridIconScale
 import com.cosmod.launcherglass.util.GlassLogger
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedHelpers
+import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 
 /** Keep the native icon bounds and the launch target geometry in agreement. */
@@ -25,7 +27,8 @@ internal object LauncherIconSize {
     private class Scale(
         var nativeX: Float, var nativeY: Float, var appliedX: Float, var appliedY: Float,
         var nativePivotX: Float, var nativePivotY: Float, var pivotX: Float, var pivotY: Float,
-        var ratioX: Float, var ratioY: Float,
+        var ratio: Float,
+        var reordering: Boolean,
     )
     private val scales = WeakHashMap<View, Scale>()
     private var applyingScale = false
@@ -33,12 +36,13 @@ internal object LauncherIconSize {
         val bounds = RectF()
         var normal = 1f
         var enlarged = 1f
-        var normalY = 1f
-        var enlargedY = 1f
         var suspended = false
     }
 
     private val containers = WeakHashMap<View, ContainerGeometry>()
+    private data class GridCell(val width: Int, val height: Int, val bounds: Rect, val scaleLimit: Float)
+    private data class GridReference(val view: WeakReference<View>, val cell: GridCell)
+    private val gridReferences = WeakHashMap<ViewGroup, GridReference>()
     private val workspaceViews = WeakHashMap<View, Boolean>()
     private val labelAlpha = WeakHashMap<View, Float>()
     private val labelViews = WeakHashMap<View, Boolean>()
@@ -50,17 +54,22 @@ internal object LauncherIconSize {
 
     private fun scaleAround(
         view: View, ratio: Float, centerX: Float, centerY: Float, nativeScale: Float? = null,
-        ratioY: Float = ratio,
     ) {
         val previous = scales[view]
-        val restore = ratio == 1f && ratioY == 1f
+        val restore = ratio == 1f
         if (restore && previous == null) return
         val currentX=view.scaleX
         val currentY=view.scaleY
         val nativeX=LauncherGridIconScale.baseScale(currentX, previous?.appliedX, previous?.nativeX, nativeScale)
         val nativeY=LauncherGridIconScale.baseScale(currentY, previous?.appliedY, previous?.nativeY, nativeScale)
+        val rerenderingReorder = (nativeScale != null || previous?.reordering == true) &&
+            (nativeX != 1f || nativeY != 1f)
+        val nativePivotX = previous?.takeIf { view.pivotX == it.pivotX }?.nativePivotX ?: view.pivotX
+        val nativePivotY = previous?.takeIf { view.pivotY == it.pivotY }?.nativePivotY ?: view.pivotY
+        val pivotX = if (rerenderingReorder) LauncherGridIconScale.reorderPivot(centerX, nativePivotX, nativeX) else centerX
+        val pivotY = if (rerenderingReorder) LauncherGridIconScale.reorderPivot(centerY, nativePivotY, nativeY) else centerY
         val x=nativeX*ratio
-        val y=nativeY*ratioY
+        val y=nativeY*ratio
         applyingScale = true
         try {
             if (x != currentX) view.scaleX = x
@@ -68,8 +77,6 @@ internal object LauncherIconSize {
         } finally {
             applyingScale = false
         }
-        val nativePivotX = previous?.takeIf { view.pivotX == it.pivotX }?.nativePivotX ?: view.pivotX
-        val nativePivotY = previous?.takeIf { view.pivotY == it.pivotY }?.nativePivotY ?: view.pivotY
         if (restore) {
             if (previous != null) {
                 view.pivotX = nativePivotX
@@ -78,10 +85,10 @@ internal object LauncherIconSize {
             }
             return
         }
-        if (view.pivotX != centerX) view.pivotX = centerX
-        if (view.pivotY != centerY) view.pivotY = centerY
+        if (view.pivotX != pivotX) view.pivotX = pivotX
+        if (view.pivotY != pivotY) view.pivotY = pivotY
         if (previous == null) {
-            scales[view] = Scale(nativeX, nativeY, x, y, nativePivotX, nativePivotY, centerX, centerY, ratio, ratioY)
+            scales[view] = Scale(nativeX, nativeY, x, y, nativePivotX, nativePivotY, pivotX, pivotY, ratio, rerenderingReorder)
         } else {
             previous.nativeX = nativeX
             previous.nativeY = nativeY
@@ -89,10 +96,10 @@ internal object LauncherIconSize {
             previous.appliedY = y
             previous.nativePivotX = nativePivotX
             previous.nativePivotY = nativePivotY
-            previous.pivotX = centerX
-            previous.pivotY = centerY
-            previous.ratioX = ratio
-            previous.ratioY = ratioY
+            previous.pivotX = pivotX
+            previous.pivotY = pivotY
+            previous.ratio = ratio
+            previous.reordering = rerenderingReorder
         }
     }
     private var refresh:((View)->Unit)?=null
@@ -186,33 +193,65 @@ internal object LauncherIconSize {
         if (rebuild || geometry.bounds.isEmpty) {
             if (NativeIconAccess.call(view, "isResizeFrameActive") == true) return
             val isShortcut = shortcutType?.isInstance(view) == true
-            // The flexible folder plate is the native footprint of stretched and large folders.
-            val outline = if (isShortcut) null else NativeIconAccess.call(view, "getItemFocusOrHoverRect") as? RectF
-            if (outline != null && !outline.isEmpty) {
-                geometry.bounds.set(outline)
-            } else {
-                val method = if (isShortcut) "getBackgroundBounds" else "getItemIconBounds"
-                val native = NativeIconAccess.call(view, method) as? Rect ?: return
-                if (native.isEmpty) return
+            val method = if (isShortcut) "getBackgroundBounds" else "getItemIconBounds"
+            val native = (NativeIconAccess.call(view, method) as? Rect)?.takeUnless { it.isEmpty }
+            if (native != null) {
                 geometry.bounds.set(native)
+            } else if (!isShortcut) {
+                val fallback = NativeIconAccess.call(view, "getItemFocusOrHoverRect") as? RectF ?: return
+                if (fallback.isEmpty) return
+                geometry.bounds.set(fallback)
+            } else {
+                return
             }
             val bounds = geometry.bounds
-            val gap = 2f * view.resources.displayMetrics.density
-            val horizontal = LauncherGridIconScale.fitAxis(1.30f, 1f, view.width, bounds.centerX(), bounds.width(), gap)
-            val vertical = LauncherGridIconScale.fitAxis(1.30f, 1f, view.height, bounds.centerY(), bounds.height(), gap)
-            val limitX = if (isShortcut) minOf(horizontal, vertical) else horizontal
-            val limitY = if (isShortcut) limitX else vertical
-            geometry.normal = minOf(normalScale, limitX)
-            geometry.enlarged = minOf(enlargedScale, limitX)
-            geometry.normalY = minOf(normalScale, limitY)
-            geometry.enlargedY = minOf(enlargedScale, limitY)
+            val limit = fitCell(view, bounds)
+            val parent = view.parent as? ViewGroup
+            val reference = if (isShortcut || parent == null) null else gridReferences[parent]?.takeIf {
+                it.view.get()?.parent === parent
+            }?.cell
+
+            fun fitted(requested: Float): Float {
+                val capped = minOf(requested, limit)
+                val cell = reference ?: return capped
+                val scale = minOf(requested, cell.scaleLimit)
+                val gap = 2f * view.resources.displayMetrics.density
+                val horizontal = LauncherGridIconScale.fitGridAxis(capped, view.width, bounds.centerX(), bounds.width(),
+                    cell.width, cell.bounds.exactCenterX(), cell.bounds.width(), scale, gap)
+                val vertical = LauncherGridIconScale.fitGridAxis(capped, view.height, bounds.centerY(), bounds.height(),
+                    cell.height, cell.bounds.exactCenterY(), cell.bounds.height(), scale, gap)
+                return minOf(horizontal, vertical)
+            }
+
+            geometry.normal = fitted(normalScale)
+            geometry.enlarged = fitted(enlargedScale)
             val label = NativeIconAccess.call(view, if (isShortcut) "getMContainerName" else "getFolderName") as? View
             if (label != null && labelViews.put(label, true) == null && largeProgress > 0f) updateLabel?.invoke(label)
         }
         val ratio = LauncherGridIconScale.interpolate(geometry.normal, geometry.enlarged, largeProgress)
-        val ratioY = LauncherGridIconScale.interpolate(geometry.normalY, geometry.enlargedY, largeProgress)
-        // Scale the background, icons and native transition image together.
-        scaleAround(view, ratio, geometry.bounds.centerX(), geometry.bounds.centerY(), nativeScale, ratioY)
+        // Keep native preview icons, the plate and the transition image proportionate.
+        scaleAround(view, ratio, geometry.bounds.centerX(), geometry.bounds.centerY(), nativeScale)
+    }
+
+    private fun rememberGridCell(view: View, bounds: Rect, scaleLimit: Float) {
+        val parent = view.parent as? ViewGroup ?: return
+        val previous = gridReferences[parent]
+        val previousView = previous?.view?.get()
+        if (previousView !== view && previousView?.parent === parent) return
+        val info = view.tag ?: return
+        if (NativeIconAccess.call(info, "getSpanX") != 1 || NativeIconAccess.call(info, "getSpanY") != 1) return
+        val cell = GridCell(view.width, view.height, Rect(bounds), scaleLimit)
+        if (cell == previous?.cell && previousView === view) return
+        val reference = GridReference(WeakReference(view), cell)
+        gridReferences[parent] = reference
+        if (cell == previous?.cell) return
+        // Some folder views lay out before the first 1×1 icon on this page.
+        parent.post {
+            if (gridReferences[parent] !== reference) return@post
+            for (folder in containers.keys.weakSnapshot()) {
+                if (folder.parent === parent && folder.isAttachedToWindow) runCatching { updateContainer(folder) }
+            }
+        }
     }
 
     private fun fitCell(view: View, bounds: RectF): Float {
@@ -231,11 +270,11 @@ internal object LauncherIconSize {
                     val value = param.args[0] as Float
                     if (horizontal) {
                         scale.nativeX = value
-                        scale.appliedX = value * scale.ratioX
+                        scale.appliedX = value * scale.ratio
                         param.args[0] = scale.appliedX
                     } else {
                         scale.nativeY = value
-                        scale.appliedY = value * scale.ratioY
+                        scale.appliedY = value * scale.ratio
                         param.args[0] = scale.appliedY
                     }
                 }
@@ -355,8 +394,11 @@ internal object LauncherIconSize {
                     getIconBounds.invoke(view, iconBounds)
                     if (iconBounds.isEmpty) return
                     val maximum = fitCell(view, RectF(iconBounds))
-                    val dock = if (maximum > 1f) DockMaterial.containingDock(view) else null
-                    val limit = if (dock == null) maximum else DockMaterial.limitIconScale(dock, view, iconBounds, maximum)
+                    val inWorkspace = display.getInt(view) == workspace
+                    val dock = if (inWorkspace || maximum > 1f) DockMaterial.containingDock(view) else null
+                    val limit = if (dock == null || maximum <= 1f) maximum
+                        else DockMaterial.limitIconScale(dock, view, iconBounds, maximum)
+                    if (inWorkspace && dock == null) rememberGridCell(view, iconBounds, maximum)
                     geometry = IconGeometry(Rect(iconBounds), minOf(normalScale, limit), minOf(enlargedScale, limit))
                     iconGeometries[view] = geometry
                 }

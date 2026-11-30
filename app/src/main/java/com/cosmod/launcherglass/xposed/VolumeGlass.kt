@@ -181,6 +181,7 @@ internal object VolumeGlass {
     private var legacyBlur:LegacyBlur?=null
     private var platformBlur: PlatformBlur? = null
     private var radiusDp=14
+    private var blurSettings = KyantGlassEngine.optics(GlassSurface.VOLUME).blur
     private var liquid=true
     private var opacity=18
     private var brightness=0
@@ -210,7 +211,11 @@ internal object VolumeGlass {
 
     fun configure(active:Boolean,prefs:Bundle,loader:ClassLoader?){
         enabled = active
-        radiusDp=prefs.getInt("volume_glass_blur",14).coerceIn(0,32)
+        val nextRadius = prefs.getInt("volume_glass_blur",14).coerceIn(0,32)
+        val nextBlur = KyantGlassEngine.optics(GlassSurface.VOLUME).blur
+        val blurChanged = nextRadius != radiusDp || nextBlur != blurSettings
+        radiusDp = nextRadius
+        blurSettings = nextBlur
         brightness=prefs.getInt("volume_glass_brightness",0).coerceIn(-100,100)
         rimStrength=prefs.getInt("volume_glass_rim",100).coerceIn(0,200)
         heightPercent=prefs.getInt("volume_glass_height",100).coerceIn(60,160)
@@ -250,8 +255,8 @@ internal object VolumeGlass {
         if(hooks.isNotEmpty()){
             targets.strongSnapshot().forEach { (view, plate) ->
                 if (!liquid) AlertBackdrop.forgetVolume(view)
-                runCatching { platformBlur?.refresh(plate) }
-                view.invalidate()
+                if (blurChanged) runCatching { platformBlur?.refresh(plate) }
+                if (view.isAttachedToWindow) view.invalidate()
             }
             return
         }

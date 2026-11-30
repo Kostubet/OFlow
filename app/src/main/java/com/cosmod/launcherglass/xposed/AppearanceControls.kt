@@ -12,49 +12,161 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.View
+import android.view.ViewTreeObserver
 import android.view.animation.PathInterpolator
+import android.widget.ProgressBar
+import android.widget.SeekBar
 import androidx.core.view.doOnLayout
 import com.cosmod.launcherglass.ui.DesktopAppearance.Mode
+import com.cosmod.launcherglass.util.DarkIconPlate
 import com.cosmod.launcherglass.util.PreviewIcons
+import java.lang.reflect.Proxy
+
+internal class AppearanceViewFactory(type: Class<*>, private val attribute: String, private val style: String) {
+    private val constructor = type.constructors.firstOrNull { it.parameterTypes.contentEquals(arrayOf(Context::class.java)) }
+        ?: type.constructors.firstOrNull {
+            it.parameterTypes.contentEquals(arrayOf(Context::class.java, AttributeSet::class.java))
+        }
+        ?: type.getConstructor(Context::class.java, AttributeSet::class.java, Integer.TYPE, Integer.TYPE)
+
+    fun create(context: Context): View = when (constructor.parameterCount) {
+        1 -> constructor.newInstance(context) as View
+        2 -> constructor.newInstance(context, null) as View
+        else -> {
+            val attr = context.resources.getIdentifier(attribute, "attr", context.packageName)
+            val styleRes = context.resources.getIdentifier(style, "style", context.packageName)
+            constructor.newInstance(context, null, attr, styleRes) as View
+        }
+    }
+}
+
+private fun View.observeAppearanceFrame(update: () -> Unit) {
+    val observer = ViewTreeObserver.OnPreDrawListener {
+        if (isShown && isEnabled) update()
+        true
+    }
+    addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+        override fun onViewAttachedToWindow(view: View) = view.viewTreeObserver.addOnPreDrawListener(observer)
+        override fun onViewDetachedFromWindow(view: View) = view.viewTreeObserver.removeOnPreDrawListener(observer)
+    })
+    if (isAttachedToWindow) viewTreeObserver.addOnPreDrawListener(observer)
+}
+
+internal class AppearanceSeekContract(private val type: Class<*>) {
+    private val factory = AppearanceViewFactory(type, "couiSeekBarStyle", "COUISeekBar")
+    private val start = type.methods.firstOrNull { it.name == "getProgressStart" && it.parameterCount == 0 }
+    private val length = type.methods.firstOrNull { it.name == "getSeekBarLength" && it.parameterCount == 0 }
+    private val listenerSetters = type.declaredMethods.filter {
+        it.name == "setOnSeekBarChangeListener" && it.parameterTypes.singleOrNull()?.isInterface == true
+    }
+    private fun progressCallback(setter: java.lang.reflect.Method) = setter.parameterTypes.single().methods.singleOrNull {
+        val args = it.parameterTypes
+        args.size == 2 && args[0].isAssignableFrom(type) && args[1] == Integer.TYPE && it.returnType == Void.TYPE
+    }
+    internal val listener = listenerSetters.firstOrNull { progressCallback(it) != null } ?: listenerSetters.firstOrNull()
+    internal val callback = listener?.let(::progressCallback)
+
+    fun create(context: Context): AppearanceSeek {
+        val view = factory.create(context) as ProgressBar
+        return AppearanceSeek(view, { track ->
+            val left = (start?.invoke(view) as? Number)?.toFloat()
+            val width = (length?.invoke(view) as? Number)?.toFloat()
+            if (left != null && width != null) track.setInputBounds(left, width)
+        }) { onChange ->
+            // Recent launchers inline and strip the listeners. Assigning their marker
+            // interface can crash on touch, so read the progress of the actual COUI View.
+            if (listener == null || callback == null) {
+                view.observeAppearanceFrame { onChange(view.progress) }
+            } else {
+                val listenerType = listener.parameterTypes.single()
+                listener.invoke(view, Proxy.newProxyInstance(listenerType.classLoader, arrayOf(listenerType)) { proxy, method, args ->
+                    when (method.name) {
+                        "hashCode" -> System.identityHashCode(proxy)
+                        "equals" -> proxy === args?.getOrNull(0)
+                        "toString" -> "CPI appearance seek listener"
+                        else -> {
+                            if (method == callback) onChange(args?.getOrNull(1) as Int)
+                            null
+                        }
+                    }
+                })
+            }
+        }
+    }
+}
+
+internal class AppearanceSeek(
+    val view: ProgressBar,
+    val syncTrackBounds: (AppearanceSpectrum) -> Unit,
+    private val observeProgress: ((Int) -> Unit) -> Unit,
+) {
+    private var lastProgress = view.progress
+    private var updating = false
+
+    fun setProgress(value: Int) {
+        updating = true
+        try {
+            view.progress = value
+            lastProgress = view.progress
+        } finally {
+            updating = false
+        }
+    }
+
+    fun onProgressChanged(onChange: (Int) -> Unit) {
+        observeProgress {
+            if (!updating && lastProgress != it) {
+                lastProgress = it
+                onChange(it)
+            }
+        }
+    }
+
+    companion object {
+        fun platform(context: Context): AppearanceSeek {
+            val view = SeekBar(context)
+            return AppearanceSeek(view, {}) { onChange ->
+                view.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
+                    override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
+                    override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                        if (fromUser) onChange(progress)
+                    }
+                })
+            }
+        }
+    }
+}
 
 internal class AppearanceSegmentContract(loader: ClassLoader) {
     private val type = loader.loadClass("com.coui.appcompat.segmentbutton.COUISegmentButtonLayout")
-    private val constructor = type.getConstructor(Context::class.java, AttributeSet::class.java)
+    private val factory = AppearanceViewFactory(type, "couiSegmentButtonStyle", "SegmentButton")
     private val labels = type.getMethod("setSegmentButtons", Array<String>::class.java)
     private val select = type.getMethod("selectSegmentAt", Int::class.javaPrimitiveType)
     private val getSelected = type.getMethod("getSelectedSegmentPosition")
-    private val material = type.getMethod("setMaterialEffectEnabled", Boolean::class.javaPrimitiveType)
-    private val drawMaterial = type.getMethod("setIsDrawMaterialEffect", Boolean::class.javaPrimitiveType)
-    private val innerStroke = type.getMethod("setInnerShadowStrokeEnabled", Boolean::class.javaPrimitiveType)
+    private val material = type.methods.firstOrNull { it.name == "setMaterialEffectEnabled" && it.parameterCount == 1 }
+    private val drawMaterial = type.methods.firstOrNull { it.name == "setIsDrawMaterialEffect" && it.parameterCount == 1 }
+    private val innerStroke = type.methods.firstOrNull { it.name == "setInnerShadowStrokeEnabled" && it.parameterCount == 1 }
     fun create(context: Context, options: List<String>, onSelect: (Int) -> Unit): AppearanceSegment {
-        val view = constructor.newInstance(context, null) as View
+        val view = factory.create(context)
         labels.invoke(view, options.toTypedArray() as Any)
         // Within the already blurred sheet, COUI draws its own edges and
         // spotlight without an additional compositor blur surface.
-        material.invoke(view, true)
-        drawMaterial.invoke(view, true)
-        innerStroke.invoke(view, true)
+        runCatching {
+            material?.invoke(view, true)
+            drawMaterial?.invoke(view, true)
+            innerStroke?.invoke(view, true)
+        }
         // The launcher inlines its listener with a concrete cast. Observe the native
         // selection instead, preserving the segment's own drag and spring behavior.
         var previous = -1
-        val observer = android.view.ViewTreeObserver.OnPreDrawListener {
-            if (view.isShown && view.isEnabled) {
-                val selected = (getSelected.invoke(view) as Int)
-                if (selected != previous && selected in options.indices) {
-                    previous = selected
-                    onSelect(selected)
-                }
+        view.observeAppearanceFrame {
+            val selected = getSelected.invoke(view) as Int
+            if (selected != previous && selected in options.indices) {
+                previous = selected
+                onSelect(selected)
             }
-            true
         }
-        view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) {
-                v.viewTreeObserver.addOnPreDrawListener(observer)
-            }
-            override fun onViewDetachedFromWindow(v: View) {
-                v.viewTreeObserver.removeOnPreDrawListener(observer)
-            }
-        })
         return AppearanceSegment(view) { index ->
             previous = index
             view.doOnLayout { if (getSelected.invoke(view) != index) select.invoke(view, index) }
@@ -80,6 +192,7 @@ internal class AppearanceSample(context: Context, private val mode: Mode) : View
     private var selected = false
     private var sheen: LinearGradient? = null
     private var rim: LinearGradient? = null
+    private var darkGradient: LinearGradient? = null
     private var logoFilter = shadedIconGlyph(glyph, .28f)
 
     fun setWeather(icon: AppearanceWeather) {
@@ -90,10 +203,19 @@ internal class AppearanceSample(context: Context, private val mode: Mode) : View
     fun setPlate(plate: Int, glyph: Int, selected: Boolean) {
         if (this.plate == plate && this.glyph == glyph && this.selected == selected) return
         if (this.glyph != glyph) logoFilter = shadedIconGlyph(glyph, .28f)
+        val opacityChanged = Color.alpha(this.plate) != Color.alpha(plate)
         this.plate = plate
         this.glyph = glyph
         this.selected = selected
+        if (opacityChanged) updateDarkGradient()
         invalidate()
+    }
+
+    private fun updateDarkGradient() {
+        if (mode == Mode.DARK && !bounds.isEmpty && Color.alpha(plate) > 0) {
+            darkGradient = LinearGradient(0f, bounds.top, 0f, bounds.bottom,
+                DarkIconPlate.gradient(Color.alpha(plate)), null, Shader.TileMode.CLAMP)
+        } else darkGradient = null
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -102,6 +224,7 @@ internal class AppearanceSample(context: Context, private val mode: Mode) : View
         iconBounds.set(bounds)
         iconBounds.inset(density * 1.5f, density * 1.5f)
         NativeIconAppearance.iconOutline(context, mask, bounds)
+        updateDarkGradient()
         if (h > 0) {
             sheen = LinearGradient(0f, 0f, w * .65f, h.toFloat(),
                 intArrayOf(0x25ffffff, 0x00ffffff, 0x0dffffff), null, Shader.TileMode.CLAMP)
@@ -113,7 +236,13 @@ internal class AppearanceSample(context: Context, private val mode: Mode) : View
     override fun onDraw(canvas: Canvas) {
         val stock = mode == Mode.STOCK
         paint.style = Paint.Style.FILL
-        if (!stock && plate != Color.TRANSPARENT) {
+        val gradient = darkGradient
+        if (gradient != null) {
+            paint.color = Color.WHITE
+            paint.shader = gradient
+            canvas.drawPath(mask, paint)
+            paint.shader = null
+        } else if (!stock && mode != Mode.DARK && Color.alpha(plate) > 0) {
             paint.color = plate
             canvas.drawPath(mask, paint)
             paint.shader = sheen
@@ -131,7 +260,7 @@ internal class AppearanceSample(context: Context, private val mode: Mode) : View
             canvas.restoreToCount(layer)
             paint.colorFilter = null
         }
-        if (selected || (!stock && plate != Color.TRANSPARENT)) {
+        if (selected || (!stock && mode != Mode.DARK && Color.alpha(plate) > 0)) {
             paint.color = Color.WHITE
             paint.shader = if (selected) null else rim
             paint.strokeWidth = density * if (selected) 1.1f else .6f

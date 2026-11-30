@@ -446,7 +446,12 @@ object WallpaperHelper {
                 wallpaperInput=null
             }
             synchronized(softwareSnapshots){softwareSnapshots.clear()}
-            loader.execute { GpuWallpaperBlur.close() }
+            loader.execute {
+                liveBackdrops = null
+                liveBackdropRevision = -1L
+                liveAuxiliaryFrame = 0
+                GpuWallpaperBlur.close()
+            }
         }
         processingActive=active
 
@@ -928,7 +933,7 @@ object WallpaperHelper {
 
             var blurred = try {
 
-                GlassBlur.bitmap(input,actualRadius,KyantGlassEngine.optics(0).blur.opacity)
+                GlassBlur.bitmap(input, actualRadius, PrefsHelper.iconWallpaperBlurOpacity)
 
             } finally {
 
@@ -995,8 +1000,12 @@ object WallpaperHelper {
             if(full!=null)return full
         }
 
-        val captureRevision=synchronized(this){sourceRevision}
-        readSystemSnapshot(context)?.let {
+        val captureRevision = synchronized(this) {
+            systemSnapshot?.takeIf { !it.isRecycled && SystemClock.uptimeMillis() - snapshotTimeMs < 500L }
+                ?.let { return it }
+            sourceRevision
+        }
+        readSystemSnapshot(context, fresh = true)?.let {
 
             synchronized(this){
                 if(captureRevision==sourceRevision){

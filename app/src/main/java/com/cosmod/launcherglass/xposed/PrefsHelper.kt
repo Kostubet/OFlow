@@ -91,6 +91,12 @@ object PrefsHelper {
         private set
     @Volatile var desktopLightIconGlass = false
         private set
+    @Volatile var desktopClearDarkIcons = false
+        private set
+    @Volatile var desktopDarkIconStyle = false
+        private set
+    internal val iconWallpaperBlurOpacity: Int
+        get() = if (desktopDarkIconStyle && iconBackdropBlurEnabled) 100 else KyantGlassEngine.optics(0).blur.opacity
     @Volatile var desktopDimWallpaper = false
         private set
 
@@ -217,7 +223,11 @@ object PrefsHelper {
             val updatingDesktopProfile = previousAppearance != null && previousAppearance != appearance &&
                 appearance.mode != DesktopAppearance.Mode.MANUAL
             val lightIconGlass = appearance.usesLightGlass(actualSystemDark)
-            val iconPlateFinishChanged = desktopLightIconGlass != lightIconGlass
+            val clearDarkIcons = appearance.mode == DesktopAppearance.Mode.CLEAR && !lightIconGlass
+            val darkIconStyle = appearance.mode == DesktopAppearance.Mode.DARK
+            val darkBackdropChanged = desktopDarkIconStyle != darkIconStyle
+            val iconPlateFinishChanged = desktopLightIconGlass != lightIconGlass ||
+                desktopClearDarkIcons != clearDarkIcons || darkBackdropChanged
             val bundle = if (appearance.mode == DesktopAppearance.Mode.MANUAL) stored else Bundle(stored)
             DesktopAppearance.apply(bundle, appearance, actualSystemDark)
 
@@ -373,6 +383,8 @@ object PrefsHelper {
             gpuEffects=newGpuEffects
             bgOpacity = newBgOpacity
             desktopLightIconGlass = lightIconGlass
+            desktopClearDarkIcons = clearDarkIcons
+            desktopDarkIconStyle = darkIconStyle
             blurEnabled = newBlurEnabled
             iconBackdropBlurEnabled = newIconBlurEnabled
             colorDepthBits=newColorDepth
@@ -419,7 +431,7 @@ object PrefsHelper {
             if (!NeutralBackdrop.onSettingsChanged() && (blurEnabledChanged || blurRadiusChanged ||
                 performanceChanged || blurStyleChanged || qualityChanged || vibrancyChanged ||
                 processingDepthChanged || backendChanged || folderChanged || folderEnabledChanged ||
-                shadowToneChanged || photoSourceChanged || masterChanged || glassEngineChanged)) {
+                shadowToneChanged || photoSourceChanged || masterChanged || glassEngineChanged || darkBackdropChanged)) {
                 if (updatingDesktopProfile && !masterChanged && !performanceChanged && !backendChanged) {
                     WallpaperHelper.invalidateForAppearance()
                 } else {

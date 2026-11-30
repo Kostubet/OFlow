@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import de.robv.android.xposed.XposedHelpers
 import com.cosmod.launcherglass.util.GlassLogger
+import com.cosmod.launcherglass.util.DarkIconPlate
 
 /** UI-thread cache: moving wallpaper changes a shader matrix, not icon layers. */
 object IconMaterialRenderer {
@@ -19,7 +20,7 @@ object IconMaterialRenderer {
         val width: Int, val height: Int,
         val color: Int, val opacity: Int, val hideGlyph: Boolean, val blurred: Boolean,
         val gradient: Int, val stroke: Int, val glyphStroke: Int, val glyphStrokeWidth: Int, val glyphStrokeBrightness: Int,
-        val depthBits:Int,val depthStage:Int
+        val depthBits:Int,val depthStage:Int,val darkIconFace:Boolean
     )
 
     private class Material(val overlay: Bitmap, val foreground:Bitmap?,val mask: BitmapShader?,val rounding:Float,val maskImage:Bitmap) {
@@ -446,45 +447,53 @@ object IconMaterialRenderer {
         val width = bounds.width()
         val height = bounds.height()
         if (width <= 0 || height <= 0) return
-        val folderSample = style.folderBackdrop && binding?.foreign == false && PrefsHelper.gpuEffects &&
+        val darkFace = style.darkIconFace
+        val blurOpacity = style.engineOptics.blur.opacity
+        val sampleEnabled = !darkFace || style.radius > 0 && blurOpacity > 0 && tintAlpha > 0
+        val folderSample = sampleEnabled && style.folderBackdrop && binding?.foreign == false && PrefsHelper.gpuEffects &&
             canvas.isHardwareAccelerated && android.os.Build.VERSION.SDK_INT >= 33
         val trackPosition = binding?.foreign == false && canvas.isHardwareAccelerated && PrefsHelper.gpuEffects
         // The stock drawer already composites its background. Blend the masked
         // icon plate over it without sampling through another compositor layer.
         val drawerPlate = drawer && PrefsHelper.iconBackdropBlurEnabled && !style.folderBackdrop
-        val hasWallpaper = wallpaper != null && (source != null || trackPosition) && !style.folderBackdrop
+        val hasWallpaper = sampleEnabled && wallpaper != null && (source != null || trackPosition) && !style.folderBackdrop
         val blurred = drawerPlate || folderSample || hasWallpaper
+        val darkPlate = if (darkFace) DarkIconPlate.layers(tintAlpha,
+            if (!drawerPlate && (folderSample || hasWallpaper)) blurOpacity else 0) else null
         val surfaceTint=SurfaceTints.get(style.surfaceScope)
         val key = Key(mask, mask.generationId, glyph, glyph.generationId, glyphTint, width, height, surfaceTint?.color ?: color,
-            surfaceTint?.let {it.opacity*255/100} ?: tintAlpha, hideGlyph, blurred,
+            darkPlate?.tintAlpha ?: surfaceTint?.let {it.opacity*255/100} ?: tintAlpha, hideGlyph, blurred,
             if(volume)style.volumeOpacity ?: PrefsHelper.gradientOpacity else 0,
             style.rimOpacity ?: if (!hideGlyph && PrefsHelper.iconStroke) PrefsHelper.strokeOpacity else 0,
             if (PrefsHelper.glyphStroke) PrefsHelper.glyphStrokeOpacity else 0,
             if (PrefsHelper.glyphStroke) PrefsHelper.glyphStrokeWidth else 0,
-            if (PrefsHelper.glyphStroke) PrefsHelper.glyphStrokeBrightness else 0,PrefsHelper.colorDepthBits,PrefsHelper.colorDepthStage)
+            if (PrefsHelper.glyphStroke) PrefsHelper.glyphStrokeBrightness else 0,PrefsHelper.colorDepthBits,PrefsHelper.colorDepthStage,darkFace)
         if(!drawer && !PrefsHelper.gpuEffects && canvas.isHardwareAccelerated){
             var frame=cpuFrames.get(key)
             if(frame==null){frame=CpuFrame();cpuFrames.put(key,frame)}
             if(binding?.foreign==true)frame.bitmap?.let {canvas.drawBitmap(it,null,bounds,outputPaint);return}
-            var footprint=source
-            if(binding!=null && wallpaper!=null && !binding.foreign){
+            val sampleWallpaper = wallpaper.takeIf { sampleEnabled && !style.folderBackdrop }
+            var footprint = source.takeIf { sampleWallpaper != null }
+            if(binding!=null && sampleWallpaper!=null && !binding.foreign){
                 val world=Matrix()
                 try {
                     XposedHelpers.callMethod(binding.view,"transformMatrixToGlobal",world)
                     val rect=RectF(binding.local);world.mapRect(rect)
-                    footprint=WallpaperFootprint.source(wallpaper,binding.screenW,binding.screenH,rect)
+                    footprint=WallpaperFootprint.source(sampleWallpaper,binding.screenW,binding.screenH,rect)
                 }catch(_:Throwable){}
             }
-            val changed=frame.bitmap==null || frame.wallpaper!==wallpaper || frame.source!=footprint || frame.style!=style || frame.finish!=opticalKey()
+            val finish = opticalKey()
+            val changed=frame.bitmap==null || frame.wallpaper!==sampleWallpaper || frame.source!=footprint || frame.style!=style || frame.finish!=finish
             val now=System.nanoTime()
             val fps=MiniIconRefresh.fps(PrefsHelper.liveFps,binding?.mini==true,PrefsHelper.optimizeMiniIcons)
             val remaining=frame.clock.remainingNs(now,fps)
             if(changed && (frame.bitmap==null || remaining==0L)){
                 val bitmap=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888)
-                val software=wallpaper?.let {com.cosmod.launcherglass.util.WallpaperHelper.forCanvas(it,Canvas(bitmap))}
-                draw(Canvas(bitmap),Rect(0,0,width,height),mask,glyph,color,tintAlpha,hideGlyph,software,footprint,null,volume,style,displayEdge,glyphTint,
+                val output = Canvas(bitmap)
+                val software=sampleWallpaper?.let {com.cosmod.launcherglass.util.WallpaperHelper.forSoftwareCanvas(it)}
+                draw(output,Rect(0,0,width,height),mask,glyph,color,tintAlpha,hideGlyph,software,footprint,null,volume,style,displayEdge,glyphTint,
                     buildOverlay=buildOverlay)
-                frame.bitmap=bitmap;frame.wallpaper=wallpaper;frame.source=footprint?.let(::RectF);frame.style=style;frame.finish=opticalKey();frame.clock.record(now,fps)
+                frame.bitmap=bitmap;frame.wallpaper=sampleWallpaper;frame.source=footprint?.let(::RectF);frame.style=style;frame.finish=finish;frame.clock.record(now,fps)
             }else if(changed)scheduleSampleRefresh(binding?.view,remaining)
             frame.bitmap?.let {canvas.drawBitmap(it,null,bounds,outputPaint)}
             return
@@ -492,7 +501,7 @@ object IconMaterialRenderer {
         var material = cache.get(key)
         if (material == null) {
             val overlay = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-            val maskShader = if (blurred) BitmapShader(mask, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+            val maskShader = if (blurred || darkFace) BitmapShader(mask, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
                 if(android.os.Build.VERSION.SDK_INT>=33)setFilterMode(BitmapShader.FILTER_MODE_LINEAR)
                 setLocalMatrix(Matrix().apply { setScale(width.toFloat() / mask.width, height.toFloat() / mask.height) })
             } else null
@@ -501,13 +510,18 @@ object IconMaterialRenderer {
                 // Bake permanent tint and shading once; the moving GPU shader
                 // then samples only wallpaper and alpha mask.
                 val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-                if (key.opacity > 0) {
+                if (darkFace && key.opacity > 0) {
+                    val gradient = LinearGradient(0f, 0f, 0f, height.toFloat(),
+                        DarkIconPlate.gradient(key.opacity), null, Shader.TileMode.CLAMP)
+                    paint.shader = ComposeShader(gradient, maskShader, PorterDuff.Mode.DST_IN)
+                    target.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+                } else if (key.opacity > 0) {
                     val tint = (key.opacity.coerceIn(0, 255) shl 24) or (key.color and 0x00ffffff)
                     paint.colorFilter = PorterDuffColorFilter(tint, PorterDuff.Mode.SRC_IN)
                     target.drawBitmap(mask, null, Rect(0, 0, width, height), paint)
                     paint.colorFilter = null
                 }
-                if (key.gradient > 0) {
+                if (!darkFace && key.gradient > 0) {
                     val gradient = com.cosmod.launcherglass.util.GlassVolume.shader(height.toFloat(), key.gradient)
                     paint.shader = ComposeShader(gradient, maskShader, PorterDuff.Mode.DST_IN)
                     target.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
@@ -533,6 +547,7 @@ object IconMaterialRenderer {
             val plate=depthNode?.beginRecording(width,height) ?: softwarePlate?.let(::Canvas) ?: canvas
             try {
             if (!drawerPlate && (folderSample || hasWallpaper) && material.mask != null) {
+                val sampleAlpha = darkPlate?.backdropAlpha ?: 255
                 val existing=if(binding?.foreign==true && canvas.isHardwareAccelerated)
                     foreignSampler(binding,material,width,height) else null
                 if(existing!=null){
@@ -591,8 +606,13 @@ object IconMaterialRenderer {
                             }
                         }
                     }
+                    sampler.node.setAlpha(sampleAlpha / 255f)
                     plate.drawRenderNode(liftNode(sampler,binding) ?: sampler.node)
                 }else if(wallpaper!=null && source!=null){
+                    val sampleLayer = if (sampleAlpha < 255) {
+                        plate.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(), sampleAlpha)
+                    } else 0
+                    try {
                     val nowNs=System.nanoTime()
                     val fps=MiniIconRefresh.fps(PrefsHelper.liveFps,false,false)
                     val hardware=canvas.isHardwareAccelerated
@@ -659,10 +679,13 @@ object IconMaterialRenderer {
                             bitmap.recycle()
                         }
                     }else plate.drawRect(0f,0f,width.toFloat(),height.toFloat(),material.paint)
+                    } finally {
+                        if (sampleLayer != 0) plate.restoreToCount(sampleLayer)
+                    }
                 }
             }
             plate.drawBitmap(material.overlay, 0f, 0f, outputPaint)
-            if(style.surfaceScope!=GlassSurface.WIDGETS){
+            if(style.surfaceScope!=GlassSurface.WIDGETS && !darkFace){
                 val edgeBounds=Rect(0,0,width,height)
                 EdgeLight.draw(plate,edgeBounds,mask,binding?.view,style.liquid,
                     shareRim=binding?.foreign==false,surface=style.surfaceScope,displayEdge=displayEdge,
@@ -971,7 +994,7 @@ object IconMaterialRenderer {
             try {canvas.drawRenderNode(lift.wrapper)}finally{lift.top.endRecording()}
             lift.topW=w;lift.topH=h
         }
-        lift.top.setAlpha(alpha.coerceIn(0f,1f))
+        lift.top.setAlpha((alpha * sampler.node.alpha).coerceIn(0f,1f))
         return true
     }
 

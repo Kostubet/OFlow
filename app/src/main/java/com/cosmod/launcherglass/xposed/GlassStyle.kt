@@ -38,17 +38,24 @@ data class GlassStyle(val liquid:Boolean,val width:Int,val distortion:Int,
     val newEngine:Boolean=KyantGlassEngine.enabled(surfaceScope),
     val engineOptics:com.cosmod.launcherglass.ui.GlassEngineSettings.Optics=KyantGlassEngine.optics(surfaceScope),
     val folderBackdrop:Boolean=false,val largeFolderBackdrop:Boolean=false,val useWallpaperBrightness:Boolean=false,
-    val openFolderBackdrop:Boolean=false){
+    val openFolderBackdrop:Boolean=false,
+    val darkIconFace: Boolean = false){
     val backdropFilter get()=if(useWallpaperBrightness) filter else BackdropBrightness.filter(filter,engineOptics.backdropBrightness)
 
     companion object {
         fun icons(): GlassStyle {
             val light = PrefsHelper.desktopLightIconGlass
+            val clearDark = PrefsHelper.desktopClearDarkIcons
             return GlassStyle(PrefsHelper.liquidGlass, PrefsHelper.liquidWidth, PrefsHelper.liquidDistortion,
-                PrefsHelper.blurRadius, PrefsHelper.bgOpacity, if (light) null else PrefsHelper.blurColorFilter,
-                plateColor = if (light) Color.WHITE else PrefsHelper.iconPlateColor(),
-                volumeOpacity = if (light) 0 else null, dispersion = PrefsHelper.iconDispersion,
-                useWallpaperBrightness = light)
+                PrefsHelper.blurRadius, PrefsHelper.bgOpacity,
+                if (light || clearDark || PrefsHelper.desktopDarkIconStyle) null else PrefsHelper.blurColorFilter,
+                plateColor = when {
+                    light -> Color.WHITE
+                    clearDark -> Color.BLACK
+                    else -> PrefsHelper.iconPlateColor()
+                },
+                volumeOpacity = if (light || clearDark) 0 else null, dispersion = PrefsHelper.iconDispersion,
+                useWallpaperBrightness = light || clearDark, darkIconFace = PrefsHelper.desktopDarkIconStyle)
         }
     }
 }
