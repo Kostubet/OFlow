@@ -111,7 +111,6 @@ class HookEntry : IXposedHookLoadPackage {
                                 }
                                 android.content.Intent.ACTION_USER_PRESENT -> {
                                     com.cosmod.launcherglass.util.LauncherWallpaperCapture.onUserPresent()
-                                    LauncherIconSize.onWorkspaceVisible()
                                     return
                                 }
                             }

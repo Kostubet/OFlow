@@ -1,20 +1,21 @@
 package com.cosmod.launcherglass.util
 
-import kotlin.math.abs
+import kotlin.math.roundToInt
 
 internal object LauncherGridIconScale {
-    fun baseScale(observed: Float, previouslyApplied: Float?, previousBase: Float?, explicit: Float?): Float {
-        if (explicit != null) return explicit
-        return if (observed == previouslyApplied) previousBase ?: observed else observed
+    data class Footprint(val top: Int, val size: Int) {
+        val bottom get() = top + size
     }
 
-    fun interpolate(normal: Float, enlarged: Float, progress: Float): Float =
-        normal + (enlarged - normal) * progress
+    fun pixelSize(native: Int, ratio: Float): Int = (native * ratio).roundToInt().coerceAtLeast(1)
 
-    fun reorderPivot(iconCenter: Float, nativePivot: Float, nativeScale: Float): Float {
-        // Blend into the stock pivot during a reorder bounce and return to the resting icon center.
-        val progress = (abs(nativeScale - 1f) / .08f).coerceAtMost(1f)
-        return interpolate(iconCenter, nativePivot, progress * progress * (3f - 2f * progress))
+    fun footprint(top: Int, native: Int, cellWidth: Int, cellHeight: Int, ratio: Float, gap: Float): Footprint {
+        if (ratio == 1f || native <= 0) return Footprint(top, native)
+        val limit = if (cellWidth > 0 && cellHeight > 0) {
+            fit(ratio, 1f, cellWidth, cellHeight, cellWidth / 2f, top + native / 2f, native, native, gap)
+        } else ratio
+        val size = pixelSize(native, limit)
+        return Footprint(top + (native - size) / 2, size)
     }
 
     fun fit(
@@ -30,29 +31,5 @@ internal object LauncherGridIconScale {
         if (requested <= nativeRatio || footprint <= 0f) return requested
         val available = 2f * (minOf(center, slot - center) - gap) / footprint
         return minOf(requested, maxOf(nativeRatio, available))
-    }
-
-    data class GridAxis(val start: Float, val end: Float) {
-        fun fit(requested: Float, footprint: Float): Float {
-            if (requested <= 1f || footprint <= 0f) return requested
-            return minOf(requested, maxOf(1f, (end - start) / footprint))
-        }
-
-        fun pivot(nativeStart: Float, nativeCenter: Float, scale: Float, maxOffset: Float): Float {
-            if (scale <= 1.001f) return nativeCenter
-            // Pin the leading edge to the first column or row without stretching the contents.
-            // Keep the pivot close to the footprint when the stock scale is already near 1.
-            return (nativeStart + (nativeStart - start) / (scale - 1f))
-                .coerceIn(nativeCenter - maxOffset, nativeCenter + maxOffset)
-        }
-    }
-
-    fun gridAxis(
-        slot: Int, cell: Int, iconCenter: Float, iconSize: Int, iconScale: Float, minimumInset: Float,
-    ): GridAxis {
-        val iconHalf = iconSize * iconScale / 2f
-        val startInset = maxOf(minimumInset, iconCenter - iconHalf)
-        val endInset = maxOf(minimumInset, cell - iconCenter - iconHalf)
-        return GridAxis(startInset, slot - endInset)
     }
 }

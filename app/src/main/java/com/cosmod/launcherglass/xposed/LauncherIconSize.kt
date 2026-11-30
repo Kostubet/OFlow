@@ -1,606 +1,402 @@
 package com.cosmod.launcherglass.xposed
 
-import android.animation.ValueAnimator
 import android.content.res.TypedArray
-import android.graphics.Canvas
 import android.graphics.Rect
-import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.PathInterpolator
 import com.cosmod.launcherglass.ui.DesktopAppearance
-import com.cosmod.launcherglass.util.LauncherGridIconScale
 import com.cosmod.launcherglass.util.GlassLogger
+import com.cosmod.launcherglass.util.LauncherGridIconScale
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedHelpers
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 
-/** Keep the native icon bounds and the launch target geometry in agreement. */
+/** Supply the resting size to the same launcher code that measures and animates the icon. */
 internal object LauncherIconSize {
-    private data class Size(val native:Int,val applied:Int)
-    private val sizes=WeakHashMap<View,Size>()
+    private class Size(var native: Int, var applied: Int) {
+        var morph: MorphSize? = null
+        var appliedMorph: MorphSize? = null
+        var nativeTop: Int? = null
+        var appliedTop: Int? = null
+    }
 
-    private class Scale(
-        var nativeX: Float, var nativeY: Float, var appliedX: Float, var appliedY: Float,
-        var nativePivotX: Float, var nativePivotY: Float, var pivotX: Float, var pivotY: Float,
-        var ratio: Float,
-        var reordering: Boolean,
+    private data class MorphSize(val width: Int, val height: Int, val ratio: Float, val rowHeight: Int?)
+
+    private data class GridReference(
+        val owner: WeakReference<View>, val width: Int, val height: Int,
+        val row: LauncherGridIconScale.Footprint,
     )
-    private val scales = WeakHashMap<View, Scale>()
-    private var applyingScale = false
-    private class ContainerGeometry {
-        val bounds = RectF()
-        var normal = 1f
-        var enlarged = 1f
-        var gridPivotX = 0f
-        var gridPivotY = 0f
-        var suspended = false
-    }
 
-    private val containers = WeakHashMap<View, ContainerGeometry>()
-    private data class GridCell(val width: Int, val height: Int, val bounds: Rect, val scaleLimit: Float)
-    private data class GridReference(val view: WeakReference<View>, val cell: GridCell)
-    private val gridReferences = WeakHashMap<ViewGroup, GridReference>()
-    private val workspaceViews = WeakHashMap<View, Boolean>()
-    private val labelAlpha = WeakHashMap<View, Float>()
-    private val labelViews = WeakHashMap<View, Boolean>()
-    private data class IconGeometry(val bounds: Rect, val normal: Float, val enlarged: Float)
-    private val iconGeometries = WeakHashMap<View, IconGeometry>()
-    private val resizingIcons = WeakHashMap<View, Boolean>()
-    private var scaleWorkspaceIcon: ((View, Float?, Boolean) -> Unit)? = null
-    private var updateLabel: ((View) -> Unit)? = null
+    private val sizes = WeakHashMap<View, Size>()
+    private val rows = WeakHashMap<ViewGroup, GridReference>()
+    private val labels = WeakHashMap<View, Float>()
+    private var refreshIcon: ((View) -> Unit)? = null
+    private var refreshLabel: ((View) -> Unit)? = null
+    private var refreshWorkspaceLabel: ((View) -> Unit)? = null
+    private var settings = Settings(100, false, 0, 0, 0, 0)
+    private val main by lazy { Handler(Looper.getMainLooper()) }
 
-    private fun scaleAround(
-        view: View, ratio: Float, centerX: Float, centerY: Float, nativeScale: Float? = null,
-    ) {
-        val previous = scales[view]
-        val restore = ratio == 1f
-        if (restore && previous == null) return
-        val currentX=view.scaleX
-        val currentY=view.scaleY
-        val nativeX=LauncherGridIconScale.baseScale(currentX, previous?.appliedX, previous?.nativeX, nativeScale)
-        val nativeY=LauncherGridIconScale.baseScale(currentY, previous?.appliedY, previous?.nativeY, nativeScale)
-        val rerenderingReorder = (nativeScale != null || previous?.reordering == true) &&
-            (nativeX != 1f || nativeY != 1f)
-        val nativePivotX = previous?.takeIf { view.pivotX == it.pivotX }?.nativePivotX ?: view.pivotX
-        val nativePivotY = previous?.takeIf { view.pivotY == it.pivotY }?.nativePivotY ?: view.pivotY
-        val pivotX = if (rerenderingReorder) LauncherGridIconScale.reorderPivot(centerX, nativePivotX, nativeX) else centerX
-        val pivotY = if (rerenderingReorder) LauncherGridIconScale.reorderPivot(centerY, nativePivotY, nativeY) else centerY
-        val x=nativeX*ratio
-        val y=nativeY*ratio
-        applyingScale = true
-        try {
-            if (x != currentX) view.scaleX = x
-            if (y != currentY) view.scaleY = y
-        } finally {
-            applyingScale = false
-        }
-        if (restore) {
-            if (previous != null) {
-                view.pivotX = nativePivotX
-                view.pivotY = nativePivotY
-                scales.remove(view)
-            }
-            return
-        }
-        if (view.pivotX != pivotX) view.pivotX = pivotX
-        if (view.pivotY != pivotY) view.pivotY = pivotY
-        if (previous == null) {
-            scales[view] = Scale(nativeX, nativeY, x, y, nativePivotX, nativePivotY, pivotX, pivotY, ratio, rerenderingReorder)
-        } else {
-            previous.nativeX = nativeX
-            previous.nativeY = nativeY
-            previous.appliedX = x
-            previous.appliedY = y
-            previous.nativePivotX = nativePivotX
-            previous.nativePivotY = nativePivotY
-            previous.pivotX = pivotX
-            previous.pivotY = pivotY
-            previous.ratio = ratio
-            previous.reordering = rerenderingReorder
-        }
-    }
-    private var refresh:((View)->Unit)?=null
-    private var lastPercent=percent
-    private var lastLarge = large
-    private var lastDockGeometry: List<Int> = emptyList()
+    private data class Settings(
+        val percent: Int, val large: Boolean, val dockWidth: Int, val dockHeight: Int, val dockInset: Int, val dockCorner: Int,
+    )
+
+    internal val percent get() = if (PrefsHelper.enabled) PrefsHelper.launcherIconSize else 100
     private val large get() = PrefsHelper.enabled && PrefsHelper.desktopLargeIcons
-    private val percent get()=if(PrefsHelper.enabled)PrefsHelper.launcherIconSize else 100
-    private var largeProgress = if (large) 1f else 0f
-    private var largeMotion: ValueAnimator? = null
-    private val normalScale get() = percent / 100f
-    private val enlargedScale get() = (percent * DesktopAppearance.LARGE_ICON_PERCENT / 10_000f).coerceAtMost(1.30f)
-
-    private fun updateWorkspaceSizes(rebuild: Boolean = false) {
-        for (view in containers.keys.weakSnapshot()) if (view.isAttachedToWindow) runCatching { updateContainer(view, rebuild = rebuild) }
-        val update = scaleWorkspaceIcon
-        if (update != null) for (view in workspaceViews.keys.weakSnapshot()) if (view.isAttachedToWindow) update(view, null, rebuild)
-        val showLabel = updateLabel
-        if (showLabel != null) for (view in labelViews.keys.weakSnapshot()) if (view.isAttachedToWindow) showLabel(view)
-    }
+    internal val active get() = percent != 100 || large
+    internal val workspaceRatio get() =
+        (percent * (if (large) DesktopAppearance.LARGE_ICON_PERCENT else 100) / 10_000f).coerceAtMost(1.30f)
 
     fun onSettingsChanged() {
         if (Looper.myLooper() != Looper.getMainLooper()) {
-            Handler(Looper.getMainLooper()).post(::onSettingsChanged)
+            main.post(::onSettingsChanged)
             return
         }
-        val percentChanged = percent != lastPercent
-        if (percentChanged) {
-            lastPercent = percent
-            refresh?.let { apply ->
-                for (view in synchronized(sizes) { sizes.keys.weakSnapshot() }) if (view.isAttachedToWindow) apply(view)
-            }
-            updateWorkspaceSizes(rebuild = true)
+        val next = Settings(percent, large, PrefsHelper.dockWidth, PrefsHelper.dockHeight,
+            PrefsHelper.dockInset, PrefsHelper.dockCorner)
+        if (next == settings) return
+        val refreshGeometry = active || settings.percent != 100 || settings.large
+        val refreshLabels = next.large != settings.large
+        settings = next
+        if (refreshGeometry) {
+            sizes.keys.weakSnapshot().forEach { if (it.isAttachedToWindow) refreshIcon?.invoke(it) }
+            LauncherContainerSize.refresh()
         }
-        val dockGeometry = listOf(PrefsHelper.dockWidth, PrefsHelper.dockHeight, PrefsHelper.dockInset, PrefsHelper.dockCorner)
-        if (dockGeometry != lastDockGeometry) {
-            lastDockGeometry = dockGeometry
-            if (large || percent > 100) updateWorkspaceSizes(rebuild = true)
-        }
-        if (large == lastLarge) return
-        lastLarge = large
-        largeMotion?.cancel()
-        val target = if (large) 1f else 0f
-        if (!ValueAnimator.areAnimatorsEnabled() || (workspaceViews.isEmpty() && containers.isEmpty())) {
-            largeProgress = target
-            updateWorkspaceSizes()
-            return
-        }
-        largeMotion = ValueAnimator.ofFloat(largeProgress, target).apply {
-            duration = 460L
-            interpolator = PathInterpolator(.30f, 0f, .28f, 1f)
-            addUpdateListener {
-                largeProgress = it.animatedValue as Float
-                updateWorkspaceSizes()
-            }
-            start()
+        if (refreshLabels) {
+            labels.keys.weakSnapshot().forEach { if (it.isAttachedToWindow) refreshLabel?.invoke(it) }
+            if (next.large) sizes.keys.weakSnapshot().forEach { if (it.isAttachedToWindow) refreshWorkspaceLabel?.invoke(it) }
         }
     }
 
-    fun onNativeIconReturned(view: View) {
-        if (!large && largeProgress == 0f && percent == 100 && view !in scales) return
-        if (view in containers) runCatching { updateContainer(view, rebuild = false) }
-        else scaleWorkspaceIcon?.invoke(view, null, false)
+    internal fun nativeSize(view: View): Int? = sizes[view]?.native
+
+    internal fun nativeTop(view: View): Int = sizes[view]?.nativeTop ?: view.paddingTop
+
+    internal fun row(view: View, height: Int): LauncherGridIconScale.Footprint? {
+        val parent = view.parent as? ViewGroup ?: return null
+        val reference = rows[parent] ?: return null
+        return reference.row.takeIf { reference.owner.get()?.parent === parent && reference.height == height }
     }
 
-    fun onWorkspaceVisible() {
-        if (!large && percent == 100) return
-        updateWorkspaceSizes(rebuild = true)
-        // The unlock animation may restore a RenderNode after the user-present broadcast.
-        Handler(Looper.getMainLooper()).postDelayed({ updateWorkspaceSizes(rebuild = true) }, 450L)
-    }
-
-    private const val SHORTCUT="com.android.launcher3.viewcontainer.ShortcutContainer"
-    private const val FOLDER="com.android.launcher3.folder.FolderIcon"
-    private const val FLEX_FOLDER="com.android.launcher3.folder.FlexibleFolderIcon"
-    private var shortcutType: Class<*>? = null
-
-    private fun hasScaledContainer(view: View, targets: List<Class<*>>): Boolean =
-        generateSequence(view.parent as? View) { it.parent as? View }
-            .any { parent -> targets.any { it.isInstance(parent) } }
-
-    private fun updateContainer(view: View, nativeScale: Float? = null, rebuild: Boolean = true) {
-        if (view.width <= 0 || view.height <= 0) return
-        val geometry = containers.getOrPut(view) {
-            view.addOnLayoutChangeListener { item, _, _, _, _, _, _, _, _ ->
-                runCatching { updateContainer(item) }
-            }
-            ContainerGeometry()
-        }
-        if (geometry.suspended) return
-        if (rebuild || geometry.bounds.isEmpty) {
-            if (NativeIconAccess.call(view, "isResizeFrameActive") == true) return
-            val isShortcut = shortcutType?.isInstance(view) == true
-            val method = if (isShortcut) "getBackgroundBounds" else "getItemIconBounds"
-            val native = (NativeIconAccess.call(view, method) as? Rect)?.takeUnless { it.isEmpty }
-            if (native != null) {
-                geometry.bounds.set(native)
-            } else if (!isShortcut) {
-                val fallback = NativeIconAccess.call(view, "getItemFocusOrHoverRect") as? RectF ?: return
-                if (fallback.isEmpty) return
-                geometry.bounds.set(fallback)
-            } else {
-                return
-            }
-            val bounds = geometry.bounds
-            val limit = fitCell(view, bounds)
-            val parent = view.parent as? ViewGroup
-            val reference = if (parent == null) null else gridReferences[parent]?.takeIf {
-                it.view.get()?.parent === parent
-            }?.cell
-            geometry.normal = minOf(normalScale, limit)
-            geometry.enlarged = minOf(enlargedScale, limit)
-            geometry.gridPivotX = bounds.centerX()
-            geometry.gridPivotY = bounds.centerY()
-            if (reference != null) {
-                val gap = 2f * view.resources.displayMetrics.density
-                val gridScale = minOf(maxOf(normalScale, enlargedScale), reference.scaleLimit)
-                val horizontal = LauncherGridIconScale.gridAxis(view.width, reference.width,
-                    reference.bounds.exactCenterX(), reference.bounds.width(), gridScale, gap)
-                val vertical = LauncherGridIconScale.gridAxis(view.height, reference.height,
-                    reference.bounds.exactCenterY(), reference.bounds.height(), gridScale, gap)
-                val maxScale = minOf(horizontal.fit(1.30f, bounds.width()), vertical.fit(1.30f, bounds.height()))
-                geometry.normal = minOf(normalScale, maxScale)
-                geometry.enlarged = minOf(enlargedScale, maxScale)
-                val targetScale = maxOf(geometry.normal, geometry.enlarged)
-                geometry.gridPivotX = horizontal.pivot(bounds.left, bounds.centerX(), targetScale, reference.width.toFloat())
-                geometry.gridPivotY = vertical.pivot(bounds.top, bounds.centerY(), targetScale, reference.height.toFloat())
-            }
-            val label = NativeIconAccess.call(view, if (isShortcut) "getMContainerName" else "getFolderName") as? View
-            if (label != null && labelViews.put(label, true) == null && largeProgress > 0f) updateLabel?.invoke(label)
-        }
-        val ratio = LauncherGridIconScale.interpolate(geometry.normal, geometry.enlarged, largeProgress)
-        // Keep native preview icons, the plate and the transition image proportionate.
-        val pivotX = if (ratio > 1f) geometry.gridPivotX else geometry.bounds.centerX()
-        val pivotY = if (ratio > 1f) geometry.gridPivotY else geometry.bounds.centerY()
-        scaleAround(view, ratio, pivotX, pivotY, nativeScale)
-    }
-
-    private fun rememberGridCell(view: View, bounds: Rect, scaleLimit: Float) {
+    private fun rememberRow(view: View, footprint: LauncherGridIconScale.Footprint) {
         val parent = view.parent as? ViewGroup ?: return
-        val previous = gridReferences[parent]
-        val previousView = previous?.view?.get()
-        if (previousView !== view && previousView?.parent === parent) return
-        val info = view.tag ?: return
-        if (NativeIconAccess.call(info, "getSpanX") != 1 || NativeIconAccess.call(info, "getSpanY") != 1) return
-        val cell = GridCell(view.width, view.height, Rect(bounds), scaleLimit)
-        if (cell == previous?.cell && previousView === view) return
-        val reference = GridReference(WeakReference(view), cell)
-        gridReferences[parent] = reference
-        if (cell == previous?.cell) return
-        // Some folder views lay out before the first 1×1 icon on this page.
-        parent.post {
-            if (gridReferences[parent] !== reference) return@post
-            for (folder in containers.keys.weakSnapshot()) {
-                if (folder.parent === parent && folder.isAttachedToWindow) runCatching { updateContainer(folder) }
+        val old = rows[parent]
+        val previous = old?.owner?.get()
+        if (previous !== view && previous?.parent === parent && previous.isAttachedToWindow) return
+        if (old?.row == footprint && old.width == view.width && old.height == view.height && previous === view) return
+        val reference = GridReference(WeakReference(view), view.width, view.height, footprint)
+        rows[parent] = reference
+        if (old?.row == footprint && old.width == view.width && old.height == view.height) return
+        if (active) parent.post {
+            if (rows[parent] !== reference) return@post
+            LauncherContainerSize.refresh(parent)
+            for (index in 0 until parent.childCount) {
+                val child = parent.getChildAt(index)
+                if (child in sizes && LauncherContainerSize.span(child.tag, "getSpanX", "spanX") == 2 &&
+                    LauncherContainerSize.span(child.tag, "getSpanY", "spanY") == 1) refreshIcon?.invoke(child)
             }
         }
     }
 
-    private fun fitCell(view: View, bounds: RectF): Float {
-        val gap = 2f * view.resources.displayMetrics.density
-        return LauncherGridIconScale.fit(1.30f, 1f, view.width, view.height,
-            bounds.centerX(), bounds.centerY(), bounds.width().toInt(), bounds.height().toInt(), gap)
+    internal fun updateContainerLabel(view: View?) {
+        if (view != null) refreshLabel?.invoke(view)
     }
 
-    fun install(loader:ClassLoader){
-        for ((name, horizontal) in listOf("setScaleX" to true, "setScaleY" to false)) {
-            val method = View::class.java.getMethod(name, Float::class.javaPrimitiveType!!)
-            ModuleHooks.hookMethod(method, object : XC_MethodHook() {
-                override fun beforeHookedMethod(param: MethodHookParam) {
-                    if (Looper.myLooper() != Looper.getMainLooper() || applyingScale || scales.isEmpty()) return
-                    val scale = scales[param.thisObject as View] ?: return
-                    val value = param.args[0] as Float
-                    if (horizontal) {
-                        scale.nativeX = value
-                        scale.appliedX = value * scale.ratio
-                        param.args[0] = scale.appliedX
+    fun install(loader: ClassLoader) {
+        val bubble = XposedHelpers.findClassIfExists("com.android.launcher3.BubbleTextView", loader) ?: return
+        LauncherContainerSize.install(loader)
+        runCatching { installBubbleSize(loader, bubble) }.onSuccess {
+            GlassLogger.i("LauncherIconSize", "Native icon sizing contract loaded")
+        }.onFailure {
+            GlassLogger.e("LauncherIconSize", "Launcher icon geometry contract unavailable", it)
+        }
+    }
+
+    private fun installBubbleSize(loader: ClassLoader, type: Class<*>) {
+        val int = Int::class.javaPrimitiveType!!
+        val display = type.getDeclaredField("mDisplay").apply { isAccessible = true }
+        val size = type.getDeclaredField("mIconSize").apply { isAccessible = true }
+        val icon = type.getDeclaredField("mIcon").apply { isAccessible = true }
+        val iconVisible = runCatching { type.getDeclaredField("mIsIconVisible").apply { isAccessible = true } }.getOrNull()
+        val centerVertically = runCatching { type.getDeclaredField("mCenterVertically").apply { isAccessible = true } }.getOrNull()
+        val horizontal = runCatching { type.getDeclaredField("mLayoutHorizontal").apply { isAccessible = true } }.getOrNull()
+        val workspace = XposedHelpers.getStaticIntField(type, "DISPLAY_WORKSPACE")
+        val drawer = XposedHelpers.getStaticIntField(type, "DISPLAY_ALL_APPS")
+        val update = type.getDeclaredMethod("updateIconBounds", Drawable::class.java)
+        val applyDrawable = type.getMethod("applyCompoundDrawables", Drawable::class.java)
+        val bounds = runCatching { type.getDeclaredMethod("getIconBounds", int, Rect::class.java) }.getOrNull()
+        val oplus = XposedHelpers.findClassIfExists("com.android.launcher3.OplusBubbleTextView", loader)
+        val refreshInProgress = WeakHashMap<View, Boolean>()
+        val morphSize = ThreadLocal<MorphSize>()
+        val morphBounds = runCatching {
+            loader.loadClass("com.android.common.util.IconUtils").getDeclaredMethod("getIconBoundsWhenMorphed",
+                loader.loadClass("com.android.launcher3.DeviceProfile"), int, int)
+        }.getOrNull()
+
+        fun spanX(view: View) = LauncherContainerSize.span(view.tag, "getSpanX", "spanX")
+        fun spanY(view: View) = LauncherContainerSize.span(view.tag, "getSpanY", "spanY")
+        fun isWorkspace(view: View) = display.getInt(view) == workspace && !LauncherContainerSize.isNestedIcon(view)
+        fun hasWorkspaceLabel(view: View) = isWorkspace(view) || DockMaterial.containingDock(view) != null
+
+        fun adjust(view: View, observed: Int, explicit: Boolean = false): Size? {
+            if (observed <= 0) return null
+            val surface = display.getInt(view)
+            val dock = if (surface == drawer) null else DockMaterial.containingDock(view)
+            val home = isWorkspace(view) || dock != null
+            val previous = sizes[view]
+            if (!home && surface != drawer && previous == null) return null
+            val native = if (!explicit && previous?.applied == observed) previous.native else observed
+            val state = previous ?: Size(native, native).also { sizes[view] = it }
+            state.native = native
+            val requested = when {
+                home -> workspaceRatio
+                surface == drawer -> percent / 100f
+                else -> 1f
+            }
+            val width = view.width.takeIf { it > 0 } ?: view.measuredWidth
+            val height = view.height.takeIf { it > 0 } ?: view.measuredHeight
+            val nativeTop = if (view.paddingTop == state.appliedTop) state.nativeTop ?: view.paddingTop else view.paddingTop
+            val isPositionedInRow = home && horizontal?.getBoolean(view) != true &&
+                centerVertically?.getBoolean(view) != true
+            val xSpan = if (isPositionedInRow) spanX(view) else 1
+            val ySpan = if (isPositionedInRow) spanY(view) else 1
+            val margin = if (home) view.resources.displayMetrics.density * 2f else 0f
+            val row = if (isPositionedInRow && xSpan > 1 && ySpan == 1) row(view, height) else null
+            val footprint = LauncherGridIconScale.footprint(nativeTop, native, width / xSpan, height / ySpan,
+                requested, margin)
+            var adjusted = row?.size ?: footprint.size
+            if (dock != null && adjusted > native && width > 0 && height > 0 &&
+                view.isAttachedToWindow && dock.isLaidOut) {
+                val left = (width - native) / 2
+                val bounds = Rect(left, nativeTop, left + native, nativeTop + native)
+                val limit = DockMaterial.limitIconScale(dock, view, bounds, adjusted.toFloat() / native)
+                adjusted = LauncherGridIconScale.pixelSize(native, limit)
+            }
+            state.applied = adjusted
+            state.morph = if (active && isPositionedInRow && xSpan in 1..2 && ySpan in 1..2 &&
+                (xSpan != 1 || ySpan != 1) && morphBounds != null && bounds != null) {
+                val rowHeight = if (ySpan == 1) adjusted else null
+                val previous = state.morph
+                if (previous?.width == width && previous.height == height && previous.ratio == requested &&
+                    previous.rowHeight == rowHeight) previous else MorphSize(width, height, requested, rowHeight)
+            } else null
+            if (isPositionedInRow && width > 0 && height > 0) {
+                val targetTop = if (active && ySpan == 1) {
+                    row?.top ?: (nativeTop + (native - adjusted) / 2).coerceAtLeast(0)
+                } else nativeTop
+                if (targetTop != view.paddingTop) {
+                    state.nativeTop = nativeTop
+                    state.appliedTop = targetTop
+                    if (view.isPaddingRelative) view.setPaddingRelative(view.paddingStart, targetTop, view.paddingEnd, view.paddingBottom)
+                    else view.setPadding(view.paddingLeft, targetTop, view.paddingRight, view.paddingBottom)
+                }
+                if (dock == null && xSpan == 1 && ySpan == 1 && view.isAttachedToWindow) {
+                    rememberRow(view, LauncherGridIconScale.Footprint(targetTop, adjusted))
+                }
+            }
+            return state
+        }
+
+        fun setSize(view: View): Size? {
+            val observed = size.getInt(view)
+            val result = adjust(view, observed) ?: return null
+            if (result.applied != observed) size.setInt(view, result.applied)
+            return result
+        }
+
+        fun refresh(view: View) {
+            if (refreshInProgress.put(view, true) == true) return
+            try {
+                val before = size.getInt(view)
+                val top = view.paddingTop
+                val result = setSize(view) ?: return
+                // The stock transition can replace the compound drawable with a transparent placeholder.
+                val drawable = if (iconVisible?.getBoolean(view) != false) icon.get(view) as? Drawable else null
+                val differs = drawable != null && result.morph != result.appliedMorph
+                if (drawable != null && (before != result.applied || differs)) applyDrawable.invoke(view, drawable)
+                if (before != result.applied || top != view.paddingTop || differs) {
+                    view.requestLayout()
+                    view.invalidate()
+                }
+            } finally {
+                refreshInProgress.remove(view)
+            }
+        }
+
+        if (morphBounds != null && bounds != null) {
+            ModuleHooks.hookMethod(morphBounds, object : XC_MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    val request = morphSize.get() ?: return
+                    if (param.hasThrowable()) return
+                    val columns = param.args[1] as Int
+                    val rows = param.args[2] as Int
+                    if ((columns == 1 && rows == 1) || columns !in 1..2 || rows !in 1..2) return
+                    val native = param.result as? Rect ?: return
+                    if (native.isEmpty) return
+                    val width: Int
+                    val height: Int
+                    if (columns == 2 && rows == 1 && request.rowHeight != null) {
+                        width = native.width()
+                        height = request.rowHeight
                     } else {
-                        scale.nativeY = value
-                        scale.appliedY = value * scale.ratio
-                        param.args[0] = scale.appliedY
+                        if (request.width <= 0 || request.height <= 0) return
+                        // Keep both axes proportional for the 1x2 and 2x2 morphs.
+                        val horizontal = request.width.toFloat() / native.width()
+                        val vertical = (request.height - native.top).toFloat() / native.height()
+                        val ratio = minOf(request.ratio, maxOf(1f, minOf(horizontal, vertical)))
+                        width = LauncherGridIconScale.pixelSize(native.width(), ratio)
+                        height = LauncherGridIconScale.pixelSize(native.height(), ratio)
+                    }
+                    if (native.width() != width || native.height() != height) {
+                        val left = native.left + (native.width() - width) / 2
+                        param.result = Rect(left, native.top, left + width, native.top + height)
                     }
                 }
             })
         }
-        val targets=listOf(FOLDER,FLEX_FOLDER,SHORTCUT).mapNotNull {XposedHelpers.findClassIfExists(it,loader)}
-        shortcutType = targets.firstOrNull { it.name == SHORTCUT }
-        val methods=targets.mapNotNull {type->
-            generateSequence(type) {it.superclass}.firstNotNullOfOrNull {owner->
-                owner.declaredMethods.firstOrNull { it.name == "onLayout" && it.parameterCount == 5 && !owner.name.startsWith("android.") }
-            }
-        }.toSet()
-        val resize=object:XC_MethodHook(){
+        val sizeScope = object : XC_MethodHook() {
             override fun beforeHookedMethod(param: MethodHookParam) {
-                if (param.method.name != "notifyFrameAttachedToWindow" || param.args[0] != true) return
                 val view = param.thisObject as View
-                containers[view]?.let { geometry ->
-                    scaleAround(view, 1f, view.pivotX, view.pivotY)
-                    geometry.suspended = true
-                }
+                val updatingDrawable = param.method == update
+                val state = if (updatingDrawable) setSize(view) else sizes[view]
+                if (state == null) return
+                val request = state.morph
+                if (updatingDrawable) state.appliedMorph = request
+                if (request == null) return
+                param.setObjectExtra("cpiMorphScoped", true)
+                param.setObjectExtra("cpiPriorMorphSize", morphSize.get())
+                morphSize.set(request)
             }
 
-            override fun afterHookedMethod(param:MethodHookParam){
-                val view=param.thisObject as? View ?: return
-                if (param.method.name == "notifyFrameAttachedToWindow") {
-                    if (!param.hasThrowable() && param.args[0] == true) return
-                }
-                if (param.method.name == "notifyFrameAttachedToWindow" || param.method.name == "resetState" ||
-                    param.method.name == "onFolderClose") {
-                    containers[view]?.suspended = false
-                }
-                if(param.hasThrowable())return
-                if(targets.any {it.isInstance(view)})runCatching {updateContainer(view)}
+            override fun afterHookedMethod(param: MethodHookParam) {
+                if (param.getObjectExtra("cpiMorphScoped") != true) return
+                val prior = param.getObjectExtra("cpiPriorMorphSize") as? MorphSize
+                if (prior == null) morphSize.remove() else morphSize.set(prior)
             }
         }
-        for(method in methods)ModuleHooks.hookMethod(method,resize)
-        // Ordinary folders can inherit FrameLayout.onLayout with no stock launcher override.
-        targets.firstOrNull { it.name == FOLDER }?.declaredMethods?.firstOrNull {
-            it.name == "dispatchDraw" && it.parameterTypes.contentEquals(arrayOf(Canvas::class.java))
+        ModuleHooks.hookMethod(update, sizeScope)
+        if (morphBounds != null && bounds != null) ModuleHooks.hookMethod(bounds, sizeScope)
+        listOfNotNull(type, oplus).mapNotNull { owner ->
+            owner.declaredMethods.firstOrNull {
+                it.name == "getInitIconSize" && it.returnType == int &&
+                    it.parameterTypes.contentEquals(arrayOf(TypedArray::class.java, int))
+            }
+        }.forEach { method ->
+            ModuleHooks.hookMethod(method, object : XC_MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    if (param.hasThrowable()) return
+                    val view = param.thisObject as View
+                    param.result = adjust(view, param.result as Int, explicit = true)?.applied ?: param.result
+                }
+            })
+        }
+        oplus?.declaredMethods?.firstOrNull {
+            it.name == "setIconSize" && it.parameterTypes.contentEquals(arrayOf(int))
         }?.let { method ->
             ModuleHooks.hookMethod(method, object : XC_MethodHook() {
                 override fun beforeHookedMethod(param: MethodHookParam) {
                     val view = param.thisObject as View
-                    if (containers[view]?.bounds?.isEmpty != false) runCatching { updateContainer(view) }
+                    val native = param.args[0] as Int
+                    param.args[0] = adjust(view, native, explicit = true)?.applied ?: native
                 }
             })
         }
-        targets.flatMap { target -> target.declaredMethods.filter {
-            (it.name == "resetState" && it.parameterCount == 0) ||
-                (it.name == "onFolderClose" && it.parameterTypes.contentEquals(arrayOf(Int::class.javaPrimitiveType))) ||
-                (it.name == "notifyFrameAttachedToWindow" &&
-                    it.parameterTypes.contentEquals(arrayOf(Boolean::class.javaPrimitiveType)))
-        } }.distinct().forEach { ModuleHooks.hookMethod(it, resize) }
-        targets.firstOrNull {it.name==FOLDER}?.declaredMethods?.firstOrNull {
-            it.name=="setReorderBounceScale" && it.parameterTypes.contentEquals(arrayOf(Float::class.javaPrimitiveType))
-        }?.let {method->
-            ModuleHooks.hookMethod(method,object:XC_MethodHook(){
-                override fun afterHookedMethod(param:MethodHookParam){
-                    if(!param.hasThrowable())runCatching {
-                        updateContainer(param.thisObject as View, param.args[0] as Float, rebuild = false)
-                    }
+        refreshIcon = { view ->
+            runCatching { refresh(view) }.onFailure {
+                GlassLogger.limited("LauncherIconSize", "refresh") { "Native icon refresh unavailable: ${it.message}" }
+            }
+        }
+        val refreshOnLayout = object : XC_MethodHook() {
+            override fun afterHookedMethod(param: MethodHookParam) {
+                if (param.hasThrowable()) return
+                val view = param.thisObject as View
+                refreshIcon?.invoke(view)
+                if (large && param.method.name == "onAttachedToWindow") refreshWorkspaceLabel?.invoke(view)
+            }
+        }
+        type.declaredMethods.filter {
+            (it.name == "onLayout" && it.parameterCount == 5) || (it.name == "onAttachedToWindow" && it.parameterCount == 0)
+        }.forEach { ModuleHooks.hookMethod(it, refreshOnLayout) }
+        installLabelHooks(type, ::hasWorkspaceLabel)
+    }
+
+    private fun installLabelHooks(type: Class<*>, workspaceLabel: (View) -> Boolean) {
+        val textAlpha = type.getDeclaredMethod("setTextAlpha", Float::class.javaPrimitiveType)
+        val nativeText = type.getDeclaredField("mTextAlpha").apply { isAccessible = true }
+        val labelExtension = runCatching { type.getDeclaredField("mOPlusBtvExtV2").apply { isAccessible = true } }.getOrNull()
+        val effectAlpha = runCatching {
+            labelExtension?.type?.getMethod("setTextAlphaEntryPoint", Float::class.javaPrimitiveType)
+        }.getOrNull()
+        val refreshShadow = runCatching { type.getMethod("refreshShadowLayer") }.getOrNull()
+        val refreshing = ThreadLocal<View>()
+
+        fun refreshEffects(view: View, alpha: Float) {
+            labelExtension?.get(view)?.let { effectAlpha?.invoke(it, alpha) }
+            refreshShadow?.invoke(view)
+        }
+
+        fun apply(view: View, rebind: Boolean = false) {
+            if (!type.isInstance(view)) {
+                if (large) {
+                    val original = labels.getOrPut(view) { view.alpha }
+                    if (original != 0f) view.alpha = 0f
+                } else {
+                    labels.remove(view)?.let { view.alpha = it }
+                }
+                return
+            }
+            val current = nativeText.getFloat(view)
+            if (!large && view !in labels) return
+            val wanted = labels.getOrPut(view) { current }
+            val alpha = if (large) 0f else wanted
+            if (!large) labels.remove(view)
+            if (!rebind && current == alpha) return
+            val previous = refreshing.get()
+            refreshing.set(view)
+            try {
+                textAlpha.invoke(view, alpha)
+                if (rebind || alpha == 0f || current == 0f) refreshEffects(view, alpha)
+            } finally {
+                if (previous == null) refreshing.remove() else refreshing.set(previous)
+            }
+        }
+        refreshLabel = { view -> runCatching { apply(view) } }
+        refreshWorkspaceLabel = { view -> if (workspaceLabel(view)) refreshLabel?.invoke(view) }
+        ModuleHooks.hookMethod(textAlpha, object : XC_MethodHook() {
+            override fun beforeHookedMethod(param: MethodHookParam) {
+                val view = param.thisObject as View
+                if (refreshing.get() === view || !large || !workspaceLabel(view)) return
+                labels[view] = param.args[0] as Float
+                if (large) param.args[0] = 0f
+            }
+
+            override fun afterHookedMethod(param: MethodHookParam) {
+                val view = param.thisObject as View
+                if (!param.hasThrowable() && refreshing.get() !== view && large && view in labels) {
+                    runCatching { refreshEffects(view, 0f) }
+                }
+            }
+        })
+        type.declaredMethods.firstOrNull { it.name == "setMultiNodeEnable" && it.parameterCount == 3 }?.let { method ->
+            ModuleHooks.hookMethod(method, object : XC_MethodHook() {
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    val view = param.thisObject as View
+                    if (!large || view !in labels) return
+                    param.setObjectExtra("cpiRebindLabel", true)
+                    param.setObjectExtra("cpiPriorLabel", refreshing.get())
+                    refreshing.set(view)
+                }
+
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    if (param.getObjectExtra("cpiRebindLabel") != true) return
+                    val prior = param.getObjectExtra("cpiPriorLabel") as? View
+                    if (prior == null) refreshing.remove() else refreshing.set(prior)
+                    if (!param.hasThrowable()) runCatching { apply(param.thisObject as View, rebind = true) }
                 }
             })
         }
-        val type=XposedHelpers.findClassIfExists("com.android.launcher3.BubbleTextView",loader) ?: return
-        runCatching {
-            val display=type.getDeclaredField("mDisplay").apply {isAccessible=true}
-            val size=type.getDeclaredField("mIconSize").apply {isAccessible=true}
-            val icon=type.getDeclaredField("mIcon").apply {isAccessible=true}
-            val workspace=XposedHelpers.getStaticIntField(type,"DISPLAY_WORKSPACE")
-            val drawer=XposedHelpers.getStaticIntField(type,"DISPLAY_ALL_APPS")
-            val update=type.getDeclaredMethod("updateIconBounds",Drawable::class.java)
-            fun adjust(view:View,observed:Int,nativeOverride:Boolean=false):Int{
-                val surface=display.getInt(view)
-                if(surface!=drawer || observed<=0)return observed
-                return synchronized(sizes){
-                    val previous=sizes[view]
-                    val native=previous?.takeIf {!nativeOverride && it.applied==observed}?.native ?: observed
-                    val adjusted=(native*percent+50)/100
-                    if(previous==null || previous.native!=native || previous.applied!=adjusted)sizes[view]=Size(native,adjusted)
-                    adjusted
-                }
-            }
-            fun apply(view:View,nativeOverride:Boolean=false){
-                val observed=size.getInt(view)
-                val adjusted=adjust(view,observed,nativeOverride)
-                if(adjusted!=observed)size.setInt(view,adjusted)
-            }
-            val oplus=XposedHelpers.findClassIfExists("com.android.launcher3.OplusBubbleTextView",loader)
-            val textAlpha = type.getDeclaredMethod("setTextAlpha", Float::class.javaPrimitiveType)
-            val nativeText = type.getDeclaredField("mTextAlpha").apply { isAccessible = true }
-            val labelExtension = runCatching { type.getDeclaredField("mOPlusBtvExtV2").apply { isAccessible = true } }.getOrNull()
-            val setLabelEffectAlpha = runCatching {
-                labelExtension?.type?.getMethod("setTextAlphaEntryPoint", Float::class.javaPrimitiveType)
-            }.getOrNull()
-            val refreshShadow = runCatching { type.getMethod("refreshShadowLayer") }.getOrNull()
-            val refreshingLabel = ThreadLocal<View>()
-            val getIconBounds = type.getDeclaredMethod("getIconBounds", Rect::class.java)
-            val iconBounds = Rect()
-            fun isWorkspaceIcon(view: View) = display.getInt(view) == workspace || DockMaterial.containingDock(view) != null
-
-            fun resizeWorkspaceIcon(view: View, nativeScale: Float? = null, rebuild: Boolean = true) {
-                if (Looper.myLooper() != Looper.getMainLooper() || view.width == 0 || view.height == 0 || view in resizingIcons) return
-                var geometry = iconGeometries[view]
-                if (rebuild || geometry == null) {
-                    if (!isWorkspaceIcon(view) || hasScaledContainer(view, targets)) {
-                        if (geometry != null) {
-                            scaleAround(view, 1f, view.pivotX, view.pivotY)
-                            iconGeometries.remove(view)
-                            workspaceViews.remove(view)
-                            labelViews.remove(view)
-                        }
-                        return
-                    }
-                    if (NativeIconAccess.call(view, "isResizeFrameActive") == true) return
-                    iconBounds.setEmpty()
-                    getIconBounds.invoke(view, iconBounds)
-                    if (iconBounds.isEmpty) return
-                    val maximum = fitCell(view, RectF(iconBounds))
-                    val inWorkspace = display.getInt(view) == workspace
-                    val dock = if (inWorkspace || maximum > 1f) DockMaterial.containingDock(view) else null
-                    val limit = if (dock == null || maximum <= 1f) maximum
-                        else DockMaterial.limitIconScale(dock, view, iconBounds, maximum)
-                    if (inWorkspace && dock == null) rememberGridCell(view, iconBounds, maximum)
-                    geometry = IconGeometry(Rect(iconBounds), minOf(normalScale, limit), minOf(enlargedScale, limit))
-                    iconGeometries[view] = geometry
-                }
-                val ratio = LauncherGridIconScale.interpolate(geometry.normal, geometry.enlarged, largeProgress)
-                scaleAround(view, ratio, geometry.bounds.exactCenterX(), geometry.bounds.exactCenterY(), nativeScale)
-            }
-
-            scaleWorkspaceIcon = { view, native, rebuild -> runCatching { resizeWorkspaceIcon(view, native, rebuild) } }
-            val floating = XposedHelpers.findClassIfExists("com.android.launcher3.views.FloatingIconView", loader)
-            floating?.declaredMethods?.firstOrNull {
-                it.name == "getLocationBoundsForView" && java.lang.reflect.Modifier.isStatic(it.modifiers) &&
-                    it.parameterTypes.drop(1) == listOf(View::class.java, Boolean::class.javaPrimitiveType,
-                        RectF::class.java, Rect::class.java)
-            }?.let { method ->
-                ModuleHooks.hookMethod(method, object : XC_MethodHook() {
-                    override fun afterHookedMethod(param: MethodHookParam) {
-                        if (param.hasThrowable() || param.args[2] != false) return
-                        val view = param.args[1] as? View ?: return
-                        if (!type.isInstance(view) && view !in containers) return
-                        val bounds = param.args[3] as? RectF ?: return
-                        if (bounds.isEmpty) return
-                        val scale = scales[view] ?: return
-                        if (scale.nativeX <= 0f || scale.nativeY <= 0f) return
-                        // ColorOS omits View matrices when it computes the closing target.
-                        // Reapply only CPI's scale so the flying icon lands at its visible size.
-                        val extraX = (scale.appliedX / scale.nativeX - 1f) * bounds.width() / 2f
-                        val extraY = (scale.appliedY / scale.nativeY - 1f) * bounds.height() / 2f
-                        val geometry = containers[view]?.bounds
-                        if (geometry != null && !geometry.isEmpty) {
-                            bounds.offset(
-                                (geometry.centerX() - scale.pivotX) * (2f * extraX / geometry.width()),
-                                (geometry.centerY() - scale.pivotY) * (2f * extraY / geometry.height()),
-                            )
-                        }
-                        bounds.inset(-extraX, -extraY)
-                    }
-                })
-            }
-            fun trackWorkspaceIcon(view: View) {
-                if (!isWorkspaceIcon(view) || hasScaledContainer(view, targets)) return
-                labelViews[view] = true
-                workspaceViews[view] = true
-                resizeWorkspaceIcon(view, rebuild = view !in iconGeometries)
-                if (largeProgress > 0f) updateLabel?.invoke(view)
-            }
-            fun refreshLabelEffects(view: View, alpha: Float) {
-                labelExtension?.get(view)?.let { setLabelEffectAlpha?.invoke(it, alpha) }
-                refreshShadow?.invoke(view)
-            }
-
-            fun applyLabel(view: View, rebind: Boolean = false) {
-                val current = nativeText.getFloat(view)
-                val wanted = labelAlpha.getOrPut(view) { current }
-                val alpha = wanted * (1f - largeProgress)
-                if (!rebind && current == alpha) return
-                val previous = refreshingLabel.get()
-                refreshingLabel.set(view)
-                try {
-                    textAlpha.invoke(view, alpha)
-                    if (rebind || alpha == 0f || current == 0f) refreshLabelEffects(view, alpha)
-                } finally {
-                    refreshingLabel.set(previous)
-                }
-            }
-
-            ModuleHooks.hookMethod(textAlpha, object : XC_MethodHook() {
-                override fun beforeHookedMethod(param: MethodHookParam) {
-                    val view = param.thisObject as View
-                    if (refreshingLabel.get() === view) return
-                    if (view !in labelViews && (!isWorkspaceIcon(view) || hasScaledContainer(view, targets))) return
-                    val wanted = param.args[0] as Float
-                    labelViews[view] = true
-                    labelAlpha[view] = wanted
-                    param.args[0] = wanted * (1f - largeProgress)
-                }
-
-                override fun afterHookedMethod(param: MethodHookParam) {
-                    val view = param.thisObject as View
-                    if (!param.hasThrowable() && refreshingLabel.get() !== view && largeProgress > 0f &&
-                        param.args[0] == 0f && view in labelViews) {
-                        runCatching { refreshLabelEffects(view, 0f) }
-                    }
-                }
-            })
-            // ColorOS re-creates the text layer and resets its effects to full opacity.
-            type.declaredMethods.firstOrNull { it.name == "setMultiNodeEnable" && it.parameterCount == 3 }
-                ?.let { method ->
-                    ModuleHooks.hookMethod(method, object : XC_MethodHook() {
-                        override fun beforeHookedMethod(param: MethodHookParam) {
-                            val view = param.thisObject as View
-                            if (largeProgress == 0f || view !in labelViews) return
-                            param.setObjectExtra("cpiLabelRebind", true)
-                            param.setObjectExtra("cpiPreviousLabel", refreshingLabel.get())
-                            refreshingLabel.set(view)
-                        }
-
-                        override fun afterHookedMethod(param: MethodHookParam) {
-                            if (param.getObjectExtra("cpiLabelRebind") != true) return
-                            refreshingLabel.set(param.getObjectExtra("cpiPreviousLabel") as? View)
-                            if (!param.hasThrowable()) runCatching { applyLabel(param.thisObject as View, rebind = true) }
-                        }
-                    })
-                }
-            updateLabel = { view -> runCatching { applyLabel(view) } }
-            // Adjust the stock size after the device profile and any XML override have been resolved.
-            val initialize=object:XC_MethodHook(){
-                override fun afterHookedMethod(param:MethodHookParam){
-                    if(!param.hasThrowable())param.result=adjust(param.thisObject as View,param.result as Int)
-                }
-            }
-            val initializers=listOfNotNull(type,oplus).mapNotNull {owner->
-                owner.declaredMethods.firstOrNull {
-                    it.name=="getInitIconSize" && it.returnType==Int::class.javaPrimitiveType &&
-                        it.parameterTypes.contentEquals(arrayOf(TypedArray::class.java,Int::class.javaPrimitiveType))
-                }
-            }
-            initializers.forEach {ModuleHooks.hookMethod(it,initialize)}
-            if(initializers.isEmpty())ModuleHooks.hookAllConstructors(type,object:XC_MethodHook(){
-                override fun afterHookedMethod(param:MethodHookParam){
-                    if(!param.hasThrowable())apply(param.thisObject as View)
-                }
-            })
-            type.declaredMethods.firstOrNull { it.name == "onAttachedToWindow" && it.parameterCount == 0 }
-                ?.let { method ->
-                    ModuleHooks.hookMethod(method, object : XC_MethodHook() {
-                        override fun afterHookedMethod(param: MethodHookParam) {
-                            if (!param.hasThrowable()) runCatching { trackWorkspaceIcon(param.thisObject as View) }
-                        }
-                    })
-                }
-            ModuleHooks.hookMethod(update,object:XC_MethodHook(){
-                override fun beforeHookedMethod(param:MethodHookParam){apply(param.thisObject as View)}
-                override fun afterHookedMethod(param: MethodHookParam) {
-                    if (!param.hasThrowable()) runCatching { trackWorkspaceIcon(param.thisObject as View) }
-                }
-            })
-            // This native method resets both View scale axes after setIcon updates its bounds.
-            oplus?.declaredMethods?.firstOrNull {
-                it.name == "resetViewProperties" && it.parameterTypes.contentEquals(arrayOf(Drawable::class.java))
-            }?.let { method ->
-                ModuleHooks.hookMethod(method, object : XC_MethodHook() {
-                    override fun afterHookedMethod(param: MethodHookParam) {
-                        if (!param.hasThrowable()) scaleWorkspaceIcon?.invoke(param.thisObject as View, null, false)
-                    }
-                })
-            }
-            oplus?.declaredMethods?.firstOrNull {
-                it.name=="setIconSize" && it.parameterTypes.contentEquals(arrayOf(Int::class.javaPrimitiveType))
-            }?.let {method->
-                ModuleHooks.hookMethod(method,object:XC_MethodHook(){
-                    override fun beforeHookedMethod(param: MethodHookParam) {
-                        param.args[0] = adjust(param.thisObject as View, param.args[0] as Int, nativeOverride = true)
-                    }
-                })
-            }
-            // This firmware can reset icon view properties without updating the drawable bounds.
-            val nativeGeometryChanged = object : XC_MethodHook() {
-                override fun beforeHookedMethod(param: MethodHookParam) {
-                    if (param.method.name != "notifyFrameAttachedToWindow" || param.args[0] != true) return
-                    val view = param.thisObject as View
-                    if (view !in iconGeometries) return
-                    scaleAround(view, 1f, view.pivotX, view.pivotY)
-                    resizingIcons[view] = true
-                }
-
-                override fun afterHookedMethod(param: MethodHookParam) {
-                    val view = param.thisObject as View
-                    if (param.method.name == "notifyFrameAttachedToWindow") {
-                        if (!param.hasThrowable() && param.args[0] == true) return
-                    }
-                    if (param.method.name == "notifyFrameAttachedToWindow" || param.method.name == "resetState") {
-                        resizingIcons.remove(view)
-                    }
-                    if (param.hasThrowable()) return
-                    val bounce = if (param.method.name == "setReorderBounceScale") param.args[0] as Float else null
-                    scaleWorkspaceIcon?.invoke(view, bounce, bounce == null)
-                }
-            }
-            type.declaredMethods.filter {
-                (it.name == "setReorderBounceScale" && it.parameterTypes.contentEquals(arrayOf(Float::class.javaPrimitiveType))) ||
-                    (it.name == "resetState" && it.parameterCount == 0) ||
-                    (it.name == "onLayout" && it.parameterCount == 5) ||
-                    (it.name == "notifyFrameAttachedToWindow" && it.parameterTypes.contentEquals(arrayOf(Boolean::class.javaPrimitiveType)))
-            }.forEach { ModuleHooks.hookMethod(it, nativeGeometryChanged) }
-            oplus?.declaredMethods?.firstOrNull { it.name == "setIconToVisibleForFadeInAnimImpl" && it.parameterCount == 1 }
-                ?.let { ModuleHooks.hookMethod(it, nativeGeometryChanged) }
-            refresh={view->
-                runCatching {
-                    apply(view)
-                    val drawable=icon.get(view) as? Drawable
-                    if(drawable!=null)XposedHelpers.callMethod(view,"applyCompoundDrawables",drawable)
-                    view.requestLayout()
-                    view.invalidate()
-                }.onFailure {GlassLogger.limited("LauncherIconSize","refresh"){"Native icon size refresh unavailable: $it"}}
-            }
-        }.onFailure {GlassLogger.e("LauncherIconSize","Launcher icon geometry hooks unavailable",it)}
     }
 }

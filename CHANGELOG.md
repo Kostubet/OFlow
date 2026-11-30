@@ -1,8 +1,15 @@
-# CPI Kostubet Edition 0.3.5
+# CPI Kostubet Edition 0.3.6
 
 [Русский](#русский) · [English](#english)
 
 ## Русский
+
+### Сборка 496
+
+- Штатные анимации рабочего стола и дока используют выбранный размер иконок при перетаскивании, долгом нажатии, редактировании и разблокировке.
+- Высота растянутых папок и ярлыков рассчитывается по тому же ряду сетки, что и высота обычных элементов. Ширина по-прежнему задаётся выбранным количеством ячеек.
+- Меню приложений использует общий рендерер оформления. При повреждённом слое логотипа он восстанавливается из исходной иконки.
+- В «Категориях» жидкое стекло заменяет штатную подложку в той же области отрисовки.
 
 ### Сборка 495
 
@@ -494,6 +501,13 @@
 - Основная конфигурация разработки — **OnePlus 13, ColorOS 17**. Набор системных эффектов зависит от версии System UI и лаунчера. Стекло обеих шторок рассчитано на ColorOS 17. Для его работы включите **System UI** в области LSPosed, а для стекла иконок выберите **Flux** в ColorOS. [Инструкция по установке](https://github.com/Kostubet/CPI-Kostubet-Edition/blob/main/INSTALL.md#русский)
 
 ## English
+
+### Build 496
+
+- The native home screen and dock animations use the selected icon size during dragging, long presses, editing, and unlock.
+- Wide folders and shortcuts use the same grid row height as regular items and preserve their selected column span.
+- The app drawer uses the shared icon renderer and recovers missing glyphs from the original icon artwork.
+- Category glass replaces the native category background in the same drawing area.
 
 ### Build 495
 

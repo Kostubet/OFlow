@@ -52,15 +52,12 @@ internal object DrawerGlass {
         val crop = RectF()
         val sampleMatrix = Matrix()
         val silhouette = Path()
-        val nativeClip = Path()
         var lens: LiquidGlassShader? = null
         val appliedCrop = RectF()
         var image: Bitmap? = null
         var imageShader: Shader? = null
         var corner = -1f
         var smooth = false
-        var nativeInset = Float.NaN
-        var nativeTop = Float.NaN
         val outline = Outline()
         val outlineRect = Rect()
     }
@@ -133,43 +130,48 @@ internal object DrawerGlass {
                 runCatching { dimensions.getDeclaredMethod("getCategoryBgRadius", Resources::class.java) }.getOrNull(),
             )
             val draw = category.getDeclaredMethod("onDraw", Canvas::class.java)
-            XposedBridge.hookMethod(draw, object : XC_MethodHook() {
-                override fun afterHookedMethod(param: MethodHookParam) {
-                    val style = categoryStyle ?: return
-                    val canvas = param.args[0] as Canvas
-                    if (param.hasThrowable() || !canvas.isHardwareAccelerated) return
-                    val view = param.thisObject as View
-                    runCatching { drawCategory(canvas, view, access, style) }.onFailure {
-                        GlassLogger.limited(TAG, "category-draw") { "Using stock category background: ${it.message}" }
-                    }
-                }
-            })
-            val nativeDraw = runCatching {
-                access.blurDrawable?.type?.getDeclaredMethod("draw", Canvas::class.java)
-            }.getOrNull()
-            if (nativeDraw != null) XposedBridge.hookMethod(nativeDraw, object : XC_MethodHook() {
+            val nativeDraw = object : XC_MethodHook() {
                 override fun beforeHookedMethod(param: MethodHookParam) {
-                    if (!categoriesEnabled) return
+                    val style = categoryStyle ?: return
                     val drawable = param.thisObject as Drawable
                     val view = drawable.callback as? View ?: return
                     if (!category.isInstance(view) || view.background !== drawable) return
-                    runCatching {
-                        val bounds = access.blurBounds?.get(view) as? Rect ?: return
-                        if (bounds.isEmpty) return
-                        val card = card(view)
-                        resolveSilhouette(card, view, access, drawable, bounds, bounds.width(), bounds.height())
-                        val left = bounds.left.toFloat()
-                        val top = bounds.top.toFloat()
-                        if (card.nativeInset != left || card.nativeTop != top) {
-                            card.nativeClip.set(card.silhouette)
-                            card.nativeClip.offset(left, top)
-                            card.nativeInset = left
-                            card.nativeTop = top
-                        }
-                        val canvas = param.args[0] as Canvas
-                        param.setObjectExtra("cpiCategoryClip", canvas.save())
-                        canvas.clipPath(card.nativeClip)
+                    val canvas = param.args[0] as Canvas
+                    if (canvas.isHardwareAccelerated && renderCard(canvas, view, access, style)) {
+                        param.result = null
                     }
+                }
+            }
+            val backgroundMethods = HashSet<Method>()
+            // BlurTransitionDrawable is abstract on current ColorOS. The installed View background
+            // supplies the concrete draw method and can differ between blur backends.
+            val update = category.getDeclaredMethod("updateBlurBackground", Boolean::class.javaPrimitiveType)
+            XposedBridge.hookMethod(update, object : XC_MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    if (param.hasThrowable()) return
+                    val view = param.thisObject as View
+                    val background = view.background ?: return
+                    runCatching {
+                        val method = background.javaClass.getMethod("draw", Canvas::class.java)
+                        if (method !in backgroundMethods) {
+                            XposedBridge.hookMethod(method, nativeDraw)
+                            backgroundMethods.add(method)
+                        }
+                    }.onFailure {
+                        GlassLogger.limited(TAG, "category-background") { "Using stock category background: ${it.message}" }
+                    }
+                }
+            })
+            XposedBridge.hookMethod(draw, object : XC_MethodHook() {
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    val view = param.thisObject as View
+                    val canvas = param.args[0] as Canvas
+                    val style = categoryStyle ?: return
+                    if (!canvas.isHardwareAccelerated || view.background != null) return
+                    if (!renderCard(canvas, view, access, style)) return
+                    // Retain the native onDraw bookkeeping, including the tablet inset.
+                    param.setObjectExtra("cpiCategoryClip", canvas.save())
+                    canvas.clipRect(0, 0, 0, 0)
                 }
 
                 override fun afterHookedMethod(param: MethodHookParam) {
@@ -194,6 +196,12 @@ internal object DrawerGlass {
             GlassLogger.limited(TAG, "category-contract") { "Stock category kept: ${it.message}" }
         }
     }
+
+    private fun renderCard(canvas: Canvas, view: View, access: CategoryContract, style: GlassStyle): Boolean =
+        runCatching { drawCategory(canvas, view, access, style) }.getOrElse {
+            GlassLogger.limited(TAG, "category-draw") { "Using stock category background: ${it.message}" }
+            false
+        }
 
     private fun drawCategory(canvas: Canvas, view: View, access: CategoryContract, style: GlassStyle): Boolean {
         if (view.width <= 0 || view.height <= 0 || !view.isAttachedToWindow) return false
@@ -250,12 +258,11 @@ internal object DrawerGlass {
         }
         if (!reportedCategory) {
             reportedCategory = true
-            GlassLogger.i(TAG, "Category lens composited over native drawer material")
+            GlassLogger.i(TAG, "Category lens rendered as the card background")
         }
         val saved = canvas.save()
         try {
             canvas.translate(inset, localTop)
-            paint.alpha = 198
             canvas.drawPath(card.silhouette, paint)
             if (style.opacity > 0) {
                 val night = view.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
@@ -301,7 +308,6 @@ internal object DrawerGlass {
             )
             if (card.silhouette.isEmpty) card.silhouette.addRoundRect(bounds, corner, corner, Path.Direction.CW)
             card.appliedCrop.setEmpty()
-            card.nativeInset = Float.NaN
             card.corner = corner
             card.smooth = smooth
         }

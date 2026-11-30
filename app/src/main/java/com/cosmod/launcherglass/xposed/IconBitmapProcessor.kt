@@ -109,9 +109,29 @@ object IconBitmapProcessor {
     }
 
     internal fun drawerLayers(src: Bitmap, opacity: Int, classic: Boolean, layered: Boolean): ProcessedIcon? =
-        processIcon(src, opacity, classic && !layered, layered)
+        processIcon(src, opacity, classic && !layered, layered, fallbackToClassic = true)
 
-    private fun processIcon(src: Bitmap, bgOpacity: Int, classic: Boolean = false, layered: Boolean = false): ProcessedIcon? {
+    internal fun hasDistinctGlyph(glyph: Bitmap, plate: Bitmap): Boolean {
+        var glyphSamples = 0
+        var plateSamples = 0
+        var uncoveredPlate = 0
+        // A small normalized grid also compares native layers with different bitmap densities.
+        for (y in 1..12) for (x in 1..12) {
+            val logoAlpha = glyph.getPixel(x * glyph.width / 13, y * glyph.height / 13) ushr 24
+            val plateAlpha = plate.getPixel(x * plate.width / 13, y * plate.height / 13) ushr 24
+            if (logoAlpha >= 32) glyphSamples++
+            if (plateAlpha >= 128) {
+                plateSamples++
+                if (logoAlpha < 32) uncoveredPlate++
+            }
+        }
+        return glyphSamples > 0 && plateSamples > 0 && uncoveredPlate * 20 >= plateSamples
+    }
+
+    private fun processIcon(
+        src: Bitmap, bgOpacity: Int, classic: Boolean = false, layered: Boolean = false,
+        fallbackToClassic: Boolean = false,
+    ): ProcessedIcon? {
         if (src.isRecycled) return null
         val width = src.width
         val height = src.height
@@ -148,6 +168,8 @@ object IconBitmapProcessor {
 
         if (classic) classicLayers(pixels, width, height)?.let { return it }
 
+        fun fallback() = if (fallbackToClassic && !classic) classicLayers(pixels, width, height) else null
+
         // 1. Find dominant opaque color (the background squircle plate)
         val buckets = IntArray(32768)
         var opaqueCount = 0
@@ -175,7 +197,7 @@ object IconBitmapProcessor {
                 }
             }
         }
-        if (opaqueCount < if(layered)8 else 50) return null
+        if (opaqueCount < if(layered)8 else 50) return fallback()
         var maxBucketCount = 0
         var topKey = -1
         for (i in buckets.indices) {
@@ -185,7 +207,7 @@ object IconBitmapProcessor {
             }
         }
         val topRatio = maxBucketCount.toFloat() / opaqueCount
-        if (topRatio < 0.10f || topKey < 0) return null
+        if (topRatio < 0.10f || topKey < 0) return fallback()
         var sumR = 0L
         var sumG = 0L
         var sumB = 0L
@@ -204,7 +226,7 @@ object IconBitmapProcessor {
                 matchCount++
             }
         }
-        if (matchCount == 0) return null
+        if (matchCount == 0) return fallback()
         val bgR = (sumR / matchCount).toInt()
         val bgG = (sumG / matchCount).toInt()
         val bgB = (sumB / matchCount).toInt()
@@ -234,7 +256,7 @@ object IconBitmapProcessor {
             }
         }
 
-        if (maxDist < 25.0) return null
+        if (maxDist < 25.0) return fallback()
 
         val bgThreshold = max(16.0, maxDist * 0.08)
         val glyphPixels = IntArray(pixels.size)
@@ -299,7 +321,7 @@ object IconBitmapProcessor {
             )
         } catch (t: Throwable) {
             GlassLogger.e("IconProcessor", "Failed to create output bitmaps", t)
-            return null
+            return fallback()
         }
     }
 }

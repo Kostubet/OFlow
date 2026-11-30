@@ -28,6 +28,7 @@ internal object DesktopAppearanceTransition {
     private val curve = PathInterpolator(.25f, .10f, .22f, 1f)
     private val visualKeys = setOf(
         DesktopAppearance.MODE, DesktopAppearance.THEME, DesktopAppearance.COLOR_SOURCE, DesktopAppearance.FROSTED_BACKDROP,
+        DesktopAppearance.LARGE_ICONS,
     )
     private var active: Frame? = null
     private var copyPending = false

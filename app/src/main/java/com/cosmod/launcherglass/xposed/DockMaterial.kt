@@ -324,7 +324,7 @@ internal object DockMaterial {
     fun limitIconScale(dock: ViewGroup, icon: View, local: Rect, desired: Float): Float {
         if (desired <= 1f) return desired
         val plate = Rect()
-        footprint(dock, plate)
+        footprint(dock, plate, resting = true)
         if (plate.isEmpty) return 1f
         val bounds = Rect(local)
         dock.offsetDescendantRectToMyCoords(icon, bounds)
@@ -352,14 +352,19 @@ internal object DockMaterial {
         return lower
     }
 
-    private fun footprint(view:ViewGroup,union:Rect) {
+    private fun footprint(view:ViewGroup,union:Rect,resting:Boolean=false) {
         union.setEmpty()
         fun include(child:View){
             // Launcher cells include empty gutters and label space. Enclose the visible
             // top drawable instead, otherwise a four-icon dock spans the whole screen.
             val drawable=(child as? android.widget.TextView)?.compoundDrawables?.getOrNull(1)
             val size=drawable?.bounds
-            val rect=if(size!=null && size.width()>0 && size.height()>0){
+            val nativeSize=if(resting) LauncherIconSize.nativeSize(child) else null
+            val rect=if(nativeSize!=null){
+                val left=(child.width-nativeSize)/2
+                val top=LauncherIconSize.nativeTop(child)
+                Rect(left,top,left+nativeSize,top+nativeSize)
+            }else if(size!=null && size.width()>0 && size.height()>0){
                 val left=(child.width-size.width())/2
                 Rect(left,child.paddingTop,left+size.width(),child.paddingTop+size.height())
             }else Rect(child.paddingLeft,child.paddingTop,child.width-child.paddingRight,child.height-child.paddingBottom)
