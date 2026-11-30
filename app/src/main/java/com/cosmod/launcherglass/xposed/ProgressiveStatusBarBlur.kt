@@ -108,16 +108,17 @@ internal object ProgressiveStatusBarBlur {
                 viewRoot.getDeclaredMethod("dispatchBlurRegions", regions, Long::class.javaPrimitiveType),
                 object : XC_MethodHook() {
                     override fun beforeHookedMethod(param: MethodHookParam) {
-                        if (profile == null || getView.invoke(param.thisObject) !is BlurLayer) return
+                        if (profile == null) return
+                        val layer = getView.invoke(param.thisObject) as? BlurLayer ?: return
                         runCatching {
                             val surface = getSurface.invoke(param.thisObject) as SurfaceControl
-                            if (surface.isValid) {
-                                SurfaceControl.Transaction().use { transaction ->
-                                    setRegions.invoke(transaction, surface, param.args[0])
-                                    transaction.apply()
-                                }
+                            if (!surface.isValid) return
+                            SurfaceControl.Transaction().use { transaction ->
+                                setRegions.invoke(transaction, surface, param.args[0])
+                                transaction.apply()
                             }
                             param.result = null
+                            if ((param.args[0] as Array<*>).isNotEmpty()) layer.regionsSubmitted()
                         }.onFailure {
                             GlassLogger.limited(TAG, "regionDispatch") { "Status bar region delivery unavailable: $it" }
                         }
@@ -215,7 +216,7 @@ internal object ProgressiveStatusBarBlur {
                     container.addView(layer, 0, FrameLayout.LayoutParams(-1, -1))
                 }
                 window.layer.visibility = View.VISIBLE
-                if (window.layer.regionCount > 0) clearLayer?.visibility = View.VISIBLE
+                if (window.layer.isComposited) clearLayer?.visibility = View.VISIBLE
             }.onFailure {
                 unavailable = true
                 removeWindow()
@@ -311,7 +312,17 @@ internal object ProgressiveStatusBarBlur {
         private var activeRegions = 0
         private var drawBarHeight = 0
         private var dimHeight = 0
-        val regionCount get() = if (drawBarHeight > 0) activeRegions else 0
+        @Volatile var isComposited = false
+            private set
+        val regionCount get() = if (isComposited) activeRegions else 0
+
+        fun regionsSubmitted() {
+            if (isComposited) return
+            isComposited = true
+            post {
+                if (isComposited && drawBarHeight > 0 && isShown) onReady(true)
+            }
+        }
 
         init {
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
@@ -440,7 +451,10 @@ internal object ProgressiveStatusBarBlur {
             val wasVisible = drawBarHeight > 0
             drawBarHeight = nextHeight
             if (wasVisible != (nextHeight > 0)) {
-                onReady(nextHeight > 0)
+                if (nextHeight == 0) {
+                    isComposited = false
+                    onReady(false)
+                }
                 for (index in 0 until activeRegions) groups[index].setVisible(nextHeight > 0, false)
                 invalidate()
             }
