@@ -172,6 +172,7 @@ class MainActivity : AppCompatActivity() {
         BANNERS(R.string.ui_catalog_banners, R.drawable.ic_catalog_bell, 0x49A0FF, R.string.ui_catalog_keywords_banners),
         LIVE(R.string.ui_catalog_live, R.drawable.ic_catalog_island, 0x926DF5, R.string.ui_catalog_keywords_live),
         VOLUME(R.string.ui_volume_glass, R.drawable.ic_catalog_bell, 0x628EF1, R.string.ui_volume_glass_hint),
+        STATUS_BAR(R.string.status_bar_blur_title, R.drawable.ic_cpi_features, 0x628EF1, R.string.status_bar_blur_keywords),
         SHADE(R.string.shade_glass_title, R.drawable.ic_cpi_features, 0x628EF1, R.string.shade_glass_keywords),
         SIDEBAR(R.string.soft_glass_sidebar, R.drawable.ic_catalog_island, 0x926DF5, R.string.soft_glass_sidebar_hint),
         LOCKSCREEN(R.string.lock_glass_title, R.drawable.ic_catalog_lock, 0x7665EF, R.string.lock_glass_keywords),
@@ -1207,7 +1208,7 @@ class MainActivity : AppCompatActivity() {
         val groups=listOf(
             R.string.ui_catalog_launcher to listOf(Screen.ICONS,Screen.FOLDERS,Screen.PHOTO,Screen.DOCK,Screen.APP_MENU,Screen.DRAWER_FOLDERS,
                 Screen.MOTION),
-            R.string.ui_catalog_systemui to listOf(Screen.LOCKSCREEN,Screen.SHADE,Screen.SIDEBAR,Screen.LIVE,Screen.BANNERS,Screen.VOLUME),
+            R.string.ui_catalog_systemui to listOf(Screen.LOCKSCREEN,Screen.STATUS_BAR,Screen.SHADE,Screen.SIDEBAR,Screen.LIVE,Screen.BANNERS,Screen.VOLUME),
             R.string.camera_tab to listOf(Screen.CAMERA_ZOOM),
             R.string.ui_catalog_general to listOf(Screen.GLASS,Screen.LIGHT,Screen.PERFORMANCE,Screen.HAPTIC)
         )
@@ -1559,6 +1560,7 @@ class MainActivity : AppCompatActivity() {
             Screen.BANNERS->bannerSection(body,general,colors)
             Screen.LIVE->liveAlertSection(body,colors)
             Screen.VOLUME->volumeSection(body,general,colors)
+            Screen.STATUS_BAR -> statusBarBlurSection(body)
             Screen.SHADE->buildShadeGlass(body,colors,content)
             Screen.SIDEBAR->sidebarGlass(body)
             Screen.LOCKSCREEN->lockscreenSection(body,general,colors)
@@ -1585,6 +1587,22 @@ class MainActivity : AppCompatActivity() {
             }
             add(pageBody,readOnly)
         }
+    }
+
+    private fun statusBarBlurSection(body: LinearLayout) {
+        val settings = StatusBarBlurSettings
+        val group = column()
+        val toggle = switchRow(getString(R.string.ui_section_enabled), settings.ENABLED,
+            getString(R.string.status_bar_blur_hint))
+        gate(toggle, ::master)
+        add(group, toggle)
+        for (control in StatusBarBlurSettings.Control.entries) {
+            divider(group)
+            val row = slider(getString(control.title), control.key, control.range.first, control.range.last, "%")
+            gate(row) { master() && bool(settings.ENABLED) }
+            add(group, row)
+        }
+        add(body, card(group))
     }
 
     private fun addDesktopAppearance(parent: LinearLayout) {
@@ -2389,7 +2407,7 @@ class MainActivity : AppCompatActivity() {
                 .apply { tooltipText = label })
         }
         val launcher=screen in setOf(Screen.ICONS,Screen.FOLDERS,Screen.PHOTO,Screen.DOCK,Screen.APP_MENU,Screen.DRAWER_FOLDERS,Screen.MOTION)
-        val systemUi=screen in setOf(Screen.BANNERS,Screen.LIVE,Screen.VOLUME,Screen.LOCKSCREEN,Screen.SHADE)
+        val systemUi=screen in setOf(Screen.BANNERS,Screen.LIVE,Screen.VOLUME,Screen.LOCKSCREEN,Screen.SHADE,Screen.STATUS_BAR)
         if (!launcher && !systemUi) return emptyList()
         val actions = mutableListOf<View>()
         if(screen==Screen.BANNERS){

@@ -6,6 +6,9 @@
 
 ### Сборка 496
 
+- В разделе «Системный интерфейс» появилось настраиваемое плавное размытие за индикаторами статусбара на рабочем столе и в приложениях. Высота эффекта регулируется до 200% штатной высоты.
+- Затемнение обоев в «Оформлении» заполняет всю область обоев, включая полосу под статусбаром.
+
 - При разблокировке стекло движется вместе с доком и сохраняет верхний и нижний края, а текстуры иконок сохраняют привязку к самим иконкам на протяжении штатной анимации.
 - «Увеличенные иконки» плавно меняют размер иконок и папок на рабочем столе и в доке.
 - Штатные анимации рабочего стола и дока используют выбранный размер иконок при перетаскивании, долгом нажатии, редактировании и разблокировке.
@@ -505,6 +508,9 @@
 ## English
 
 ### Build 496
+
+- System UI settings now include adjustable progressive blur behind the status bar on the home screen and in apps, with an adjustable height up to 200% of the stock bar.
+- Wallpaper dimming in Appearance covers the full wallpaper, including the area behind the status bar.
 
 - During unlock, dock glass moves with the dock and keeps its top and bottom edges visible. Icon textures stay attached to their icons throughout the stock animation.
 - The Large Icons toggle smoothly resizes workspace and dock icons and folders together.

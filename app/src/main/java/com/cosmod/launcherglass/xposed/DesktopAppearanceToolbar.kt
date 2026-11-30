@@ -53,7 +53,12 @@ internal object DesktopAppearanceToolbar {
             alpha = 0f
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        layer.addView(shade, layer.indexOfChild(workspace), FrameLayout.LayoutParams(-1, -1))
+        val params = runCatching {
+            val fresh = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            (XposedHelpers.callMethod(layer, "generateLayoutParams", arrayOf(ViewGroup.LayoutParams::class.java), fresh)
+                as FrameLayout.LayoutParams).also { XposedHelpers.setBooleanField(it, "ignoreInsets", true) }
+        }.onFailure(::report).getOrNull() ?: return
+        layer.addView(shade, layer.indexOfChild(workspace), params)
         wallpaperShades[host] = WeakReference(shade)
         shade.animate().alpha(1f).setDuration(235L).start()
     }

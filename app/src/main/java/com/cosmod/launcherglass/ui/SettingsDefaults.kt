@@ -166,6 +166,7 @@ object SettingsDefaults {
         editor.remove("color_theme").putInt("color_profiles_revision", 1).apply()
     }
     private val booleans = OpticalSettings.booleans + com.cosmod.launcherglass.camera.CameraZoomSettings.booleans + mapOf(
+        StatusBarBlurSettings.ENABLED to false,
         WinterEffects.SNOW to true,
         WinterEffects.MELODY to true,
         SettingsProvider.KEY_BOOT_RESTART to true,
@@ -194,7 +195,7 @@ object SettingsDefaults {
         SettingsProvider.KEY_DESIGN_ENABLED to true,
         SettingsProvider.KEY_VOLUME_ENABLED to true
     )
-    private val integers = OpticalSettings.integers + WallpaperGlowSettings.defaults + com.cosmod.launcherglass.camera.CameraZoomSettings.integers + mapOf(
+    private val integers = OpticalSettings.integers + WallpaperGlowSettings.defaults + com.cosmod.launcherglass.camera.CameraZoomSettings.integers + StatusBarBlurSettings.integers + mapOf(
         SettingsProvider.KEY_PHOTO_WIDGET_MATERIAL to 1,
         SettingsProvider.KEY_DOCK_BLUR to 14,
 

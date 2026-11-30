@@ -13,4 +13,11 @@
     <string name="ui_glass_opacity">Tint opacity</string>
     <string name="ui_dock_inset">Padding around icons</string>
     <string name="ui_dock_gradient">Dock gradient</string>
+    <string name="status_bar_blur_title">Progressive Status Bar Blur</string>
+    <string name="status_bar_blur_keywords">status bar, progressive blur, system indicators</string>
+    <string name="status_bar_blur_hint">Blurs content behind the system indicators wherever the status bar is visible.</string>
+    <string name="status_bar_blur_intensity">Blur intensity</string>
+    <string name="status_bar_blur_height">Blur area height</string>
+    <string name="status_bar_blur_smoothness">Gradient smoothness</string>
+    <string name="status_bar_blur_dimming">Additional dimming</string>
 </resources>
