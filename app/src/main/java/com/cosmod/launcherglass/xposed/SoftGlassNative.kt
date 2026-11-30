@@ -63,6 +63,7 @@ internal object SoftGlassNative {
     }
 
     fun updateSystemUi(prefs: Bundle) {
+        if (Build.VERSION.SDK_INT < 37) return
         val session = systemUi ?: return
         session.update(readProfiles(prefs, false), bundleAllowsVolume(prefs))
     }
@@ -142,13 +143,22 @@ internal object SoftGlassNative {
         private val effects = WeakHashMap<RenderEffect, EffectState>()
         private val nodes = WeakHashMap<RenderNode, Binding>()
         private val drawables = WeakHashMap<Drawable, Surface>()
+        private val discovered = WeakHashMap<Drawable, WeakReference<View>?>()
         private val rebound = WeakHashMap<RuntimeShader, Pair<Applied?, WeakReference<RenderEffect>>>()
         private val sliderMaterial = if (sidebar) null else SoftGlassSliderMaterial(context)
-        val panelTargets = SoftGlassPanelTargets({ Surface.CONTROL in profiles }) { canvas, drawable, target ->
+        val panelTargets = SoftGlassPanelTargets(
+            active = { kind ->
+                panelSurface(kind) in profiles
+            },
+            notificationHost = { owner(it) == Surface.SHADE },
+        ) { canvas, drawable, target ->
             if (Looper.myLooper() != Looper.getMainLooper()) return@SoftGlassPanelTargets
             val view = target.view.get() ?: host(drawable) ?: return@SoftGlassPanelTargets
             val state = state(view, target) ?: return@SoftGlassPanelTargets
-            sliderMaterial?.draw(canvas, drawable, view, state.profile, target.kind, target.radius, state.dark, state.x, state.y)
+            if (target.kind == SoftGlassPanelTargets.Kind.NOTIFICATION && state.surface != Surface.SHADE) {
+                return@SoftGlassPanelTargets
+            }
+            sliderMaterial?.draw(canvas, drawable, view, state.profile, target, state.dark, state.x, state.y)
         }
         private val sources = LruCache<String, String>(16)
         private val materialBuilders = hashSetOf<Method>()
@@ -186,17 +196,31 @@ internal object SoftGlassNative {
             profiles = values
             followControlForVolume = followVolume
             if (Surface.LOCK !in values) legacyActivities.clear()
-            if (Surface.CONTROL !in values || volumeChanged) sliderMaterial?.clear()
+            if ((Surface.CONTROL in previous && Surface.CONTROL !in values) ||
+                (Surface.SHADE in previous && Surface.SHADE !in values) || volumeChanged
+            ) sliderMaterial?.clear()
             if (values.values.none(::tracksTilt)) tilt.stop()
-            val redraw = drawables.entries.mapNotNull { (drawable, surface) ->
-                if (previous[surface] != values[surface] || (surface == Surface.CONTROL && volumeChanged)) drawable
-                else null
+            panelTargets.invalidateChanged { kind ->
+                val surface = panelSurface(kind)
+                previous[surface] != values[surface] || (surface == Surface.CONTROL && volumeChanged)
             }
-            redraw.forEach(Drawable::invalidateSelf)
+            for ((drawable, view) in discovered) {
+                val surface = drawables[drawable]
+                if (surface == null || previous[surface] != values[surface] ||
+                    (surface == Surface.CONTROL && volumeChanged)
+                ) {
+                    drawable.invalidateSelf()
+                    // Some native plates are nested inside stock wrappers without a callback.
+                    if (drawable.callback == null) view?.get()?.invalidate()
+                }
+            }
         }
 
         fun diagnostics(): String =
-            "Soft Glass: profiles=${profiles.keys}, slider=${sliderMaterial?.diagnostics()}"
+            "Soft Glass: profiles=${profiles.keys}, discovered=${discovered.size}, surfaces=${rendered.size}, slider=${sliderMaterial?.diagnostics()}"
+
+        private fun panelSurface(kind: SoftGlassPanelTargets.Kind): Surface =
+            if (kind == SoftGlassPanelTargets.Kind.NOTIFICATION) Surface.SHADE else Surface.CONTROL
 
         private fun tracksTilt(profile: Profile) = profile.material.hasLens && profile.tilt && profile[P.RESPONSE] > 0f &&
             (profile.optics?.edgeLight?.let { it > 0 } ?: (profile[P.SHINE] > 0f &&
@@ -220,7 +244,7 @@ internal object SoftGlassNative {
             legacyActivities.keys.any { it.isShown && it.windowVisibility == View.VISIBLE }) || drawables.any { (drawable, surface) ->
             profiles[surface]?.let(::tracksTilt) == true && drawable.isVisible &&
                 host(drawable)?.let { it.isShown && it.windowVisibility == View.VISIBLE } == true
-        }
+        } || sliderMaterial?.hasVisibleTilt { profiles[panelSurface(it)]?.let(::tracksTilt) == true } == true
 
         private fun host(drawable: Drawable): View? {
             var callback = drawable.callback
@@ -237,6 +261,7 @@ internal object SoftGlassNative {
             val role = target?.kind
             val surface = when {
                 role == SoftGlassPanelTargets.Kind.FILL -> null
+                role == SoftGlassPanelTargets.Kind.NOTIFICATION -> view?.let(::owner)
                 (role == SoftGlassPanelTargets.Kind.VOLUME_PANEL ||
                     role == SoftGlassPanelTargets.Kind.VOLUME_MORE) && !followControlForVolume -> null
                 role != null -> Surface.CONTROL
@@ -251,7 +276,8 @@ internal object SoftGlassNative {
             val moves = tracksTilt(profile)
             if (moves) tilt.request()
             return Applied(surface, profile, dark, metrics.density, metrics.widthPixels, metrics.heightPixels,
-                if (moves) tiltX else 0f, if (moves) tiltY else 0f, role?.role ?: surface.shaderRole)
+                if (moves) tiltX else 0f, if (moves) tiltY else 0f,
+                if (role == SoftGlassPanelTargets.Kind.NOTIFICATION) surface.shaderRole else role?.role ?: surface.shaderRole)
         }
 
         private fun owner(view: View): Surface? {
@@ -341,6 +367,9 @@ internal object SoftGlassNative {
             val program = shaderOwner.type.declaredFields.single { it.type == RuntimeShader::class.java }.apply { isAccessible = true }
             val nodeFields = drawable.declaredFields.filter { it.type == RenderNode::class.java }.onEach { it.isAccessible = true }
             val draw = drawable.getDeclaredMethod("draw", Canvas::class.java)
+            val nativeWindowView = drawable.declaredMethods.singleOrNull {
+                it.name == "getWindowOwnerView" && it.parameterCount == 0 && View::class.java.isAssignableFrom(it.returnType)
+            }?.apply { isAccessible = true }
 
             if (materialBuilders.add(builder)) XposedBridge.hookMethod(builder, object : XC_MethodHook() {
                 override fun afterHookedMethod(param: MethodHookParam) {
@@ -361,12 +390,14 @@ internal object SoftGlassNative {
                     if (Looper.myLooper() != main.looper || !(param.args[0] as Canvas).isHardwareAccelerated) return
                     val plate = param.thisObject as Drawable
                     runCatching {
+                        val target = if (sidebar || profiles.isEmpty()) null else panelTargets.owner(plate)
+                        val view = target?.view?.get() ?: host(plate) ?: nativeWindowView?.invoke(plate) as? View
+                        if (view != null && discovered[plate]?.get() !== view) discovered[plate] = WeakReference(view)
                         if (profiles.isEmpty() && plate !in drawables) return
                         val native = shaderOwner.get(plate) ?: return
                         val shader = program.get(native) as? RuntimeShader ?: return
                         val tracked = synchronized(lock) { shaders[shader] } ?: return
-                        val target = if (sidebar || Surface.CONTROL !in profiles) null else panelTargets.owner(plate)
-                        val state = if (profiles.isEmpty()) null else state(target?.view?.get() ?: host(plate), target)
+                        val state = if (profiles.isEmpty()) null else state(view, target)
                         if (state == null && !tracked.everApplied) return
                         if (tracked.applied != state) {
                             apply(shader, state)

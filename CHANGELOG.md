@@ -6,6 +6,9 @@
 
 ### Сборка 496
 
+- Исправлено применение стекла и «Мягкого света» к плиткам центра управления и карточкам уведомлений, которые ColorOS рисует разными способами.
+
+- Скругление иконок и закрытых папок можно настроить отдельно. По умолчанию используется штатная форма.
 - В разделе «Системный интерфейс» появилось настраиваемое плавное размытие за индикаторами статусбара на рабочем столе и в приложениях. Высота эффекта регулируется до 200% штатной высоты.
 - Затемнение обоев в «Оформлении» заполняет всю область обоев, включая полосу под статусбаром.
 
@@ -509,6 +512,9 @@
 
 ### Build 496
 
+- Fixed glass and Soft Light on control-center tiles and notification cards that use different ColorOS rendering paths.
+
+- Icon and closed-folder rounding can be adjusted independently. Both use the stock shape by default.
 - System UI settings now include adjustable progressive blur behind the status bar on the home screen and in apps, with an adjustable height up to 200% of the stock bar.
 - Wallpaper dimming in Appearance covers the full wallpaper, including the area behind the status bar.
 

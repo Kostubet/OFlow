@@ -55,13 +55,13 @@ internal object SoftGlassShader {
             appendLine("half4 onbCapture = uniBDFBitmap.eval(mapCoords);")
             appendLine("half4 outputCol = half4(onbCapture.rgb, 1.0);")
             append(source, sample + SAMPLE.length, finish)
-            val shape = if (masked) "u_commonArray[6] > .5" else "false"
+            val distance = if (masked) "shapeResult.sdf" else "max(abs(position.x - u_size.x*.5) - u_size.x*.5, abs(position.y - u_size.y*.5) - u_size.y*.5)"
             appendLine("""
                 if (onbSoftGlass.x > 0.0 && onbOptics.x > 0.0 && outputCol.a > .001 &&
-                    min(u_size.x,u_size.y)>3.0 && ($shape || onbPanelSurface.x>=2.0) &&
+                    min(u_size.x,u_size.y)>3.0 &&
                     (onbPanelSurface.x==4.0 || onbPanelSurface.x==5.0 || u_size.x<.94*onbSoftGlass.y || u_size.y<.82*onbSoftGlass.z)) {
                     outputCol.rgb = outputCol.a * onbMaterial(outputCol.rgb/outputCol.a, onbCapture,
-                        position, mapCoords, matrixScale, shapeResult.sdf, $masked);
+                        position, mapCoords, matrixScale, $distance, $masked);
                 }
             """.trimIndent())
             append(source, finish, source.length)

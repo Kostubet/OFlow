@@ -3,6 +3,7 @@
 package com.cosmod.launcherglass.xposed
 
 import android.graphics.Canvas
+import android.graphics.Path
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.Drawable
 import android.view.View
@@ -16,12 +17,16 @@ import java.util.WeakHashMap
 
 /** Carries the native track identity through the wrapper that draws its material. */
 internal class SoftGlassPanelTargets(
-    private val active: () -> Boolean,
+    private val active: (Kind) -> Boolean,
+    private val notificationHost: (View) -> Boolean,
     private val fallback: (Canvas, Drawable, Owner) -> Unit
 ) {
-    enum class Kind(val role: Float) { SEEK_TRACK(9f), VOLUME_PANEL(2f), VOLUME_MORE(6f), FILL(-1f) }
+    enum class Kind(val role: Float) {
+        SEEK_TRACK(9f), VOLUME_PANEL(2f), VOLUME_MORE(6f), FILL(-1f), CONTROL_TILE(1f), NOTIFICATION(0f)
+    }
 
-    class Owner(val kind: Kind, host: View?, val radius: Float) {
+    class Owner(val kind: Kind, host: View?, val radius: Float, private val contour: Method? = null) {
+        fun path(drawable: Drawable) = contour?.invoke(drawable) as? Path
         val view = WeakReference(host)
     }
 
@@ -31,6 +36,16 @@ internal class SoftGlassPanelTargets(
     private val hooked = mutableSetOf<Method>()
     var supportsVolume = false
         private set
+
+    fun invalidateChanged(changed: (Kind) -> Boolean) {
+        val affected = synchronized(owners) {
+            owners.entries.filter { changed(it.value.kind) }.map { it.key to it.value.view }
+        }
+        for ((drawable, view) in affected) {
+            drawable.invalidateSelf()
+            if (drawable.callback == null) view.get()?.invalidate()
+        }
+    }
 
     fun current() = drawing.get()?.owner
     fun nativeDrawn(owner: Owner) {
@@ -47,7 +62,7 @@ internal class SoftGlassPanelTargets(
     fun owner(drawable: Drawable): Owner? {
         var link: Drawable? = drawable
         repeat(12) {
-            val node = link ?: return null
+            val node = link ?: return current()
             owners[node]?.let { return it }
             link = node.callback as? Drawable
         }
@@ -99,16 +114,79 @@ internal class SoftGlassPanelTargets(
             }, remember = true)
             supportsVolume = true
         }
-        find(loader, "com.oplusos.systemui.common.blurability.drawable.AutoBlurDrawable")
-            ?.getDeclaredMethod("draw", Canvas::class.java)?.let(::hookDraw)
+        installShadeTargets(loader)
         if (supportsVolume) {
             hookDraw(LayerDrawable::class.java.getDeclaredMethod("draw", Canvas::class.java))
             hookDraw(android.graphics.drawable.GradientDrawable::class.java.getDeclaredMethod("draw", Canvas::class.java))
         }
     }
 
+    private fun installShadeTargets(loader: ClassLoader) {
+        val proxy = find(loader, "com.oplusos.systemui.common.blurability.ViewBlurProxy") ?: return
+        val view = proxy.getDeclaredMethod("getView")
+        val config = proxy.getDeclaredMethod("getBlurConfig")
+        val radius = config.returnType.getDeclaredMethod("getCornerRadius")
+        val auto = find(loader, "com.oplusos.systemui.common.blurability.drawable.AutoBlurDrawable")
+        if (auto != null) {
+            val getProxy = auto.getDeclaredMethod("getViewBlurProxy")
+            hook(auto.getDeclaredMethod("draw", Canvas::class.java), drawingMethod = true, resolve = { param ->
+                val drawable = param.thisObject as Drawable
+                val known = owners[drawable]
+                if (known != null) return@hook known.takeIf { active(it.kind) }
+                if (!active(Kind.CONTROL_TILE)) return@hook null
+                val native = getProxy.invoke(drawable) ?: return@hook null
+                val host = view.invoke(native) as? View ?: return@hook null
+                var parent: View? = host
+                while (parent != null && !parent.javaClass.name.startsWith("com.oplus.systemui.qs.")) {
+                    parent = parent.parent as? View
+                }
+                if (parent == null) return@hook null
+                Owner(Kind.CONTROL_TILE, host, radius.invoke(config.invoke(native)) as Float).also {
+                    owners[drawable] = it
+                }
+            })
+        }
+
+        val fluid = find(loader, "com.oplus.systemui.qs.base.res.drawable.FluidGlassTileDrawable")
+        val builder = find(loader, "com.oplus.systemui.qs.base.res.drawable.FluidGlassTileDrawable\$Builder")
+        val gradient = find(loader, "com.oplus.systemui.qs.base.res.drawable.GradientTileDrawable")
+        if (fluid != null && builder != null && gradient != null) {
+            val build = builder.getDeclaredMethod("build", View::class.java, Boolean::class.javaPrimitiveType, Int::class.javaObjectType)
+            val fill = fluid.declaredFields.single { it.type == gradient }.apply { isAccessible = true }
+            val corner = gradient.getMethod("getCornerRadius")
+            val path = gradient.getMethod("getPath")
+            XposedBridge.hookMethod(build, object : XC_MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    val drawable = param.result?.takeIf(fluid::isInstance) ?: return
+                    val host = param.args[0] as? View ?: return
+                    val background = fill.get(drawable) as? Drawable ?: return
+                    owners[background] = Owner(Kind.CONTROL_TILE, host, corner.invoke(background) as Float, path)
+                }
+            })
+            // Draw with stock geometry underneath FluidGlass's independent contour/highlight.
+            hookDraw(gradient.getDeclaredMethod("draw", Canvas::class.java))
+        }
+
+        val backends = listOf(
+            "com.oplusos.systemui.common.blurability.platformblur.PlatformBlurDrawable",
+            "com.oplusos.systemui.common.blurability.wallpaper.BlendWallpaperBlurDrawable",
+            "com.oplusos.systemui.common.blurability.staticblur.StaticBlurDrawable",
+        ).mapNotNull { find(loader, it) }
+        if (backends.isEmpty()) return
+        backends.forEach { hookDraw(it.getDeclaredMethod("draw", Canvas::class.java)) }
+        XposedBridge.hookMethod(proxy.getDeclaredMethod("getBlurDrawable", Drawable::class.java), object : XC_MethodHook() {
+            override fun afterHookedMethod(param: MethodHookParam) {
+                val drawable = param.result as? Drawable ?: return
+                if (owners.containsKey(drawable) || backends.none { it.isInstance(drawable) }) return
+                val host = view.invoke(param.thisObject) as? View ?: return
+                if (!notificationHost(host)) return
+                owners[drawable] = Owner(Kind.NOTIFICATION, host, radius.invoke(config.invoke(param.thisObject)) as Float)
+            }
+        })
+    }
+
     private fun hookDraw(method: Method) = hook(method, drawingMethod = true, resolve = { param ->
-        if (active()) owners[param.thisObject as Drawable] else null
+        owners[param.thisObject as Drawable]?.takeIf { active(it.kind) }
     })
 
     private fun hook(method: Method, resolve: (XC_MethodHook.MethodHookParam) -> Owner?,

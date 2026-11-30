@@ -24,8 +24,10 @@ internal class SoftGlassSliderMaterial(context: Context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val visible: (View) -> Boolean = { it.isShown && it.windowVisibility == View.VISIBLE }
     private val plates = WeakHashMap<Drawable, SoftGlassShader.Plate>()
+    private val visibleTargets = WeakHashMap<View, SoftGlassPanelTargets.Kind>()
     private val backdrop = ShadeBackdrop(context, View::postInvalidateOnAnimation, {
         plates.values.forEach(SoftGlassShader.Plate::clearImage)
+        visibleTargets.clear()
     }) { error ->
         unavailable = true
         clear()
@@ -38,8 +40,13 @@ internal class SoftGlassSliderMaterial(context: Context) {
 
     fun diagnostics() = backdrop.diagnostics()
 
+    fun hasVisibleTilt(active: (SoftGlassPanelTargets.Kind) -> Boolean) =
+        visibleTargets.any { (view, kind) -> visible(view) && active(kind) }
+
     fun draw(canvas: Canvas, native: Drawable, view: View, profile: Profile,
-        kind: SoftGlassPanelTargets.Kind, radius: Float, dark: Boolean, lightX: Float, lightY: Float) {
+        target: SoftGlassPanelTargets.Owner, dark: Boolean, lightX: Float, lightY: Float) {
+        val kind = target.kind
+        val radius = target.radius
         val role = kind.role
         if (unavailable || !canvas.isHardwareAccelerated || !view.isAttachedToWindow || !visible(view) ||
             native.bounds.isEmpty || native.alpha <= 0) return
@@ -53,6 +60,7 @@ internal class SoftGlassSliderMaterial(context: Context) {
         view.getLocationOnScreen(location)
         screen.offset(location[0] - origin[0], location[1] - origin[1])
         if (screen.isEmpty) return
+        visibleTargets[view] = kind
         val metrics = view.resources.displayMetrics
         val frame = backdrop.frameFor(view, screen, (112 * metrics.density).toInt(), visible,
             kind == SoftGlassPanelTargets.Kind.SEEK_TRACK) ?: return
@@ -61,7 +69,12 @@ internal class SoftGlassSliderMaterial(context: Context) {
             screen.right > frame.area.right && frame.area.right < metrics.widthPixels) return
         val w = local.width()
         val h = local.height()
-        val corner = (if (radius > 0f) radius else minOf(w,h) * .5f).coerceAtMost(minOf(w,h) * .5f)
+        val edge = minOf(w, h)
+        val corner = (if (radius > 0f) radius else edge * when (kind) {
+            SoftGlassPanelTargets.Kind.NOTIFICATION -> .22f
+            SoftGlassPanelTargets.Kind.CONTROL_TILE -> .28f
+            else -> .5f
+        }).coerceAtMost(edge * .5f)
         matrix.setScale(frame.area.width() * w / (frame.image.width * screen.width()),
             frame.area.height() * h / (frame.image.height * screen.height()))
         matrix.postTranslate((frame.area.left - screen.left) * w / screen.width(),
@@ -72,6 +85,7 @@ internal class SoftGlassSliderMaterial(context: Context) {
         optics.setShape(w, h, corner)
         val save = canvas.save()
         try {
+            target.path(native)?.takeUnless { it.isEmpty }?.let(canvas::clipPath)
             canvas.translate(local.left, local.top)
             paint.shader = optics.shader
             paint.alpha = (native.alpha * profile[Parameter.STRENGTH]).toInt()
@@ -80,6 +94,6 @@ internal class SoftGlassSliderMaterial(context: Context) {
             paint.shader = null
             canvas.restoreToCount(save)
         }
-        if (drawn.add(role)) GlassLogger.i("SoftGlass", "Legacy slider material applied: role=$role")
+        if (drawn.add(role)) GlassLogger.i("SoftGlass", "Panel material applied: role=$role")
     }
 }
