@@ -28,15 +28,13 @@ internal object DesktopAppearanceTransition {
     private val curve = PathInterpolator(.25f, .10f, .22f, 1f)
     private val visualKeys = setOf(
         DesktopAppearance.MODE, DesktopAppearance.THEME, DesktopAppearance.COLOR_SOURCE, DesktopAppearance.FROSTED_BACKDROP,
-        DesktopAppearance.HUE, DesktopAppearance.SATURATION, DesktopAppearance.TINT_TRANSPARENCY,
-        DesktopAppearance.DARK_LOGO_HUE, DesktopAppearance.DARK_LOGO_SATURATION,
     )
     private var active: Frame? = null
     private var copyPending = false
 
-    fun beforeChange(host: Activity, change: Bundle, apply: () -> Unit) {
+    fun beforeChange(host: Activity, change: Bundle, panelVisible: () -> Boolean, apply: () -> Unit) {
         val root = host.window.peekDecorView() as? ViewGroup
-        if (root == null || !root.isShown || !root.isAttachedToWindow || !root.isHardwareAccelerated ||
+        if (root == null || !panelVisible() || !root.isShown || !root.isAttachedToWindow || !root.isHardwareAccelerated ||
             root.width <= 0 || root.height <= 0 || !ValueAnimator.areAnimatorsEnabled() ||
             copyPending || LiveBlurEngine.isWorkspaceScrolling || change.keySet().none { it in visualKeys } ||
             change.size() == 1 && change.containsKey(DesktopAppearance.THEME) &&
@@ -74,21 +72,23 @@ internal object DesktopAppearanceTransition {
         var waiting = true
         val timeout = Runnable {
             waiting = false
+            copyPending = false
             apply()
         }
         @Suppress("DEPRECATION")
         try {
             copyPending = true
             PixelCopy.request(host.window, Rect(area), bitmap, { result ->
-                copyPending = false
                 if (!waiting) {
                     bitmap.recycle()
                 } else {
+                    copyPending = false
                     main.removeCallbacks(timeout)
                     waiting = false
-                    if (result == PixelCopy.SUCCESS && root.isShown && root.isAttachedToWindow &&
+                    if (result == PixelCopy.SUCCESS && panelVisible() && !LiveBlurEngine.isAppLaunchInProgress &&
+                        !LiveBlurEngine.isWorkspaceScrolling && root.isShown && root.isAttachedToWindow &&
                         root.width == viewport.width() && root.height == viewport.height()) {
-                        val frame = Frame(root, bitmap, area, viewport, clip)
+                        val frame = Frame(root, bitmap, area, viewport, clip, panelVisible)
                         active = frame
                         frame.show()
                         frame.holdFor(change)
@@ -102,6 +102,10 @@ internal object DesktopAppearanceTransition {
             bitmap.recycle()
             apply()
         }
+    }
+
+    fun clear(host: Activity) {
+        active?.takeIf { it.belongsTo(host.window.peekDecorView()) }?.remove()
     }
 
     private fun itemBounds(root: ViewGroup, area: Rect): Path {
@@ -133,7 +137,7 @@ internal object DesktopAppearanceTransition {
 
     private class Frame(
         private val root: ViewGroup, private val bitmap: Bitmap, private val area: Rect,
-        private val viewport: Rect, clip: Path,
+        private val viewport: Rect, clip: Path, private val panelVisible: () -> Boolean,
     ) : View(root.context), View.OnAttachStateChangeListener, ViewTreeObserver.OnPreDrawListener {
         private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
         private val localClip = Path(clip).apply { offset(-area.left.toFloat(), -area.top.toFloat()) }
@@ -154,11 +158,13 @@ internal object DesktopAppearanceTransition {
         }
 
         override fun onPreDraw(): Boolean {
-            if (LiveBlurEngine.isWorkspaceScrolling || root.width != viewport.width() ||
+            if (!panelVisible() || LiveBlurEngine.isAppLaunchInProgress || LiveBlurEngine.isWorkspaceScrolling ||
+                root.width != viewport.width() ||
                 root.height != viewport.height() || !root.isShown) remove()
             return true
         }
 
+        fun belongsTo(view: View?) = root === view
         fun canReuse(view: ViewGroup, size: Rect) = root === view && viewport == size
 
         fun holdFor(change: Bundle) {

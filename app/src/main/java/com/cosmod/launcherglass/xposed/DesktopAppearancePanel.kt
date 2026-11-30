@@ -120,7 +120,7 @@ internal object DesktopAppearancePanel {
             val change = Bundle(pending)
             pending.clear()
             applying = true
-            DesktopAppearanceTransition.beforeChange(host, change) {
+            DesktopAppearanceTransition.beforeChange(host, change, { dialog.isShowing && !closing }) {
                 writes.execute {
                     runCatching {
                         app.contentResolver.call(Keys.CONTENT_URI, Keys.METHOD_SET_DESKTOP_APPEARANCE, null, change)
@@ -1117,6 +1117,7 @@ internal object DesktopAppearancePanel {
         backAction = {
             if (!closing) {
                 closing = true
+                DesktopAppearanceTransition.clear(host)
                 moveCard(false)
             }
         }
@@ -1209,6 +1210,8 @@ internal object DesktopAppearancePanel {
         }
         var removeStateListener: (() -> Unit)? = null
         dialog.setOnDismissListener {
+            closing = true
+            DesktopAppearanceTransition.clear(host)
             removeStateListener?.invoke()
             host.application.unregisterActivityLifecycleCallbacks(lifecycle)
             hostDecor.removeOnAttachStateChangeListener(detach)

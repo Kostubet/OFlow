@@ -52,12 +52,15 @@ internal object DrawerGlass {
         val crop = RectF()
         val sampleMatrix = Matrix()
         val silhouette = Path()
+        val nativeClip = Path()
         var lens: LiquidGlassShader? = null
         val appliedCrop = RectF()
         var image: Bitmap? = null
         var imageShader: Shader? = null
         var corner = -1f
         var smooth = false
+        var nativeInset = Float.NaN
+        var nativeTop = Float.NaN
         val outline = Outline()
         val outlineRect = Rect()
     }
@@ -141,6 +144,39 @@ internal object DrawerGlass {
                     }
                 }
             })
+            val nativeDraw = runCatching {
+                access.blurDrawable?.type?.getDeclaredMethod("draw", Canvas::class.java)
+            }.getOrNull()
+            if (nativeDraw != null) XposedBridge.hookMethod(nativeDraw, object : XC_MethodHook() {
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    if (!categoriesEnabled) return
+                    val drawable = param.thisObject as Drawable
+                    val view = drawable.callback as? View ?: return
+                    if (!category.isInstance(view) || view.background !== drawable) return
+                    runCatching {
+                        val bounds = access.blurBounds?.get(view) as? Rect ?: return
+                        if (bounds.isEmpty) return
+                        val card = card(view)
+                        resolveSilhouette(card, view, access, drawable, bounds, bounds.width(), bounds.height())
+                        val left = bounds.left.toFloat()
+                        val top = bounds.top.toFloat()
+                        if (card.nativeInset != left || card.nativeTop != top) {
+                            card.nativeClip.set(card.silhouette)
+                            card.nativeClip.offset(left, top)
+                            card.nativeInset = left
+                            card.nativeTop = top
+                        }
+                        val canvas = param.args[0] as Canvas
+                        param.setObjectExtra("cpiCategoryClip", canvas.save())
+                        canvas.clipPath(card.nativeClip)
+                    }
+                }
+
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    val save = param.getObjectExtra("cpiCategoryClip") as? Int ?: return
+                    (param.args[0] as Canvas).restoreToCount(save)
+                }
+            })
             // The recycler moves child display lists without redrawing them.
             val list = runCatching {
                 loader.loadClass("androidx.recyclerview.widget.RecyclerView")
@@ -161,9 +197,7 @@ internal object DrawerGlass {
 
     private fun drawCategory(canvas: Canvas, view: View, access: CategoryContract, style: GlassStyle): Boolean {
         if (view.width <= 0 || view.height <= 0 || !view.isAttachedToWindow) return false
-        val card = cards.getOrPut(view) {
-            Card(view.resources.getIdentifier("category_bg_radius_corner", "dimen", view.context.packageName))
-        }
+        val card = card(view)
         val circle = access.circle.getBoolean(view)
         val tablet = !circle && access.tablet?.getBoolean(view) == true
         val native = access.blurDrawable?.get(view) as? Drawable
@@ -185,33 +219,8 @@ internal object DrawerGlass {
         val image = WallpaperHelper.getDrawerBackdrop(view.context, style.radius * metrics.density, blur.opacity)
         if (image == null) return false
         val edge = minOf(width, height)
-        // Use the compositor's bounds and round-rect when native window blur is
-        // active. The smooth path belongs to the launcher's paint fallback.
-        card.outline.setEmpty()
-        native?.getOutline(card.outline)
-        val outlineRadius = card.outline.radius.takeIf {
-            it >= 0f && card.outline.getRect(card.outlineRect) && card.outlineRect == nativeBounds
-        }
-        val fallbackRadius = if (circle) edge / 2f else {
-            val resources = view.resources
-            if (card.radiusId != 0) resources.getDimensionPixelSize(card.radiusId).toFloat()
-            else (access.legacyRadius?.invoke(null, resources) as? Number)?.toFloat() ?: 24f * metrics.density
-        }
-        val corner = (outlineRadius ?: fallbackRadius).coerceIn(0f, edge / 2f)
-        val smooth = nativeBounds == null && !circle
+        val corner = resolveSilhouette(card, view, access, native, nativeBounds, width, height)
         val bounds = card.bounds
-        if (bounds.width() != width.toFloat() || bounds.height() != height.toFloat() ||
-            card.corner != corner || card.smooth != smooth) {
-            bounds.set(0f, 0f, width.toFloat(), height.toFloat())
-            card.silhouette.rewind()
-            if (smooth) com.cosmod.launcherglass.ui.onextbox.addOplusSmoothRoundRect(
-                card.silhouette, bounds, corner, 3f,
-            )
-            if (card.silhouette.isEmpty) card.silhouette.addRoundRect(bounds, corner, corner, Path.Direction.CW)
-            card.appliedCrop.setEmpty()
-            card.corner = corner
-            card.smooth = smooth
-        }
         view.getLocationOnScreen(card.location)
         val left = card.location[0] + inset
         val top = card.location[1] + localTop
@@ -259,6 +268,44 @@ internal object DrawerGlass {
             canvas.restoreToCount(saved)
         }
         return true
+    }
+
+    private fun card(view: View) = cards.getOrPut(view) {
+        Card(view.resources.getIdentifier("category_bg_radius_corner", "dimen", view.context.packageName))
+    }
+
+    private fun resolveSilhouette(card: Card, view: View, access: CategoryContract, native: Drawable?,
+        nativeBounds: Rect?, width: Int, height: Int): Float {
+        val circle = access.circle.getBoolean(view)
+        val maxRadius = minOf(width, height) / 2f
+        card.outline.setEmpty()
+        native?.getOutline(card.outline)
+        // BlurTransitionDrawable can expose a rectangular outline for a rounded plate.
+        val outlineRadius = card.outline.radius.takeIf {
+            it.isFinite() && it > 0f && card.outline.getRect(card.outlineRect) && card.outlineRect == nativeBounds
+        }
+        val resources = view.resources
+        val fallback = if (card.radiusId != 0) resources.getDimensionPixelSize(card.radiusId).toFloat()
+            else (access.legacyRadius?.invoke(null, resources) as? Number)?.toFloat() ?: 0f
+        val corner = if (circle) maxRadius else
+            (outlineRadius ?: fallback.takeIf { it > 0f } ?: 24f * resources.displayMetrics.density)
+                .coerceAtMost(maxRadius)
+        val smooth = nativeBounds == null && !circle
+        val bounds = card.bounds
+        if (bounds.width() != width.toFloat() || bounds.height() != height.toFloat() ||
+            card.corner != corner || card.smooth != smooth) {
+            bounds.set(0f, 0f, width.toFloat(), height.toFloat())
+            card.silhouette.rewind()
+            if (smooth) com.cosmod.launcherglass.ui.onextbox.addOplusSmoothRoundRect(
+                card.silhouette, bounds, corner, 3f,
+            )
+            if (card.silhouette.isEmpty) card.silhouette.addRoundRect(bounds, corner, corner, Path.Direction.CW)
+            card.appliedCrop.setEmpty()
+            card.nativeInset = Float.NaN
+            card.corner = corner
+            card.smooth = smooth
+        }
+        return corner
     }
 
     // Canvas supplies the silhouette for both the refracted texture and tint.

@@ -40,24 +40,24 @@ class LauncherGridIconScaleTest {
     @Test
     fun twoCellFolderFitsTheEnlargedIconColumns() {
         val requested = 1.2f
-        val horizontal = LauncherGridIconScale.fitGridAxis(requested, 480, 240f, 420f, 230, 115f, 180, requested, 4f)
-        val vertical = LauncherGridIconScale.fitGridAxis(requested, 230, 115f, 180f, 230, 115f, 180, requested, 4f)
-        val scale = minOf(horizontal, vertical)
+        val horizontal = LauncherGridIconScale.gridAxis(480, 230, 115f, 180, requested, 4f)
+        val vertical = LauncherGridIconScale.gridAxis(230, 230, 115f, 180, requested, 4f)
+        val scale = minOf(horizontal.fit(requested, 420f), vertical.fit(requested, 180f))
         assertEquals(466f / 420f, scale, .001f)
         val normalIconLeft = 115f - 180f * requested / 2f
-        assertEquals(normalIconLeft, 240f - 420f * scale / 2f, .001f)
-        assertEquals(1.2f, vertical, .001f)
+        val pivot = horizontal.pivot(30f, 240f, scale, 230f)
+        assertEquals(normalIconLeft, pivot + (30f - pivot) * scale, .001f)
+        assertEquals(1.2f, vertical.fit(requested, 180f), .001f)
     }
 
     @Test
     fun folderPreservesNativeSizeAndHonorsAsymmetricIconInsets() {
-        val reference = 1.1f
-        assertEquals(432f / 410f,
-            LauncherGridIconScale.fitGridAxis(1.2f, 480, 222f, 410f, 230, 105f, 180, reference, 4f), .001f)
-        assertEquals(.9f,
-            LauncherGridIconScale.fitGridAxis(.9f, 480, 222f, 410f, 230, 105f, 180, reference, 4f), .001f)
-        assertEquals(1f,
-            LauncherGridIconScale.fitGridAxis(1f, 480, 222f, 410f, 230, 105f, 180, reference, 4f), .001f)
+        val axis = LauncherGridIconScale.gridAxis(480, 230, 105f, 180, 1.1f, 4f)
+        assertEquals(6f, axis.start, .001f)
+        assertEquals(454f, axis.end, .001f)
+        assertEquals(448f / 410f, axis.fit(1.2f, 410f), .001f)
+        assertEquals(.9f, axis.fit(.9f, 410f), .001f)
+        assertEquals(1f, axis.fit(1f, 410f), .001f)
     }
 
     @Test

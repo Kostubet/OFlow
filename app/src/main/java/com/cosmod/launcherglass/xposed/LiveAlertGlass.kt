@@ -261,7 +261,7 @@ internal object LiveAlertGlass {
         SurfaceTints.update(prefs,com.cosmod.launcherglass.util.IconPalette.wallpaperTone(c))
         WallpaperGlow.update(prefs)
         val master=prefs.getBoolean(SettingsProvider.KEY_ENABLED,false)
-        SoftGlassNative.updateSystemUi(c, hostLoader, prefs)
+        SoftGlassNative.updateSystemUi(prefs)
         runCatching { ShadeGlass.configure(c,hostLoader,prefs,master) }.onFailure {
             GlassLogger.e("ShadeGlass","Could not apply shade preferences",it)
         }
@@ -307,6 +307,8 @@ internal object LiveAlertGlass {
                 try {
                     val c=LiveAlertTargets.bootstrapContext(p.thisObject as Application)
                     context=c
+                    // The native controls can construct their shader before the provider returns settings.
+                    SoftGlassNative.prepareSystemUi(c,loader)
                     RuntimeReport.loaded(c,"systemui")
                     runCatching {LockscreenGlass.bind(c,loader)}.onFailure {
                         GlassLogger.e("LockscreenGlass","Lockscreen setup unavailable",it)

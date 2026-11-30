@@ -51,20 +51,20 @@ internal object SoftGlassNative {
         }
     }
 
-    fun updateSystemUi(context: Context, loader: ClassLoader?, prefs: Bundle) {
-        if (Build.VERSION.SDK_INT < 37 || loader == null) return
-        val profiles = readProfiles(prefs, false)
-        if (systemUi == null && profiles.isNotEmpty() && !attemptedSystemUi) {
-            attemptedSystemUi = true
-            systemUi = create(context, loader, false)
-            systemUi?.let { session ->
-                liveActivityLoaders.keys.toList().forEach { activityLoader ->
-                    runCatching { session.installMaterial(activityLoader) }
-                }
+    fun prepareSystemUi(context: Context, loader: ClassLoader) {
+        if (Build.VERSION.SDK_INT < 37 || attemptedSystemUi) return
+        attemptedSystemUi = true
+        systemUi = create(context, loader, false)
+        systemUi?.let { session ->
+            liveActivityLoaders.keys.toList().forEach { activityLoader ->
+                runCatching { session.installMaterial(activityLoader) }
             }
         }
+    }
+
+    fun updateSystemUi(prefs: Bundle) {
         val session = systemUi ?: return
-        session.update(profiles, bundleAllowsVolume(prefs))
+        session.update(readProfiles(prefs, false), bundleAllowsVolume(prefs))
     }
 
     private fun bundleAllowsVolume(prefs: Bundle) =
@@ -344,7 +344,7 @@ internal object SoftGlassNative {
 
             if (materialBuilders.add(builder)) XposedBridge.hookMethod(builder, object : XC_MethodHook() {
                 override fun afterHookedMethod(param: MethodHookParam) {
-                    if (param.hasThrowable() || profiles.isEmpty()) return
+                    if (param.hasThrowable() || (sidebar && profiles.isEmpty())) return
                     val buffer = param.args[0] as StringBuilder
                     val source = buffer.toString()
                     val modified = synchronized(sources) {
@@ -361,6 +361,7 @@ internal object SoftGlassNative {
                     if (Looper.myLooper() != main.looper || !(param.args[0] as Canvas).isHardwareAccelerated) return
                     val plate = param.thisObject as Drawable
                     runCatching {
+                        if (profiles.isEmpty() && plate !in drawables) return
                         val native = shaderOwner.get(plate) ?: return
                         val shader = program.get(native) as? RuntimeShader ?: return
                         val tracked = synchronized(lock) { shaders[shader] } ?: return

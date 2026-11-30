@@ -32,15 +32,27 @@ internal object LauncherGridIconScale {
         return minOf(requested, maxOf(nativeRatio, available))
     }
 
-    fun fitGridAxis(
-        requested: Float, slot: Int, center: Float, footprint: Float,
-        cell: Int, iconCenter: Float, iconSize: Int, iconScale: Float, minimumInset: Float,
-    ): Float {
-        if (requested <= 1f || footprint <= 0f) return requested
+    data class GridAxis(val start: Float, val end: Float) {
+        fun fit(requested: Float, footprint: Float): Float {
+            if (requested <= 1f || footprint <= 0f) return requested
+            return minOf(requested, maxOf(1f, (end - start) / footprint))
+        }
+
+        fun pivot(nativeStart: Float, nativeCenter: Float, scale: Float, maxOffset: Float): Float {
+            if (scale <= 1.001f) return nativeCenter
+            // Pin the leading edge to the first column or row without stretching the contents.
+            // Keep the pivot close to the footprint when the stock scale is already near 1.
+            return (nativeStart + (nativeStart - start) / (scale - 1f))
+                .coerceIn(nativeCenter - maxOffset, nativeCenter + maxOffset)
+        }
+    }
+
+    fun gridAxis(
+        slot: Int, cell: Int, iconCenter: Float, iconSize: Int, iconScale: Float, minimumInset: Float,
+    ): GridAxis {
         val iconHalf = iconSize * iconScale / 2f
         val startInset = maxOf(minimumInset, iconCenter - iconHalf)
         val endInset = maxOf(minimumInset, cell - iconCenter - iconHalf)
-        val available = 2f * minOf(center - startInset, slot - center - endInset) / footprint
-        return minOf(requested, maxOf(1f, available))
+        return GridAxis(startInset, slot - endInset)
     }
 }

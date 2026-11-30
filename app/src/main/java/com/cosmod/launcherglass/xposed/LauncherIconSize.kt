@@ -36,6 +36,8 @@ internal object LauncherIconSize {
         val bounds = RectF()
         var normal = 1f
         var enlarged = 1f
+        var gridPivotX = 0f
+        var gridPivotY = 0f
         var suspended = false
     }
 
@@ -207,30 +209,35 @@ internal object LauncherIconSize {
             val bounds = geometry.bounds
             val limit = fitCell(view, bounds)
             val parent = view.parent as? ViewGroup
-            val reference = if (isShortcut || parent == null) null else gridReferences[parent]?.takeIf {
+            val reference = if (parent == null) null else gridReferences[parent]?.takeIf {
                 it.view.get()?.parent === parent
             }?.cell
-
-            fun fitted(requested: Float): Float {
-                val capped = minOf(requested, limit)
-                val cell = reference ?: return capped
-                val scale = minOf(requested, cell.scaleLimit)
+            geometry.normal = minOf(normalScale, limit)
+            geometry.enlarged = minOf(enlargedScale, limit)
+            geometry.gridPivotX = bounds.centerX()
+            geometry.gridPivotY = bounds.centerY()
+            if (reference != null) {
                 val gap = 2f * view.resources.displayMetrics.density
-                val horizontal = LauncherGridIconScale.fitGridAxis(capped, view.width, bounds.centerX(), bounds.width(),
-                    cell.width, cell.bounds.exactCenterX(), cell.bounds.width(), scale, gap)
-                val vertical = LauncherGridIconScale.fitGridAxis(capped, view.height, bounds.centerY(), bounds.height(),
-                    cell.height, cell.bounds.exactCenterY(), cell.bounds.height(), scale, gap)
-                return minOf(horizontal, vertical)
+                val gridScale = minOf(maxOf(normalScale, enlargedScale), reference.scaleLimit)
+                val horizontal = LauncherGridIconScale.gridAxis(view.width, reference.width,
+                    reference.bounds.exactCenterX(), reference.bounds.width(), gridScale, gap)
+                val vertical = LauncherGridIconScale.gridAxis(view.height, reference.height,
+                    reference.bounds.exactCenterY(), reference.bounds.height(), gridScale, gap)
+                val maxScale = minOf(horizontal.fit(1.30f, bounds.width()), vertical.fit(1.30f, bounds.height()))
+                geometry.normal = minOf(normalScale, maxScale)
+                geometry.enlarged = minOf(enlargedScale, maxScale)
+                val targetScale = maxOf(geometry.normal, geometry.enlarged)
+                geometry.gridPivotX = horizontal.pivot(bounds.left, bounds.centerX(), targetScale, reference.width.toFloat())
+                geometry.gridPivotY = vertical.pivot(bounds.top, bounds.centerY(), targetScale, reference.height.toFloat())
             }
-
-            geometry.normal = fitted(normalScale)
-            geometry.enlarged = fitted(enlargedScale)
             val label = NativeIconAccess.call(view, if (isShortcut) "getMContainerName" else "getFolderName") as? View
             if (label != null && labelViews.put(label, true) == null && largeProgress > 0f) updateLabel?.invoke(label)
         }
         val ratio = LauncherGridIconScale.interpolate(geometry.normal, geometry.enlarged, largeProgress)
         // Keep native preview icons, the plate and the transition image proportionate.
-        scaleAround(view, ratio, geometry.bounds.centerX(), geometry.bounds.centerY(), nativeScale)
+        val pivotX = if (ratio > 1f) geometry.gridPivotX else geometry.bounds.centerX()
+        val pivotY = if (ratio > 1f) geometry.gridPivotY else geometry.bounds.centerY()
+        scaleAround(view, ratio, pivotX, pivotY, nativeScale)
     }
 
     private fun rememberGridCell(view: View, bounds: Rect, scaleLimit: Float) {
@@ -426,6 +433,13 @@ internal object LauncherIconSize {
                         // Reapply only CPI's scale so the flying icon lands at its visible size.
                         val extraX = (scale.appliedX / scale.nativeX - 1f) * bounds.width() / 2f
                         val extraY = (scale.appliedY / scale.nativeY - 1f) * bounds.height() / 2f
+                        val geometry = containers[view]?.bounds
+                        if (geometry != null && !geometry.isEmpty) {
+                            bounds.offset(
+                                (geometry.centerX() - scale.pivotX) * (2f * extraX / geometry.width()),
+                                (geometry.centerY() - scale.pivotY) * (2f * extraY / geometry.height()),
+                            )
+                        }
                         bounds.inset(-extraX, -extraY)
                     }
                 })

@@ -4,6 +4,13 @@
 
 ## Русский
 
+### Сборка 495
+
+- Стекло уведомлений экрана блокировки обновляется при прокрутке и изменении границ карточек. Правка xmicro из PR #8.
+- Настройки фона центра управления применяются через штатное размытие ColorOS. Хуки оптики SystemUI устанавливаются до создания шейдеров.
+- У стекла в «Категориях» единое скругление со штатной подложкой. Растянутые папки и ярлыки выравниваются по сетке с сохранением пропорций.
+- При быстрой смене стилей в «Оформлении» устаревший кадр перехода больше не накладывается на новый.
+
 ### Сборка 494
 
 - В «Оформлении» восстановлены штатные переключатели и ползунки COUI. Размытие и прозрачность показываются в процентах.
@@ -487,6 +494,13 @@
 - Основная конфигурация разработки — **OnePlus 13, ColorOS 17**. Набор системных эффектов зависит от версии System UI и лаунчера. Стекло обеих шторок рассчитано на ColorOS 17. Для его работы включите **System UI** в области LSPosed, а для стекла иконок выберите **Flux** в ColorOS. [Инструкция по установке](https://github.com/Kostubet/CPI-Kostubet-Edition/blob/main/INSTALL.md#русский)
 
 ## English
+
+### Build 495
+
+- Lockscreen notification glass refreshes when cards move or their bounds change. Contributed by xmicro in PR #8.
+- Control Center backdrop settings use stock ColorOS blur. SystemUI optical hooks install before shader creation.
+- Category glass follows the stock background's rounded shape. Wide folders and shortcuts align to the workspace grid while preserving their proportions.
+- Rapid Appearance changes no longer composite obsolete transition frames.
 
 ### Build 494
 
