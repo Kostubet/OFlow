@@ -482,6 +482,8 @@ internal object DockMaterial {
         true
     }.getOrDefault(false)
 
+    // LSPosed resolves these platform methods in the injected launcher process.
+    @android.annotation.SuppressLint("BlockedPrivateApi", "SoonBlockedPrivateApi")
     private fun installPlateClipHooks() {
         // Android copies clipChildren into the node after recording dispatchDraw.
         val displayListWriter = runCatching {
