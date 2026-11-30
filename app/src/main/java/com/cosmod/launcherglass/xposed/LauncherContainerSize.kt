@@ -25,6 +25,7 @@ internal object LauncherContainerSize {
     private var folderType: Class<*>? = null
     private var shortcutType: Class<*>? = null
     private var relayoutShortcut: ((View) -> Unit)? = null
+    private var folderBounds: ((View) -> Rect?)? = null
 
     fun span(item: Any?, getter: String, field: String): Int = item?.let {
         ((NativeIconAccess.call(it, getter) ?: NativeIconAccess.field(it, field)) as? Number)
@@ -45,6 +46,19 @@ internal object LauncherContainerSize {
         val container = (NativeIconAccess.field(item, "container") as? Number)?.toInt()
         // LauncherSettings.Favorites workspace and hotseat containers.
         return container == -100 || container == -101
+    }
+
+    fun views(): List<View> = folders.keys.weakSnapshot() + shortcuts.keys.weakSnapshot()
+
+    fun animationBounds(view: View): Rect? {
+        if (view in folders && inWorkspace(view)) {
+            return folderBounds?.invoke(view)
+        }
+        if (view in shortcuts && inWorkspace(view)) {
+            val bounds = NativeIconAccess.call(view, "getBackgroundBounds") as? Rect ?: return null
+            return Rect(bounds)
+        }
+        return null
     }
 
     fun refresh(parent: ViewGroup? = null) {
@@ -85,6 +99,12 @@ internal object LauncherContainerSize {
             View::class.java, int, int, int, int, IntArray::class.java)
         val groupBounds = preview.getDeclaredMethod("getGroupViewBounds", activity, View::class.java, Rect::class.java)
         val getBounds = preview.getMethod("getBounds", Rect::class.java)
+        folderBounds = { view ->
+            runCatching {
+                val background = NativeIconAccess.call(view, "getPreviewBackground") ?: return@runCatching null
+                Rect().also { getBounds.invoke(background, it) }
+            }.getOrNull()
+        }
         fun field(name: String) = XposedHelpers.findField(preview, name)
         val width = field("mPreviewSizeX")
         val height = field("mPreviewSizeY")
@@ -108,7 +128,7 @@ internal object LauncherContainerSize {
                 val background = param.thisObject
                 folders[view] = true
                 LauncherIconSize.updateContainerLabel(NativeIconAccess.call(view, "getFolderName") as? View)
-                if (!LauncherIconSize.active || param.args[6] != null) return
+                if (!LauncherIconSize.active || param.args[7] != null) return
                 val w = width.getInt(background)
                 val h = height.getInt(background)
                 val x = left.getInt(background)

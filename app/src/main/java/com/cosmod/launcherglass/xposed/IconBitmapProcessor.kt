@@ -128,6 +128,22 @@ object IconBitmapProcessor {
         return glyphSamples > 0 && plateSamples > 0 && uncoveredPlate * 20 >= plateSamples
     }
 
+    internal fun hasDrawerArtwork(icon: ProcessedIcon): Boolean {
+        val glyph = icon.glyphBitmap
+        if (hasDistinctGlyph(glyph, icon.plateMaskBitmap)) return true
+        if (!icon.artwork) return false
+        var reference = 0
+        for (y in 2..10) for (x in 2..10) {
+            val sample = glyph.getPixel(x * glyph.width / 12, y * glyph.height / 12)
+            if (sample ushr 24 < 220) continue
+            if (reference == 0) reference = sample
+            else if (abs(Color.red(sample) - Color.red(reference)) >= 20 ||
+                abs(Color.green(sample) - Color.green(reference)) >= 20 ||
+                abs(Color.blue(sample) - Color.blue(reference)) >= 20) return true
+        }
+        return false
+    }
+
     private fun processIcon(
         src: Bitmap, bgOpacity: Int, classic: Boolean = false, layered: Boolean = false,
         fallbackToClassic: Boolean = false,

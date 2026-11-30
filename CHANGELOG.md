@@ -6,6 +6,7 @@
 
 ### Сборка 496
 
+- «Увеличенные иконки» плавно меняют размер иконок и папок на рабочем столе и в доке.
 - Штатные анимации рабочего стола и дока используют выбранный размер иконок при перетаскивании, долгом нажатии, редактировании и разблокировке.
 - Высота растянутых папок и ярлыков рассчитывается по тому же ряду сетки, что и высота обычных элементов. Ширина по-прежнему задаётся выбранным количеством ячеек.
 - Меню приложений использует общий рендерер оформления. При повреждённом слое логотипа он восстанавливается из исходной иконки.
@@ -504,6 +505,7 @@
 
 ### Build 496
 
+- The Large Icons toggle smoothly resizes workspace and dock icons and folders together.
 - The native home screen and dock animations use the selected icon size during dragging, long presses, editing, and unlock.
 - Wide folders and shortcuts use the same grid row height as regular items and preserve their selected column span.
 - The app drawer uses the shared icon renderer and recovers missing glyphs from the original icon artwork.

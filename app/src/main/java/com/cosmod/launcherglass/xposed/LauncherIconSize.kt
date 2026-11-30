@@ -35,17 +35,19 @@ internal object LauncherIconSize {
     private val rows = WeakHashMap<ViewGroup, GridReference>()
     private val labels = WeakHashMap<View, Float>()
     private var refreshIcon: ((View) -> Unit)? = null
+    private var workspaceIconBounds: ((View) -> Rect?)? = null
     private var refreshLabel: ((View) -> Unit)? = null
     private var refreshWorkspaceLabel: ((View) -> Unit)? = null
-    private var settings = Settings(100, false, 0, 0, 0, 0)
+    private var settings = Settings(false, 100, false, 0, 0, 0, 0)
     private val main by lazy { Handler(Looper.getMainLooper()) }
 
     private data class Settings(
-        val percent: Int, val large: Boolean, val dockWidth: Int, val dockHeight: Int, val dockInset: Int, val dockCorner: Int,
+        val enabled: Boolean, val percent: Int, val large: Boolean, val dockWidth: Int, val dockHeight: Int,
+        val dockInset: Int, val dockCorner: Int,
     )
 
-    internal val percent get() = if (PrefsHelper.enabled) PrefsHelper.launcherIconSize else 100
-    private val large get() = PrefsHelper.enabled && PrefsHelper.desktopLargeIcons
+    private val percent get() = settings.percent
+    private val large get() = settings.large
     internal val active get() = percent != 100 || large
     internal val workspaceRatio get() =
         (percent * (if (large) DesktopAppearance.LARGE_ICON_PERCENT else 100) / 10_000f).coerceAtMost(1.30f)
@@ -55,20 +57,37 @@ internal object LauncherIconSize {
             main.post(::onSettingsChanged)
             return
         }
-        val next = Settings(percent, large, PrefsHelper.dockWidth, PrefsHelper.dockHeight,
+        val enabled = PrefsHelper.enabled
+        val next = Settings(enabled, if (enabled) PrefsHelper.launcherIconSize else 100,
+            enabled && PrefsHelper.desktopLargeIcons, PrefsHelper.dockWidth, PrefsHelper.dockHeight,
             PrefsHelper.dockInset, PrefsHelper.dockCorner)
         if (next == settings) return
-        val refreshGeometry = active || settings.percent != 100 || settings.large
+        val refreshGeometry = active || next.percent != 100 || next.large
         val refreshLabels = next.large != settings.large
+        val icons = if (refreshGeometry) sizes.keys.weakSnapshot() else emptyList()
+        val transition = if (refreshLabels && settings.enabled && next.enabled) {
+            LauncherSizeTransition.capture(icons + LauncherContainerSize.views()) { view ->
+                runCatching { workspaceIconBounds?.invoke(view) ?: LauncherContainerSize.animationBounds(view) }
+                    .getOrNull()
+            }
+        } else null
         settings = next
         if (refreshGeometry) {
-            sizes.keys.weakSnapshot().forEach { if (it.isAttachedToWindow) refreshIcon?.invoke(it) }
+            val wide = icons.filter { view ->
+                val item = view.tag
+                LauncherContainerSize.span(item, "getSpanX", "spanX") == 2 &&
+                    LauncherContainerSize.span(item, "getSpanY", "spanY") == 1
+            }.toHashSet()
+            // Publish the new square row before any wide item reads its height.
+            icons.forEach { if (it.isAttachedToWindow && it !in wide) refreshIcon?.invoke(it) }
+            wide.forEach { if (it.isAttachedToWindow) refreshIcon?.invoke(it) }
             LauncherContainerSize.refresh()
         }
         if (refreshLabels) {
             labels.keys.weakSnapshot().forEach { if (it.isAttachedToWindow) refreshLabel?.invoke(it) }
-            if (next.large) sizes.keys.weakSnapshot().forEach { if (it.isAttachedToWindow) refreshWorkspaceLabel?.invoke(it) }
+            if (next.large) icons.forEach { if (it.isAttachedToWindow) refreshWorkspaceLabel?.invoke(it) }
         }
+        transition?.let(LauncherSizeTransition::start)
     }
 
     internal fun nativeSize(view: View): Int? = sizes[view]?.native
@@ -303,6 +322,11 @@ internal object LauncherIconSize {
                     param.args[0] = adjust(view, native, explicit = true)?.applied ?: native
                 }
             })
+        }
+        workspaceIconBounds = { view ->
+            if (bounds == null || !type.isInstance(view) || !hasWorkspaceLabel(view) ||
+                iconVisible?.getBoolean(view) == false || icon.get(view) == null) null
+            else runCatching { Rect().also { bounds.invoke(view, size.getInt(view), it) } }.getOrNull()
         }
         refreshIcon = { view ->
             runCatching { refresh(view) }.onFailure {

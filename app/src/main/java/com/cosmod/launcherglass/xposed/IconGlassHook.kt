@@ -1,12 +1,17 @@
 package com.cosmod.launcherglass.xposed
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.pm.LauncherApps
 import android.graphics.*
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
+import android.os.UserHandle
 import android.view.Choreographer
 import android.view.View
 import android.view.ViewTreeObserver
@@ -597,8 +602,11 @@ object IconGlassHook {
     }
     private data class LayerCache(val revision:Long,val source:Bitmap?,val generation:Int,val palette:IconPalette,val layers:ProcessedIcon?,val width:Int,val height:Int,val compatibility:Long,val specialPackage:String?)
     private val layerCache=WeakHashMap<Drawable,LayerCache>()
+    private data class DrawerTarget(val component: ComponentName, val user: UserHandle)
+    private data class DrawerBinding(val tag: WeakReference<Any>, val target: DrawerTarget?)
     private data class DrawerLayerKey(val icon: LayerCache, val logo: Bitmap?, val logoGeneration: Int,
-        val mask: Bitmap?, val maskGeneration: Int)
+        val mask: Bitmap?, val maskGeneration: Int, val target: DrawerTarget?)
+    private val drawerTargets = WeakHashMap<View, DrawerBinding>()
     private data class DrawerEntry(val key: DrawerLayerKey, val layers: ProcessedIcon?)
     private val drawerLayers = WeakHashMap<Drawable, DrawerEntry>()
     private val drawerSharedLayers=object:android.util.LruCache<DrawerLayerKey,ProcessedIcon>(12*1024*1024){
@@ -616,10 +624,39 @@ object IconGlassHook {
     }
     private var drawerInFlight=0
 
+    private fun drawerTarget(owner: View): DrawerTarget? {
+        val item = owner.tag ?: return null
+        drawerTargets[owner]?.let { if (it.tag.get() === item) return it.target }
+        val target = (NativeIconAccess.call(item, "getTargetComponent") as? ComponentName)?.let { component ->
+            val user = NativeIconAccess.field(item, "user") as? UserHandle ?: Process.myUserHandle()
+            DrawerTarget(component, user)
+        }
+        drawerTargets[owner] = DrawerBinding(WeakReference(item), target)
+        return target
+    }
+
+    private fun loadDrawerArtwork(context: Context, key: DrawerLayerKey, opacity: Int): ProcessedIcon? {
+        val target = key.target ?: return null
+        val drawable = runCatching {
+            context.getSystemService(LauncherApps::class.java)
+                ?.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                    .setComponent(target.component), target.user)
+                ?.getIcon(context.resources.displayMetrics.densityDpi)
+        }.getOrNull() ?: runCatching {
+            if (target.user == Process.myUserHandle()) context.packageManager.getActivityIcon(target.component) else null
+        }.getOrNull() ?: return null
+        val edge = (key.icon.source?.width ?: maxOf(key.icon.width, key.icon.height)).coerceIn(48, 256)
+        val artwork = Bitmap.createBitmap(edge, edge, Bitmap.Config.ARGB_8888)
+        drawable.setBounds(0, 0, edge, edge)
+        drawable.draw(Canvas(artwork))
+        return IconBitmapProcessor.drawerLayers(artwork, opacity, classic = true, layered = false)
+            ?.takeIf(IconBitmapProcessor::hasDrawerArtwork)
+    }
+
     private fun prepareDrawerLayers(drawable: Drawable, owner: View, sharedKey: DrawerLayerKey) {
         if(drawerPending.containsKey(drawable))return
         val key = sharedKey.icon
-        if (key.source != null || sharedKey.logo != null) drawerSharedLayers.get(sharedKey)?.let {
+        if (key.source != null || sharedKey.logo != null || sharedKey.target != null) drawerSharedLayers.get(sharedKey)?.let {
             drawerLayers[drawable] = DrawerEntry(sharedKey, it)
             return
         }
@@ -633,6 +670,7 @@ object IconGlassHook {
         val foreground=(NativeIconAccess.field(drawable,"mMonoPaint") as? Paint)?.let(::Paint)
         val opacity=PrefsHelper.bgOpacity
         val classic=PrefsHelper.nativeClassicIcons
+        val context = owner.context.applicationContext
         drawerPending[drawable]=sharedKey
         drawerInFlight++
         drawerWorker.execute {
@@ -642,14 +680,22 @@ object IconGlassHook {
                 val native = if (key.specialPackage == null) drawerMonoLayers(sharedKey, foreground,
                     if (palette.custom) palette.background else background, tint) else null
                 native ?: run {
-                    val source=key.source?.takeUnless {it.isRecycled} ?: return@runCatching null
-                    val original=if(key.specialPackage=="com.geteit.andwobble")SpecialIconSupport.legacyLayers(source)
-                        else IconBitmapProcessor.drawerLayers(source,opacity,classic,key.specialPackage!=null)
-                    original?.let { icon ->
+                    val source = key.source?.takeUnless { it.isRecycled }
+                    val themed = source?.let {
+                        if (key.specialPackage == "com.geteit.andwobble") SpecialIconSupport.legacyLayers(it)
+                        else IconBitmapProcessor.drawerLayers(it, opacity, classic, key.specialPackage != null)
+                    }
+                    val validTheme = themed?.takeIf { key.specialPackage != null || IconBitmapProcessor.hasDrawerArtwork(it) }
+                    val original = if (key.specialPackage == null && validTheme == null) {
+                        loadDrawerArtwork(context, sharedKey, opacity)
+                    } else null
+                    (validTheme ?: original)?.let { icon ->
                         val color=if(palette.custom)palette.background else icon.bgColor
                         if(tint!=null && icon.artwork) {
                             val glyph=Bitmap.createBitmap(icon.glyphBitmap.width,icon.glyphBitmap.height,Bitmap.Config.ARGB_8888)
-                            val paint=Paint(Paint.FILTER_BITMAP_FLAG).apply {colorFilter=shadedIconGlyph(palette.foreground,.32f)}
+                            val paint = Paint(Paint.FILTER_BITMAP_FLAG).apply {
+                                colorFilter = shadedIconGlyph(palette.foreground, if (original != null) .72f else .32f)
+                            }
                             Canvas(glyph).drawBitmap(icon.glyphBitmap,0f,0f,paint)
                             icon.copy(glyphBitmap=glyph,bgColor=color)
                         } else icon.copy(bgColor=color,glyphTint=tint)
@@ -661,7 +707,9 @@ object IconGlassHook {
                 drawerPending.remove(drawable)
                 if(PrefsHelper.iconsFeatureEnabled && revision == settingsRevision && PrefsHelper.iconPalette==palette) {
                     drawerLayers[drawable] = DrawerEntry(sharedKey, parts)
-                    if (parts != null && (key.source != null || sharedKey.logo != null)) drawerSharedLayers.put(sharedKey,parts)
+                    if (parts != null && (key.source != null || sharedKey.logo != null || sharedKey.target != null)) {
+                        drawerSharedLayers.put(sharedKey, parts)
+                    }
                 }
                 owner.postInvalidateOnAnimation()
                 drawable.invalidateSelf()
@@ -703,7 +751,8 @@ object IconGlassHook {
         if (drawerOwner != null) {
             val mono = (NativeIconAccess.field(drawable, "mMonoIcon") as? Bitmap)?.takeUnless { it.isRecycled }
             val mask = (NativeIconAccess.field(drawable, "mBgBitmap") as? Bitmap)?.takeUnless { it.isRecycled }
-            val drawerKey = DrawerLayerKey(key, mono, mono?.generationId ?: 0, mask, mask?.generationId ?: 0)
+            val drawerKey = DrawerLayerKey(key, mono, mono?.generationId ?: 0, mask, mask?.generationId ?: 0,
+                drawerTarget(drawerOwner))
             drawerLayers[drawable]?.let { if (it.key == drawerKey) return it.layers }
             prepareDrawerLayers(drawable, drawerOwner, drawerKey)
             return drawerLayers[drawable]?.takeIf { it.key == drawerKey }?.layers
