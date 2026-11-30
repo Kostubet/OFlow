@@ -85,11 +85,13 @@ internal class SoftGlassSliderMaterial(context: Context) {
         optics.setShape(w, h, corner)
         val save = canvas.save()
         try {
-            target.path(native)?.takeUnless { it.isEmpty }?.let(canvas::clipPath)
+            val stockPath = target.path(native)?.takeUnless { it.isEmpty }
+            if (stockPath != null) canvas.clipPath(stockPath)
             canvas.translate(local.left, local.top)
             paint.shader = optics.shader
             paint.alpha = (native.alpha * profile[Parameter.STRENGTH]).toInt()
-            canvas.drawRoundRect(0f, 0f, w, h, corner, corner, paint)
+            if (stockPath != null) canvas.drawRect(0f, 0f, w, h, paint)
+            else canvas.drawRoundRect(0f, 0f, w, h, corner, corner, paint)
         } finally {
             paint.shader = null
             canvas.restoreToCount(save)
