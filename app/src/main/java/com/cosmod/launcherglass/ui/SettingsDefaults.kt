@@ -207,6 +207,8 @@ object SettingsDefaults {
         SettingsProvider.KEY_DOCK_STYLE to 0,
         SettingsProvider.KEY_DOCK_OPACITY to 40,
         SettingsProvider.KEY_DOCK_CORNER to 45,
+        SettingsProvider.KEY_ICON_ROUNDING to -1,
+        SettingsProvider.KEY_FOLDER_ROUNDING to -1,
         SettingsProvider.KEY_DOCK_INSET to 8,
         SettingsProvider.KEY_DOCK_LIQUID_WIDTH to 40,
         SettingsProvider.KEY_DOCK_LIQUID_DISTORTION to 50,

@@ -107,6 +107,8 @@ class SettingsProvider : ContentProvider() {
                 bundle.putInt(KEY_DOCK_STYLE,prefs.getInt(KEY_DOCK_STYLE,0).coerceIn(0,2))
                 bundle.putInt(KEY_DOCK_OPACITY,prefs.getInt(KEY_DOCK_OPACITY,40).coerceIn(0,100))
                 bundle.putInt(KEY_DOCK_CORNER,prefs.getInt(KEY_DOCK_CORNER,35).coerceIn(0,50))
+                bundle.putInt(KEY_ICON_ROUNDING, prefs.getInt(KEY_ICON_ROUNDING, -1).coerceIn(-1, 50))
+                bundle.putInt(KEY_FOLDER_ROUNDING, prefs.getInt(KEY_FOLDER_ROUNDING, -1).coerceIn(-1, 50))
                 bundle.putInt(KEY_DOCK_INSET,prefs.getInt(KEY_DOCK_INSET,8).coerceIn(0,32))
                 bundle.putInt(KEY_DOCK_LIQUID_WIDTH,prefs.getInt(KEY_DOCK_LIQUID_WIDTH,40).coerceIn(0,100))
                 bundle.putInt(KEY_DOCK_LIQUID_DISTORTION,prefs.getInt(KEY_DOCK_LIQUID_DISTORTION,50).coerceIn(0,300))
@@ -328,6 +330,8 @@ class SettingsProvider : ContentProvider() {
         const val KEY_DOCK_STYLE = "dock_style"
         const val KEY_DOCK_OPACITY = "dock_opacity"
         const val KEY_DOCK_CORNER = "dock_corner"
+        const val KEY_ICON_ROUNDING = "launcher_icon_rounding"
+        const val KEY_FOLDER_ROUNDING = "launcher_folder_rounding"
         const val KEY_DOCK_INSET = "dock_inset"
         const val KEY_DOCK_LIQUID_WIDTH = "dock_liquid_width"
         const val KEY_DOCK_LIQUID_DISTORTION = "dock_liquid_distortion"

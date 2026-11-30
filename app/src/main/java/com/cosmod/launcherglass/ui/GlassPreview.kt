@@ -67,6 +67,8 @@ internal class GlassPreview(
     private var largeFolderMaterial: Material? = null
     private var widgetScene=false
     private var edgeScope=-1
+    private var iconRounding = -1
+    private var folderRounding = -1
     private var newEngine=false
     private var engineOptics=GlassEngineSettings.Optics()
     private var largeFolderEngine=false
@@ -89,6 +91,8 @@ internal class GlassPreview(
     }
     fun configure(bundle:android.os.Bundle,scope:Int,opticsOverride:GlassEngineSettings.Optics?=null){
         edgeScope=scope
+        iconRounding = bundle.getInt(SettingsProvider.KEY_ICON_ROUNDING, -1).coerceIn(-1, 50)
+        folderRounding = bundle.getInt(SettingsProvider.KEY_FOLDER_ROUNDING, -1).coerceIn(-1, 50)
         val sourceScope=if(scope==com.cosmod.launcherglass.xposed.GlassSurface.FOLDERS &&
             !bundle.getBoolean(FolderSettingsKeys.OWN))0 else scope
         newEngine=com.cosmod.launcherglass.xposed.KyantGlassEngine.enabled(sourceScope,bundle)
@@ -370,7 +374,7 @@ internal class GlassPreview(
             val input = blurred(base, profile)
             source.set(crop.left * input.width / width, crop.top * input.height / height,
                 crop.right * input.width / width, crop.bottom * input.height / height)
-            drawNativeSurface(canvas, profile, input, scene, shape)
+            drawNativeSurface(canvas, profile, input, scene, GlassGeometry.cornerMask(shape, folderRounding))
             left += itemWidth + gap
         }
     }
@@ -401,8 +405,10 @@ internal class GlassPreview(
             canvas.drawBitmap(icon.source, null, crop, paint)
             return
         }
-        val mask=if(current.enabled && current.liquid)GlassGeometry.refinedMask(icon.layers.plateMaskBitmap)
-            else icon.layers.plateMaskBitmap
+        val stockMask = icon.layers.plateMaskBitmap
+        val baseMask = GlassGeometry.cornerMask(stockMask, iconRounding)
+        val mask = if (baseMask === stockMask && current.enabled && current.liquid) GlassGeometry.refinedMask(baseMask)
+            else baseMask
         val saved = canvas.saveLayer(crop, null)
         try {
             if (current.enabled) drawPlate(canvas, current, input, filter, mask)
@@ -418,9 +424,16 @@ internal class GlassPreview(
             paint.blendMode = null
             canvas.restoreToCount(saved)
         }
+        val glyphLayer = if (baseMask !== stockMask) canvas.saveLayer(crop, null) else -1
         paint.colorFilter = if (palette?.custom == true || palette?.whiteGlyph == true) palette.filter else null
         canvas.drawBitmap(icon.layers.glyphBitmap, null, crop, paint)
         paint.colorFilter = null
+        if (glyphLayer >= 0) {
+            paint.blendMode = android.graphics.BlendMode.DST_IN
+            canvas.drawBitmap(mask, null, crop, paint)
+            paint.blendMode = null
+            canvas.restoreToCount(glyphLayer)
+        }
         drawEdges(canvas,current,mask)
     }
 

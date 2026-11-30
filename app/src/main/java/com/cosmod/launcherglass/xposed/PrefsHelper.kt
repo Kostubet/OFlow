@@ -54,6 +54,10 @@ object PrefsHelper {
     @Volatile var dockStyle=0
     @Volatile var dockOpacity=0
     @Volatile var dockCorner=35
+    @Volatile var iconRounding = -1
+        private set
+    @Volatile var folderRounding = -1
+        private set
     @Volatile var dockInset=8
     @Volatile var dockWidth=100
     @Volatile var dockHeight=100
@@ -366,7 +370,13 @@ object PrefsHelper {
             val blurModeChanged=newBlurMode!=blurMode
             val blurEnabledChanged=newBlurEnabled!=blurEnabled || newIconBlurEnabled!=iconBackdropBlurEnabled
             val folderEnabledChanged=newFolderBlurEnabled!=folderBlurEnabled
-            val materialChanged=iconsSectionChanged || classicChanged || iconPlateFinishChanged || accentChanged || edgeChanged || opticsChanged || glassEngineChanged || performanceChanged || backendChanged || newBgOpacity!=bgOpacity || blurEnabledChanged ||
+            val newIconRounding = bundle.getInt(SettingsProvider.KEY_ICON_ROUNDING, -1).coerceIn(-1, 50)
+            val newFolderRounding = bundle.getInt(SettingsProvider.KEY_FOLDER_ROUNDING, -1).coerceIn(-1, 50)
+            val iconRoundingChanged = newIconRounding != iconRounding
+            val folderRoundingChanged = newFolderRounding != folderRounding
+            iconRounding = newIconRounding
+            folderRounding = newFolderRounding
+            val materialChanged=iconRoundingChanged || iconsSectionChanged || classicChanged || iconPlateFinishChanged || accentChanged || edgeChanged || opticsChanged || glassEngineChanged || performanceChanged || backendChanged || newBgOpacity!=bgOpacity || blurEnabledChanged ||
                 newFolderBlurEnabled!=folderBlurEnabled || newFolderIconsBlurEnabled!=folderIconsBlurEnabled ||
                 newIconStroke != iconStroke || newStrokeOpacity != strokeOpacity ||
                 newGradientOpacity != gradientOpacity || glyphOutlineChanged || paletteChanged ||
@@ -476,7 +486,11 @@ object PrefsHelper {
             if(!loaded || masterChanged || blurModeChanged || iconsSectionChanged || blurEnabledChanged || performanceChanged ||
                 wallpaperEffectsEnabled!=previousWallpaperEffects)LiveBlurEngine.onPrefsChanged()
             NativeSurfaceLive.onSettingsChanged()
-            if(masterChanged || iconsSectionChanged || folderEnabledChanged || materialChanged || folderChanged)FolderMaterialHook.onSettingsChanged()
+            if (masterChanged || iconsSectionChanged || folderEnabledChanged || materialChanged ||
+                folderChanged || folderRoundingChanged
+            ) {
+                FolderMaterialHook.onSettingsChanged(folderRoundingChanged, iconRoundingChanged)
+            }
             LiftedBackdrop.onSettingsChanged()
             if(masterChanged || iconsSectionChanged || materialChanged || paletteChanged)MultiIconMaterialHook.onSettingsChanged()
             if (redrawWidgets) PhotoWidgetMaterial.onSettingsChanged(deferRedraw = batchWidgets)

@@ -402,6 +402,8 @@
     "large_folder_glass_strength": 39,
     "large_folder_glass_style": 1,
     "large_folder_glass_width": 11,
+    "launcher_folder_rounding": -1,
+    "launcher_icon_rounding": -1,
     "launcher_icon_size": 100,
     "liquid_distortion": 209,
     "liquid_width": 60,

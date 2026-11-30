@@ -1960,6 +1960,10 @@ class MainActivity : AppCompatActivity() {
             getString(R.string.ui_icon_size_hint))
         gate(iconSize,::master)
         add(general,card(iconSize),bottom=8)
+        val iconRounding = slider(getString(R.string.ui_icon_rounding), SettingsProvider.KEY_ICON_ROUNDING,
+            -1, 50, "%", formatter = ::roundingLabel)
+        gate(iconRounding, ::master)
+        add(general, card(iconRounding), bottom = 8)
         val warning=column().apply {setPadding(dp(20),dp(16),dp(20),dp(16))}
         add(warning,text(getString(R.string.ui_flux_only_title),16f,bold=true).apply {
             setTextColor(onSurface)
@@ -3120,7 +3124,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun roundingLabel(value: Int) =
+        if (value < 0) getString(R.string.ui_open_folder_stock) else "$value%"
+
     private fun folderSection(body:LinearLayout,general:LinearLayout,colors:LinearLayout){
+        val folderRounding = slider(getString(R.string.ui_folder_rounding), SettingsProvider.KEY_FOLDER_ROUNDING,
+            -1, 50, "%", formatter = ::roundingLabel)
+        gate(folderRounding) { blur() && bool(SettingsProvider.KEY_FOLDER_BLUR_ENABLED) }
+        add(general, card(folderRounding), bottom = 8)
         add(general,card(switchRow(getString(R.string.ui_folder_centered), OpenFolderSettings.CENTERED,
             getString(R.string.ui_folder_centered_hint)).also { gate(it, ::master) }),bottom=8)
         val openFolder = column()

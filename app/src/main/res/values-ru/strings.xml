@@ -20,4 +20,6 @@
     <string name="status_bar_blur_height">Высота области размытия</string>
     <string name="status_bar_blur_smoothness">Плавность перехода</string>
     <string name="status_bar_blur_dimming">Дополнительное затемнение</string>
+    <string name="ui_icon_rounding">Скругление иконок</string>
+    <string name="ui_folder_rounding">Скругление закрытых папок</string>
 </resources>

@@ -20,4 +20,6 @@
     <string name="status_bar_blur_height">Blur area height</string>
     <string name="status_bar_blur_smoothness">Gradient smoothness</string>
     <string name="status_bar_blur_dimming">Additional dimming</string>
+    <string name="ui_icon_rounding">Icon rounding</string>
+    <string name="ui_folder_rounding">Closed folder rounding</string>
 </resources>

@@ -147,6 +147,7 @@ internal object SettingsTransfer {
             SettingsProvider.KEY_DOCK_STYLE -> 0L..2L
             SettingsProvider.KEY_DOCK_OPACITY -> 0L..100L
             SettingsProvider.KEY_DOCK_CORNER -> 0L..50L
+            SettingsProvider.KEY_ICON_ROUNDING, SettingsProvider.KEY_FOLDER_ROUNDING -> -1L..50L
             SettingsProvider.KEY_DOCK_INSET -> 0L..32L
             SettingsProvider.KEY_DOCK_LIQUID_WIDTH -> 0L..100L
             SettingsProvider.KEY_DOCK_LIQUID_DISTORTION -> 0L..300L

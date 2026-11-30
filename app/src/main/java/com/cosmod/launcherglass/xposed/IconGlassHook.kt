@@ -791,8 +791,9 @@ object IconGlassHook {
             Looper.myLooper()==Looper.getMainLooper()){
             pendingIconBackdrops[binding.view]=true
         }
-        val plateMask=if(compatible!=null && PrefsHelper.liquidGlass)
-            GlassGeometry.refinedMask(parts.plateMaskBitmap) else parts.plateMaskBitmap
+        val baseMask = GlassGeometry.cornerMask(parts.plateMaskBitmap, PrefsHelper.iconRounding)
+        val plateMask = if (baseMask === parts.plateMaskBitmap && compatible != null && PrefsHelper.liquidGlass)
+            GlassGeometry.refinedMask(baseMask) else baseMask
         // Native surface capture enlarges a 210px icon to e.g. 1200px.
         // Material geometry scales, but the sampled wallpaper footprint must
         // stay the size of the original icon, not the offscreen surface.
@@ -828,7 +829,18 @@ object IconGlassHook {
             if(PrefsHelper.iconStroke && PrefsHelper.strokeOpacity>0){
                 target.drawBitmap(GlassGeometry.rim(plateMask),null,local,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
             }
-            drawIconGlyph(target, local, parts)
+            if (baseMask === parts.plateMaskBitmap) {
+                drawIconGlyph(target, local, parts)
+            } else {
+                val saved = target.saveLayer(RectF(local), null)
+                try {
+                    drawIconGlyph(target, local, parts)
+                    val maskPaint = Paint(Paint.FILTER_BITMAP_FLAG).apply { blendMode = BlendMode.DST_IN }
+                    target.drawBitmap(plateMask, null, local, maskPaint)
+                } finally {
+                    target.restoreToCount(saved)
+                }
+            }
         }
     }
     private fun drawIconGlyph(canvas: Canvas, bounds: Rect, parts: ProcessedIcon) {
@@ -971,7 +983,8 @@ object IconGlassHook {
                     val rect=RectF(bounds);local.mapRect(rect)
                     val preview=folderPreview.get()==true || owner?.javaClass?.name?.contains("FolderIcon")==true
                     val mini=MiniIconRefresh.isMini(preview,rect.width(),rect.height(),bounds.width(),bounds.height())
-                    if(DragPreviewMaterial.captureIcon(canvas,sourceIcon,bounds,owner,drawable.alpha,mini,nativeParts.plateMaskBitmap))return true
+                    if(DragPreviewMaterial.captureIcon(canvas,sourceIcon,bounds,owner,drawable.alpha,mini,
+                        GlassGeometry.cornerMask(nativeParts.plateMaskBitmap, PrefsHelper.iconRounding)))return true
                 }
                 val gpuDynamic=PrefsHelper.gpuEffects && SpecialIconSupport.dynamic(sourceIcon) && sourceIcon.alpha==255 &&
                     android.os.Build.VERSION.SDK_INT>=33 && canvas.isHardwareAccelerated && surfaceSource==null

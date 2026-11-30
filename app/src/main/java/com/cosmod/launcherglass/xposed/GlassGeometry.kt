@@ -2,18 +2,53 @@ package com.cosmod.launcherglass.xposed
 
 import android.graphics.*
 import android.util.LruCache
+import com.cosmod.launcherglass.ui.onextbox.addOplusSmoothRoundRect
 import java.util.WeakHashMap
 import kotlin.math.*
 
 /** Native Flux alpha geometry, shared and baked once, never on live frames. */
 internal object GlassGeometry {
     private data class ShapeKey(val w:Int,val h:Int,val hash:Long)
-    private class Geometry(val key:ShapeKey,val alpha:ByteArray,val rounding:Float,val antialiased:Boolean){
+    private class Geometry(val key:ShapeKey,val alpha:ByteArray,val rounding:Float,val antialiased:Boolean,val bounds:Rect){
         // Only the contour rim needs the distance field; material creation
         // with the contour switched off reads alpha and rounding only.
         var depth:FloatArray?=null
     }
     private class NativeMask(val generation:Int,val geometry:Geometry)
+    private data class CornerKey(val width: Int, val height: Int, val bounds: Rect, val percent: Int)
+    private data class RoundedMask(val generation: Int, val percent: Int, val bitmap: Bitmap)
+    private val roundedSources = WeakHashMap<Bitmap, RoundedMask>()
+    private val cornerMasks = object : LruCache<CornerKey, Bitmap>(4 * 1024 * 1024) {
+        override fun sizeOf(key: CornerKey, value: Bitmap) = value.allocationByteCount
+    }
+
+    @Synchronized
+    fun cornerMask(mask: Bitmap, percent: Int): Bitmap {
+        if (percent < 0) return mask
+        val generation = mask.generationId
+        roundedSources[mask]?.let {
+            if (it.generation == generation && it.percent == percent) return it.bitmap
+        }
+        val bounds = geometry(mask).bounds
+        if (bounds.isEmpty) return mask
+        val key = CornerKey(mask.width, mask.height, bounds, percent)
+        cornerMasks[key]?.let {
+            roundedSources[mask] = RoundedMask(generation, percent, it)
+            return it
+        }
+        val rect = RectF(bounds)
+        val radius = min(rect.width(), rect.height()) * (percent / 100f)
+        val path = Path()
+        if (radius == 0f || !addOplusSmoothRoundRect(path, rect, radius) || path.isEmpty) {
+            path.rewind()
+            path.addRoundRect(rect, radius, radius, Path.Direction.CW)
+        }
+        val bitmap = Bitmap.createBitmap(mask.width, mask.height, Bitmap.Config.ARGB_8888)
+        Canvas(bitmap).drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+        cornerMasks.put(key, bitmap)
+        roundedSources[mask] = RoundedMask(generation, percent, bitmap)
+        return bitmap
+    }
     private data class RimKey(val shape:ShapeKey,val opacity:Int)
     private val nativeMasks=WeakHashMap<Bitmap,NativeMask>()
     // Sized for all plate, cluster and panel masks in use plus a history:
@@ -91,7 +126,8 @@ internal object GlassGeometry {
         while(inset<edge/2 && (alpha[(top+inset).coerceIn(0,h-1)*w+(left+inset).coerceIn(0,w-1)].toInt() and 255)<128)inset++
         val rounding=(inset/(.29289322f*edge)).coerceIn(0f,.5f)
         com.cosmod.launcherglass.util.GlassLogger.limited("GlassGeometry","nativeMask"){"Native mask ${w}x$h, bounds=$left,$top,$right,$bottom, opticalCorner=$rounding"}
-        return Geometry(key,alpha,rounding,antialiased = partialCoverage >= maxOf(4,min(w,h)/10)).also {
+        return Geometry(key,alpha,rounding,antialiased = partialCoverage >= maxOf(4,min(w,h)/10),
+            bounds = Rect(left, top, right + 1, bottom + 1)).also {
             shapes.put(key,it);nativeMasks[mask]=NativeMask(mask.generationId,it)
         }
     }

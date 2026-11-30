@@ -140,6 +140,8 @@ internal object FolderMaterialHook {
     private fun enabled()=PrefsHelper.enabled && PrefsHelper.blurEnabled && PrefsHelper.folderBlurEnabled
     private fun shortcut(view:View?)=view?.javaClass?.name=="com.android.launcher3.viewcontainer.ShortcutContainer"
     private fun enabled(view:View?)=if(shortcut(view))PrefsHelper.shortcutGlassEnabled else enabled()
+    private fun configuredCorner(view: View?) =
+        if (shortcut(view)) PrefsHelper.iconRounding else PrefsHelper.folderRounding
     private fun openGlassEnabled() = PrefsHelper.enabled && when (FolderSettings.openMaterial) {
         OpenFolderSettings.CUSTOM -> FolderSettings.openStyle != null
         OpenFolderSettings.INHERIT -> enabled()
@@ -152,11 +154,15 @@ internal object FolderMaterialHook {
     private fun closedFolderPath(bounds: Rect, radius: Float, kind: FolderPreviewKind): NativeShape {
         val rect = RectF(bounds)
         val path = Path()
-        if (!addOplusSmoothRoundRect(path, rect, radius) || path.isEmpty) {
+        addSmoothCorner(path, rect, radius)
+        return NativeShape(path, SurfaceMaterial.descriptor("folder", kind.ordinal))
+    }
+
+    private fun addSmoothCorner(path: Path, rect: RectF, radius: Float) {
+        if (radius <= 0f || !addOplusSmoothRoundRect(path, rect, radius) || path.isEmpty) {
             path.rewind()
             path.addRoundRect(rect, radius, radius, Path.Direction.CW)
         }
-        return NativeShape(path, SurfaceMaterial.descriptor("folder", kind.ordinal))
     }
 
     private fun nativePath(view:View,bounds:Rect,radius:Float,info:Any?,sx:Int,sy:Int):NativeShape?=try {
@@ -266,15 +272,22 @@ internal object FolderMaterialHook {
             val sx=(try {info?.let {XposedHelpers.callMethod(it,"getSpanX")} as? Int}catch(_:Throwable){null}) ?: span?.getOrNull(0) ?: 1
             val sy=(try {info?.let {XposedHelpers.callMethod(it,"getSpanY")} as? Int}catch(_:Throwable){null}) ?: span?.getOrNull(1) ?: 1
             val kind = source.get()?.let { FolderPreviewKind.classify(it.javaClass.name, sx, sy) }
-            val radius = kind?.radius(minOf(bounds.width(), bounds.height()), rawRadius) ?: rawRadius
+            val edge = minOf(bounds.width(), bounds.height())
+            val customCorner = if (openPanel) -1 else configuredCorner(source.get())
+            val radius = if (customCorner >= 0) edge * (customCorner / 100f)
+                else kind?.radius(edge, rawRadius) ?: rawRadius
             val path=cachedPath
             if(cachedBounds!=bounds || cachedRadius!=radius || cachedInfo!==info || cachedSpanX!=sx || cachedSpanY!=sy || cachedRevision!=geometryRevision){
             path.reset()
             pathFingerprint=null
-            if(kind != null) {
+            if (customCorner >= 0 && kind == null) {
+                addSmoothCorner(path, RectF(bounds), radius)
+                pathFingerprint = SurfaceMaterial.descriptor("custom folder", customCorner)
+            } else if(kind != null) {
                 val shape = closedFolderPath(bounds, radius, kind)
                 path.set(shape.path)
-                pathFingerprint = shape.descriptor
+                pathFingerprint = if (customCorner >= 0) SurfaceMaterial.descriptor("custom folder", kind.ordinal, customCorner)
+                    else shape.descriptor
             } else if(native!=null){
                 nativePath(view,bounds,radius,info,sx,sy)?.let {path.set(it.path);pathFingerprint=it.descriptor}
             }
@@ -579,12 +592,19 @@ internal object FolderMaterialHook {
         // normal shortcut plate. Never call the incompatible folder overload.
         replace(background,view)
     }
-    fun onSettingsChanged(){
-        if(Looper.myLooper()!=Looper.getMainLooper()){main.post {onSettingsChanged()};return}
+    fun onSettingsChanged(redrawFolders: Boolean = false, redrawShortcuts: Boolean = false) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            main.post { onSettingsChanged(redrawFolders, redrawShortcuts) }
+            return
+        }
         for((background,state) in backgrounds.strongSnapshot()){
             val view=state.view.get() ?: continue
-            val custom=field(background,"mBgDrawable") is Material
-            if(custom==enabled(view))continue
+            val material = field(background, "mBgDrawable") as? Material
+            if (material != null && (if (shortcut(view)) redrawShortcuts else redrawFolders)) {
+                material.invalidateSelf()
+                view.invalidate()
+            }
+            if ((material != null) == enabled(view)) continue
             try {
                 val context=state.context.get() ?: continue
                 val activity=state.activity.get() ?: continue
@@ -652,15 +672,25 @@ internal object FolderMaterialHook {
                     val sx=(info?.let {XposedHelpers.callMethod(it,"getSpanX")} as? Int) ?: 1
                     val sy=(info?.let {XposedHelpers.callMethod(it,"getSpanY")} as? Int) ?: 1
                     val kind = material.source.get()?.let { FolderPreviewKind.classify(it.javaClass.name, sx, sy) }
-                    val radius = kind?.radius(minOf(bounds.width(), bounds.height()), rawRadius) ?: rawRadius
-                    val shape = if (kind == null) nativePath(view,bounds,radius,info,sx,sy)
-                        else closedFolderPath(bounds, radius, kind)
+                    val edge = minOf(bounds.width(), bounds.height())
+                    val customCorner = configuredCorner(material.source.get() ?: view)
+                    val radius = if (customCorner >= 0) edge * (customCorner / 100f)
+                        else kind?.radius(edge, rawRadius) ?: rawRadius
+                    val shape = when {
+                        kind != null -> closedFolderPath(bounds, radius, kind)
+                        customCorner >= 0 -> NativeShape(
+                            Path().also { addSmoothCorner(it, RectF(bounds), radius) },
+                            SurfaceMaterial.descriptor("custom folder", customCorner),
+                        )
+                        else -> nativePath(view, bounds, radius, info, sx, sy)
+                    }
                     val path=shape?.path ?: Path()
                     if(path.isEmpty) {
                         val manager=XposedHelpers.findClass("com.android.launcher3.util.SmoothRoundedManager",loader)
                         XposedHelpers.callStaticMethod(manager,"createIconFolderClipPath",path,RectF(bounds),radius,radius,sx,sy)
                     }
-                    val fingerprint=shape?.descriptor ?: SurfaceMaterial.descriptor("icon",sx,sy)
+                    val fingerprint = if (customCorner >= 0) SurfaceMaterial.descriptor("custom folder", kind?.ordinal, customCorner)
+                        else shape?.descriptor ?: SurfaceMaterial.descriptor("icon",sx,sy)
                     if(SurfaceMaterial.draw(canvas,bounds,view,material,radius,path,alpha=material.alpha,style=style(view,sx>1 && sy>1),pathFingerprint=fingerprint)){
                         if(converted.put(param.thisObject,true)==null)GlassLogger.i("FolderMaterial","Native hover/resize material: bounds=$bounds, radius=$radius")
                         param.result=null
