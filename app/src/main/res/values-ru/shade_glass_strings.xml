@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="shade_glass_tile_blur">Размытие плиток</string>
+    <string name="shade_glass_tile_blur_hint">Круглые и крупные плитки. Настройка действует отдельно от размытия фона центра управления.</string>
     <string name="shade_glass_title">Liquid Glass — Центр управления и уведомления</string>
     <string name="shade_glass_keywords">шторка быстрые настройки центр управления уведомления преломление размытие линза цвет производительность группы действия компактные развернутые</string>
     <string name="shade_glass_control">Центр управления</string>

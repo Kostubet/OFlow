@@ -32,6 +32,7 @@ internal class ShadeGlassPreview(context: Context, private val panel: Panel, pri
     private val backgroundRenderer=ShadeGlassRenderer()
     private var shader: android.graphics.RuntimeShader? = null
     private var profile = read()
+    private var tileProfile = profile?.forControlTile()
     private val sourceMatrix = android.graphics.Matrix()
     private val shapeData = FloatArray(8)
     private var backdrop=readBackground?.invoke()
@@ -46,6 +47,7 @@ internal class ShadeGlassPreview(context: Context, private val panel: Panel, pri
 
     fun refresh() {
         profile = read()
+        tileProfile = profile?.forControlTile()
         backdrop=readBackground?.invoke()
         invalidate()
     }
@@ -104,7 +106,10 @@ internal class ShadeGlassPreview(context: Context, private val panel: Panel, pri
         bounds.set(l, t, r, b)
         paint.color = if (active || !dark) 0xffe9ebf0.toInt() else 0xff282b36.toInt()
         c.drawRoundRect(bounds, radius, radius, paint)
-        val glass = profile ?: return
+        val glass = when (kind) {
+            Component.ROUND, Component.LARGE, Component.OTHER_TILE -> tileProfile
+            else -> profile
+        } ?: return
         if (Build.VERSION.SDK_INT < 33 || !hasRenderer || !c.isHardwareAccelerated || active && glass.white) return
         val strength = glass[SoftGlassSettings.Parameter.STRENGTH]
         if (strength <= 0f) return

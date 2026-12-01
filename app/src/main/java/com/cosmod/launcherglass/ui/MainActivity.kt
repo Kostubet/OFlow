@@ -2227,6 +2227,13 @@ class MainActivity : AppCompatActivity() {
             add(controls, radius)
             refreshers.add { radius.setOpen(newEngine() == usesNewEngine, canAnimate()) }
         }
+        if (surface == SoftGlassSettings.Surface.CONTROL) {
+            val range = ShadeGlassSettings.tileBlurRange
+            val inherit = getString(R.string.shade_glass_inherit)
+            add(controls, slider(getString(R.string.shade_glass_tile_blur), ShadeGlassSettings.CONTROL_TILE_BLUR_RADIUS,
+                range.first, range.last, "dp", getString(R.string.shade_glass_tile_blur_hint),
+                formatter = { if (it < 0) inherit else "$it dp" }).also { gate(it, active) })
+        }
 
         val lens = column()
         val lensEnabled = { active() && hasLens() }

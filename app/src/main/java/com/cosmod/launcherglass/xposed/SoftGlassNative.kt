@@ -133,6 +133,7 @@ internal object SoftGlassNative {
     private class Session(private val context: Context, private val sidebar: Boolean) {
         @Volatile var profiles: Map<Surface, Profile> = emptyMap()
             private set
+        private var controlTileProfile: Profile? = null
         var followControlForVolume = true
             private set
         private val lock = Any()
@@ -155,6 +156,7 @@ internal object SoftGlassNative {
                 val material = profiles[Surface.CONTROL]?.material
                 material == SoftGlassSettings.Material.LIQUID || material == SoftGlassSettings.Material.NEW_ENGINE
             },
+            explicitTileBlur = { (profiles[Surface.CONTROL]?.tileBlurRadius ?: -1) >= 0 },
             drawSelected = selected@{ canvas, drawable, target, color, selection, filter ->
                 if (Looper.myLooper() != main.looper) return@selected false
                 val view = target.view.get() ?: return@selected false
@@ -198,13 +200,16 @@ internal object SoftGlassNative {
         private data class EffectState(val shader: RuntimeShader, val state: Applied?)
         private data class Binding(val effect: EffectState, val setter: Method, val mode: Int?)
         private data class Applied(val surface: Surface, val profile: Profile, val dark: Boolean,
-            val density: Float, val width: Int, val height: Int, val x: Float, val y: Float, val role: Float)
+            val density: Float, val width: Int, val height: Int, val x: Float, val y: Float, val role: Float,
+            val nativeTile: Boolean = false)
+        private var reportedTileBlur: Int? = null
 
         fun update(values: Map<Surface, Profile>, followVolume: Boolean = followControlForVolume) {
             val previous = profiles
             val volumeChanged = followControlForVolume != followVolume
             if (previous == values && !volumeChanged) return
             profiles = values
+            controlTileProfile = values[Surface.CONTROL]?.forControlTile()
             followControlForVolume = followVolume
             if (Surface.LOCK !in values) legacyActivities.clear()
             if ((Surface.CONTROL in previous && Surface.CONTROL !in values) ||
@@ -266,7 +271,7 @@ internal object SoftGlassNative {
             return null
         }
 
-        private fun state(view: View?, target: SoftGlassPanelTargets.Owner?): Applied? {
+        private fun state(view: View?, target: SoftGlassPanelTargets.Owner?, tile: Boolean = target?.tile == true): Applied? {
             val current = profiles
             if (current.isEmpty()) return null
             val role = target?.kind
@@ -280,7 +285,8 @@ internal object SoftGlassNative {
                 view != null -> owner(view)
                 else -> null
             }
-            val profile = current[surface ?: return null] ?: return null
+            surface ?: return null
+            val profile = (if (surface == Surface.CONTROL && tile) controlTileProfile else current[surface]) ?: return null
             val resources = view?.resources ?: context.resources
             val metrics = resources.displayMetrics
             val dark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
@@ -288,7 +294,8 @@ internal object SoftGlassNative {
             if (moves) tilt.request()
             return Applied(surface, profile, dark, metrics.density, metrics.widthPixels, metrics.heightPixels,
                 if (moves) tiltX else 0f, if (moves) tiltY else 0f,
-                if (role == SoftGlassPanelTargets.Kind.NOTIFICATION) surface.shaderRole else role?.role ?: surface.shaderRole)
+                if (role == SoftGlassPanelTargets.Kind.NOTIFICATION) surface.shaderRole else role?.role ?: surface.shaderRole,
+                nativeTile = surface == Surface.CONTROL && tile)
         }
 
         private fun owner(view: View): Surface? {
@@ -408,7 +415,10 @@ internal object SoftGlassNative {
                         val native = shaderOwner.get(plate) ?: return
                         val shader = program.get(native) as? RuntimeShader ?: return
                         val tracked = synchronized(lock) { shaders[shader] } ?: return
-                        val state = if (profiles.isEmpty()) null else state(view, target)
+                        val tile = Surface.CONTROL in profiles &&
+                            (target?.tile == true || (target == null || target.kind == SoftGlassPanelTargets.Kind.CONTROL_TILE) &&
+                                panelTargets.isTile(plate, view))
+                        val state = if (profiles.isEmpty()) null else state(view, target, tile)
                         if (state == null && !tracked.everApplied) return
                         if (tracked.applied != state) {
                             apply(shader, state)
@@ -428,6 +438,10 @@ internal object SoftGlassNative {
                             target?.let(panelTargets::nativeDrawn)
                             if (rendered.add(state.role))
                                 GlassLogger.i("SoftGlass", "Native material applied: ${state.surface} role=${state.role}")
+                            if (state.nativeTile && state.profile.optics?.radius != reportedTileBlur) {
+                                reportedTileBlur = state.profile.optics?.radius
+                                GlassLogger.i("SoftGlass", "Control tile optical blur: ${reportedTileBlur}dp")
+                            }
                         }
                     }.onFailure { error ->
                         GlassLogger.limited("SoftGlass", "draw") { "Native material retained: ${error.javaClass.simpleName}" }
@@ -509,7 +523,7 @@ internal object SoftGlassNative {
                 return
             }
             SoftGlassShader.applyProfile(shader, state.profile, state.role, state.dark, state.density,
-                state.width.toFloat(), state.height.toFloat(), state.x, state.y)
+                state.width.toFloat(), state.height.toFloat(), state.x, state.y, nativeTile = state.nativeTile)
         }
     }
 }

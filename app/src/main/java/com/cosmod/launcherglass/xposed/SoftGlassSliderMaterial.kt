@@ -84,29 +84,28 @@ internal class SoftGlassSliderMaterial(context: Context) {
             SoftGlassPanelTargets.Kind.CONTROL_TILE -> .28f
             else -> .5f
         }).coerceAtMost(edge * .5f)
-        val optics = sample?.let {
-            matrix.setScale(it.area.width() * w / (it.image.width * screen.width()),
-                it.area.height() * h / (it.image.height * screen.height()))
-            matrix.postTranslate((it.area.left - screen.left) * w / screen.width(),
-                (it.area.top - screen.top) * h / screen.height())
-            plates.getOrPut(native) { SoftGlassShader.Plate() }.apply {
-                apply(profile, role, dark, metrics, lightX, lightY)
-                bindImage(it.image, matrix)
-                setShape(w, h, corner)
-                setTileFill(tileColor, selection, if (selectedTile) profile[Parameter.STRENGTH] else 0f,
-                    if (selectedTile && selection < 1f) native.alpha else 0)
+        val optics = plates.getOrPut(native) { SoftGlassShader.Plate() }.apply {
+            apply(profile, role, dark, metrics, lightX, lightY)
+            if (sample == null) clearImage() else {
+                matrix.setScale(sample.area.width() * w / (sample.image.width * screen.width()),
+                    sample.area.height() * h / (sample.image.height * screen.height()))
+                matrix.postTranslate((sample.area.left - screen.left) * w / screen.width(),
+                    (sample.area.top - screen.top) * h / screen.height())
+                bindImage(sample.image, matrix)
             }
+            setShape(w, h, corner)
+            setTileFill(tileColor, selection, if (selectedTile) profile[Parameter.STRENGTH] else 0f,
+                if (selectedTile && selection < 1f) native.alpha else 0)
         }
         val save = canvas.save()
         try {
             val stockPath = target.path(native)?.takeUnless { it.isEmpty }
             if (stockPath != null) canvas.clipPath(stockPath)
             canvas.translate(local.left, local.top)
-            paint.shader = optics?.shader
+            paint.shader = optics.shader
             paint.color = if (selectedTile) tileColor else Color.WHITE
             paint.colorFilter = tileFilter
-            paint.alpha = if (selectedTile && optics != null) 255
-                else if (selectedTile) alpha else (alpha * profile[Parameter.STRENGTH]).toInt()
+            paint.alpha = if (selectedTile) 255 else (alpha * profile[Parameter.STRENGTH]).toInt()
             if (stockPath != null) canvas.drawRect(0f, 0f, w, h, paint)
             else canvas.drawRoundRect(0f, 0f, w, h, corner, corner, paint)
         } finally {

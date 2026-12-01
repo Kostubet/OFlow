@@ -545,6 +545,7 @@
     "shade_glass_control_background_darkness": 0,
     "shade_glass_control_background_enabled": false,
     "shade_glass_control_background_radius": 5,
+    "shade_glass_control_tile_blur_radius": -1,
     "shade_glass_control_blur_opacity": 100,
     "shade_glass_control_brightness": 200,
     "shade_glass_control_brightness_blur_opacity": -1,

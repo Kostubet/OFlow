@@ -31,4 +31,15 @@ class SoftGlassShaderTest {
         assertTrue(source.contains("return outputCol*shape;"))
         assertFalse(source.contains("u_commonArray[6] > .5"))
     }
+
+    @Test
+    fun nativeTileMixUsesTheAnimatedNativeTintOnlyWhenTheShaderExposesIt() {
+        val stock = stockShader(true)
+        val withTint = stock.replace("ShapeResult shapeResult", "half4 inputColor = getColor(rectData);\n    ShapeResult shapeResult")
+        val extended = checkNotNull(SoftGlassShader.extend(withTint))
+        assertTrue(extended.contains("smoothstep(.18,.65,inputColor.a)"))
+        assertTrue(extended.contains("tileTint*max(onbOptics.x,keepWhite)"))
+        assertFalse(extended.contains("float3(.94)"))
+        assertFalse(checkNotNull(SoftGlassShader.extend(stock)).contains("inputColor"))
+    }
 }

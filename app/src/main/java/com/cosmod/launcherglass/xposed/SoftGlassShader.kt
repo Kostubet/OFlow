@@ -35,6 +35,7 @@ internal object SoftGlassShader {
         val masked = source.lastIndexOf("return outputCol*shape;") > sample
         val finish = source.lastIndexOf(if (masked) "return outputCol*shape;" else "return outputCol;")
         if (finish <= sample) return null
+        val hasNativeTint = source.indexOf("half4 inputColor =", sample) in (sample + 1) until finish
         return buildString(source.length + OPTICS.length + 900) {
             appendLine(DECLARATION)
             appendLine("""
@@ -60,8 +61,29 @@ internal object SoftGlassShader {
                 if (onbSoftGlass.x > 0.0 && onbOptics.x > 0.0 && outputCol.a > .001 &&
                     min(u_size.x,u_size.y)>3.0 &&
                     (onbPanelSurface.x==4.0 || onbPanelSurface.x==5.0 || u_size.x<.94*onbSoftGlass.y || u_size.y<.82*onbSoftGlass.z)) {
-                    outputCol.rgb = outputCol.a * onbMaterial(outputCol.rgb/outputCol.a, onbCapture,
+                    half3 stock = outputCol.rgb/outputCol.a;
+            """.trimIndent())
+            if (hasNativeTint) appendLine("""
+                    // The native tint follows the tile animator. Its RGB and alpha are independent of the backdrop.
+                    float nativeTone = min(min(inputColor.r,inputColor.g),inputColor.b);
+                    float tileTint = onbSelectionState < 0.0 ?
+                        smoothstep(.72,.90,nativeTone) * smoothstep(.18,.65,inputColor.a) : 0.0;
+                    half3 optics = onbMaterial(mix(stock,half3(.60),half(tileTint)), onbCapture, position,
+                        mapCoords, matrixScale, $distance, $masked);
+                    if (tileTint > 0.0) {
+                        float3 tint = mix(float3(.52),float3(inputColor.rgb),mix(.33,1.0,onbKeepWhite) * inputColor.a);
+                        float3 lit = tint + (float3(optics)-float3(.60)) * mix(.40,.23,onbKeepWhite) *
+                            smoothstep(0.0,.85,onbCapture.a);
+                        float keepWhite = onbKeepWhite * smoothstep(.89,.99,nativeTone) * smoothstep(.70,1.0,inputColor.a);
+                        lit = mix(lit,float3(inputColor.rgb),keepWhite);
+                        optics = mix(optics,half3(clamp(lit,0.0,1.0)),half(tileTint*max(onbOptics.x,keepWhite)));
+                    }
+                    outputCol.rgb = outputCol.a * optics;
+            """.trimIndent()) else appendLine("""
+                    outputCol.rgb = outputCol.a * onbMaterial(stock, onbCapture,
                         position, mapCoords, matrixScale, $distance, $masked);
+            """.trimIndent())
+            appendLine("""
                 }
             """.trimIndent())
             append(source, finish, source.length)
@@ -71,7 +93,7 @@ internal object SoftGlassShader {
     /** Retains the input and uniforms while ColorOS redraws the same sampled geometry. */
     @RequiresApi(33)
     class Plate {
-        val shader = RuntimeShader(activitySource())
+        val shader = RuntimeShader(activitySource()).apply { setInputShader(INPUT, emptyInput) }
         private var bitmap: Bitmap? = null
         private var input: BitmapShader? = null
         private val mapping = Matrix()
@@ -155,7 +177,8 @@ internal object SoftGlassShader {
 
     @RequiresApi(33)
     fun applyProfile(shader: RuntimeShader, profile: Profile, role: Float, dark: Boolean, density: Float,
-        screenWidth: Float, screenHeight: Float, x: Float = 0f, y: Float = 0f, fullMix: Boolean = false) {
+        screenWidth: Float, screenHeight: Float, x: Float = 0f, y: Float = 0f, fullMix: Boolean = false,
+        nativeTile: Boolean = false) {
         shader.setFloatUniform("onbPanelSurface", role, if (dark) .30f else .63f)
         shader.setFloatUniform("cpiMaterialStyle", profile.material.id.toFloat())
         val optics = profile.optics
@@ -170,7 +193,8 @@ internal object SoftGlassShader {
         shader.setFloatUniform("onbTint", profile[P.WARMTH], profile[P.CONTRAST])
         shader.setFloatUniform("onbDimming", profile[P.DIMMING])
         shader.setFloatUniform("onbKeepWhite", if (profile.white) 1f else 0f)
-        shader.setFloatUniform("onbSelectionState", if (role == 1f) 1f else 0f)
+        val glassTile = nativeTile && profile.material.id >= 2
+        shader.setFloatUniform("onbSelectionState", if (glassTile) -1f else if (role == 1f) 1f else 0f)
         applyLight(shader, profile, x, y)
         shader.setFloatUniform(UNIFORM, density, screenWidth, screenHeight)
     }
@@ -223,7 +247,11 @@ internal object SoftGlassShader {
                 // A missing sample leaves the same fill and alpha in place.
                 half3 activeGlass = onbMaterial(half3(.66), capture, p, p, float2(1.0), sdf, true);
                 float transmission = mix(.28,.10,onbKeepWhite);
-                float3 tinted = cpiTileFill.rgb + (float3(activeGlass)-float3(.66)) *
+                float neutral = min(min(cpiTileFill.r,cpiTileFill.g),cpiTileFill.b);
+                float baseTint = smoothstep(.72,.90,neutral) * smoothstep(.18,.65,cpiTileTone.y);
+                float3 body = mix(cpiTileFill.rgb,mix(float3(.52),cpiTileFill.rgb,.33*cpiTileTone.y),
+                    baseTint * cpiTileTone.x * (1.0-onbKeepWhite));
+                float3 tinted = body + (float3(activeGlass)-float3(.66)) *
                     transmission * cpiTileTone.x * smoothstep(0.0,.85,capture.a);
                 float4 selectedFill = float4(clamp(tinted,0.0,1.0)*cpiTileTone.y,cpiTileTone.y);
                 if (cpiTileFill.a >= 1.0) return half4(selectedFill);

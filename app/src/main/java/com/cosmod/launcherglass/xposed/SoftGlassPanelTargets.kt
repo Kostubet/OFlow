@@ -25,6 +25,7 @@ internal class SoftGlassPanelTargets(
     private val active: (Kind) -> Boolean,
     private val notificationHost: (View) -> Boolean,
     private val selectedEnabled: () -> Boolean,
+    private val explicitTileBlur: () -> Boolean,
     private val drawSelected: (Canvas, Drawable, Owner, Int, Float, ColorFilter?) -> Boolean,
     private val fallback: (Canvas, Drawable, Owner) -> Unit
 ) {
@@ -32,13 +33,18 @@ internal class SoftGlassPanelTargets(
         SEEK_TRACK(9f), VOLUME_PANEL(2f), VOLUME_MORE(6f), FILL(-1f), CONTROL_TILE(1f), NOTIFICATION(0f)
     }
 
-    class Owner(val kind: Kind, host: View?, val radius: Float, private val contour: Method? = null) {
+    class Owner(val kind: Kind, host: View?, val radius: Float, private val contour: Method? = null,
+        val tile: Boolean = false) {
         fun path(drawable: Drawable) = contour?.invoke(drawable) as? Path
         val view = WeakReference(host)
     }
 
     private val owners = Collections.synchronizedMap(WeakHashMap<Drawable, Owner>())
+    private val tileOwners = Collections.synchronizedMap(WeakHashMap<Drawable, Owner>())
     private val tileSelections = WeakHashMap<Drawable, ControlTileFill>()
+    private val renderedTileTypes = HashSet<Class<*>>()
+    private data class TileFlags(val active: Int, val inactive: Int, val unavailable: Int, val inoperable: Int)
+    private var tileFlags: TileFlags? = null
     private class Draw(val owner: Owner, val nested: Draw?, var rendered: Boolean = false)
     private val drawing = ThreadLocal<Draw>()
     private val hooked = mutableSetOf<Method>()
@@ -49,13 +55,36 @@ internal class SoftGlassPanelTargets(
         val affected = synchronized(owners) {
             owners.entries.filter { changed(it.value.kind) }.map { it.key to it.value.view }
         }
-        for ((drawable, view) in affected) {
+        val tiles = if (changed(Kind.CONTROL_TILE)) synchronized(tileOwners) {
+            tileOwners.entries.map { it.key to it.value.view }
+        } else emptyList()
+        for ((drawable, view) in affected + tiles) {
             drawable.invalidateSelf()
             if (drawable.callback == null) view.get()?.invalidate()
         }
     }
 
     fun current() = drawing.get()?.owner
+
+    fun isTile(drawable: Drawable, host: View?): Boolean = tileSelection(drawable, host) != null
+
+    private fun tileSelection(drawable: Drawable, host: View?): Boolean? {
+        val flags = tileFlags ?: return null
+        tileSelection(drawable.state, flags)?.let { return it }
+        var view = host
+        repeat(8) {
+            val parent = view ?: return null
+            tileSelection(parent.drawableState, flags)?.let { return it }
+            view = parent.parent as? View
+        }
+        return null
+    }
+
+    private fun tileSelection(state: IntArray, flags: TileFlags): Boolean? = when {
+        flags.active in state -> true
+        flags.inactive in state || flags.unavailable in state || flags.inoperable in state -> false
+        else -> null
+    }
     fun nativeDrawn(owner: Owner) {
         var current = drawing.get()
         while (current != null && current.owner.sameTrack(owner)) {
@@ -130,6 +159,12 @@ internal class SoftGlassPanelTargets(
     }
 
     private fun installShadeTargets(loader: ClassLoader) {
+        runCatching {
+            val flags = loader.loadClass("com.oplus.systemui.qs.base.res.model.TileViewFlag")
+            val attr = flags.getDeclaredMethod("getAttr")
+            fun flag(name: String) = (attr.invoke(flags.getDeclaredField(name).get(null)) as Int).also { check(it > 0) }
+            tileFlags = TileFlags(flag("Active"), flag("Inactive"), flag("Unavailable"), flag("Inoperable"))
+        }.onFailure { GlassLogger.limited("SoftGlass", "tileFlags") { "Tile flags unavailable: ${it.javaClass.simpleName}" } }
         val proxy = find(loader, "com.oplusos.systemui.common.blurability.ViewBlurProxy") ?: return
         val view = proxy.getDeclaredMethod("getView")
         val config = proxy.getDeclaredMethod("getBlurConfig")
@@ -149,7 +184,8 @@ internal class SoftGlassPanelTargets(
                     parent = parent.parent as? View
                 }
                 if (parent == null) return@hook null
-                Owner(Kind.CONTROL_TILE, host, radius.invoke(config.invoke(native)) as Float).also {
+                Owner(Kind.CONTROL_TILE, host, radius.invoke(config.invoke(native)) as Float,
+                    tile = isTile(drawable, host)).also {
                     owners[drawable] = it
                 }
             })
@@ -168,13 +204,19 @@ internal class SoftGlassPanelTargets(
                     val drawable = param.result?.takeIf(fluid::isInstance) ?: return
                     val host = param.args[0] as? View ?: return
                     val background = fill.get(drawable) as? Drawable ?: return
-                    owners[background] = Owner(Kind.CONTROL_TILE, host, corner.invoke(background) as Float, path)
+                    owners[background] = Owner(Kind.CONTROL_TILE, host, corner.invoke(background) as Float, path, tile = true)
                 }
             })
+        }
+        if (gradient != null) {
             // Only the fill is replaced. FluidGlass draws its contour and highlight separately.
-            val gradientDraw = gradient.getDeclaredMethod("draw", Canvas::class.java)
-            hookDraw(gradientDraw)
-            installSelectedFill(loader, gradient, gradientDraw, isGradient = true)
+            val draw = gradient.getDeclaredMethod("draw", Canvas::class.java)
+            hook(draw, drawingMethod = true, resolve = { param ->
+                val drawable = param.thisObject as Drawable
+                val owner = owners[drawable] ?: if (explicitTileBlur()) tileOwners[drawable] else null
+                owner?.takeIf { active(it.kind) }
+            })
+            installSelectedFill(loader, gradient, draw, isGradient = true)
         }
         find(loader, "com.oplus.systemui.qs.base.res.drawable.MixColorTileDrawable")?.let {
             installSelectedFill(loader, it, it.getDeclaredMethod("draw", Canvas::class.java), isGradient = false)
@@ -200,25 +242,22 @@ internal class SoftGlassPanelTargets(
 
     private fun installSelectedFill(loader: ClassLoader, type: Class<*>, draw: Method, isGradient: Boolean) {
         runCatching {
-            val flags = loader.loadClass("com.oplus.systemui.qs.base.res.model.TileViewFlag")
-            val selected = flags.getDeclaredField("Active").get(null)
-            val attr = flags.getDeclaredMethod("getAttr").invoke(selected) as Int
             val animator = type.getDeclaredField("animator").apply { isAccessible = true }
             val deforming = type.getMethod("isDeforming")
             val gradientColor = if (isGradient) type.getDeclaredField("colorDrawable").apply { isAccessible = true } else null
             val targetColor = if (isGradient) type.getDeclaredField("currentColor").apply { isAccessible = true } else null
             val maskColor = if (isGradient) null else type.getDeclaredField("maskColor").apply { isAccessible = true }
             val nativePath = type.getMethod("getPath")
+            val corner = type.getMethod("getCornerRadius")
             val mixConfig = if (isGradient) null else type.getDeclaredField("currentConfig").apply { isAccessible = true }
             val mixTargetColor = mixConfig?.type?.getMethod("getSecond")
-            val builder = if (isGradient) null else loader.loadClass(type.name + "\$Builder")
+            val builder = find(loader, type.name + "\$Builder")
             builder?.declaredMethods?.singleOrNull { it.name == "build" && it.returnType == type }?.let { method ->
-                val corner = type.getMethod("getCornerRadius")
                 XposedBridge.hookMethod(method, object : XC_MethodHook() {
                     override fun afterHookedMethod(param: MethodHookParam) {
                         val view = param.args[0] as? View ?: return
                         val drawable = param.result as? Drawable ?: return
-                        owners[drawable] = Owner(Kind.CONTROL_TILE, view, corner.invoke(drawable) as Float, nativePath)
+                        tileOwners[drawable] = Owner(Kind.CONTROL_TILE, view, corner.invoke(drawable) as Float, nativePath, tile = true)
                     }
                 })
             }
@@ -226,8 +265,13 @@ internal class SoftGlassPanelTargets(
                 override fun beforeHookedMethod(param: MethodHookParam) {
                     if (!selectedEnabled() || Looper.myLooper() != Looper.getMainLooper()) return
                     val drawable = param.thisObject as Drawable
-                    val owner = owners[drawable] ?: return
-                    val activeState = attr in drawable.state
+                    val owner = owners[drawable] ?: tileOwners[drawable] ?: run {
+                        val host = tileHost(drawable) ?: return
+                        Owner(Kind.CONTROL_TILE, host, corner.invoke(drawable) as Float, nativePath, tile = true)
+                            .also { tileOwners[drawable] = it }
+                    }
+                    val host = owner.view.get() ?: return
+                    val activeState = tileSelection(drawable, host) ?: return
                     val existing = tileSelections[drawable]
                     if (!activeState && existing?.hasSelection != true) {
                         if (existing == null) tileSelections[drawable] = ControlTileFill(initiallyActive = false)
@@ -258,6 +302,9 @@ internal class SoftGlassPanelTargets(
                         val canvas = param.args[0] as Canvas
                         if (drawSelected(canvas, drawable, owner, color, selection, stock?.colorFilter)) {
                             param.result = null
+                            if (renderedTileTypes.add(type)) {
+                                GlassLogger.i("SoftGlass", "Selected control tile fill applied: ${type.simpleName}")
+                            }
                         }
                     }.onFailure { error ->
                         GlassLogger.limited("SoftGlass", "selectedTile") { "Native tile fill retained: ${error.javaClass.simpleName}" }
@@ -267,6 +314,24 @@ internal class SoftGlassPanelTargets(
         }.onFailure { error ->
             GlassLogger.limited("SoftGlass", "tileFillContract") { "Tile fill contract unavailable: ${error.javaClass.simpleName}" }
         }
+    }
+
+    private fun tileHost(drawable: Drawable): View? {
+        var callback = drawable.callback
+        repeat(8) {
+            val host = callback as? View
+            if (host != null) {
+                var parent: View? = host
+                repeat(5) {
+                    val current = parent ?: return null
+                    if (current.javaClass.name.startsWith("com.oplus.systemui.qs.")) return host
+                    parent = current.parent as? View
+                }
+                return null
+            }
+            callback = (callback as? Drawable)?.callback ?: return null
+        }
+        return null
     }
 
     private fun applyTileAlpha(color: Int, alpha: Int): Int {

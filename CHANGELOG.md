@@ -7,6 +7,8 @@
 ### Сборка 496
 
 - Активные плитки центра управления сохраняют оттенок и прозрачность подложки при движении шторки и смене фона, сохраняя преломление жидкого стекла.
+- У круглых и крупных плиток появилась отдельная настройка радиуса размытия.
+- Ползунок размытия фона центра управления применяется к штатному фону шторки ColorOS.
 - Исправлено применение стекла и «Мягкого света» к плиткам центра управления и карточкам уведомлений, которые ColorOS рисует разными способами.
 
 - Скругление иконок и закрытых папок можно настроить отдельно. По умолчанию используется штатная форма.
@@ -514,6 +516,8 @@
 ### Build 496
 
 - Active control-center tiles retain their fill tint and opacity as the shade moves and the backdrop changes, while keeping liquid-glass refraction.
+- Round and large tiles have an independent blur-radius control.
+- The control-center background blur slider now adjusts the ColorOS shade backdrop.
 - Fixed glass and Soft Light on control-center tiles and notification cards that use different ColorOS rendering paths.
 
 - Icon and closed-folder rounding can be adjusted independently. Both use the stock shape by default.

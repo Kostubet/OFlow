@@ -7,6 +7,25 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ShadeGlassSettingsTest {
+    @Test fun tileBlurCanInheritOrOverrideTheMaterialWithoutChangingThePanel() {
+        val key = ShadeGlassSettings.CONTROL_TILE_BLUR_RADIUS
+        val control = SoftGlassSettings.Surface.CONTROL
+        val radius = Panel.CONTROL.key(Parameter.RADIUS)
+        val engineRadius = GlassEngineSettings.key(Panel.CONTROL.newEngine, GlassEngineSettings.Parameter.BLUR_RADIUS)
+        for (material in SoftGlassSettings.Material.entries) {
+            val settings = mapOf(control.material to material.id, radius to 28, engineRadius to 35)
+            fun read(values: Map<String, Int>) = SoftGlassSettings.profile(control, values::getOrDefault) { false }
+            val inherited = read(settings)
+            assertSame(inherited, inherited.forControlTile())
+            val forced = read(settings + (key to 0))
+            assertEquals(inherited.optics, forced.optics)
+            assertEquals(inherited.optics?.copy(radius = 0), forced.forControlTile().optics)
+            assertEquals(60, read(settings + (key to 80)).forControlTile().optics?.radius)
+        }
+        assertTrue(key in control.keys())
+        assertFalse(key in ShadeGlassSettings.panelKeys(Panel.NOTIFICATIONS))
+    }
+
     @Test fun softLightWidthIsPortableAndIndependentForEachSurface() {
         val scopes = listOf(GlassEngineSettings.ICONS, GlassEngineSettings.FOLDERS,
             GlassEngineSettings.LARGE_FOLDERS, GlassEngineSettings.WIDGETS,

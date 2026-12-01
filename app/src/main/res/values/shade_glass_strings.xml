@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="shade_glass_tile_blur">Tile blur</string>
+    <string name="shade_glass_tile_blur_hint">Applies to round and large tiles independently of the Control Center backdrop.</string>
     <string name="shade_glass_title">Liquid Glass — Control &amp; Notification Centers</string>
     <string name="shade_glass_keywords">shade quick settings control center notifications refraction blur lens color performance compact expanded grouped actions</string>
     <string name="shade_glass_control">Control Center</string>

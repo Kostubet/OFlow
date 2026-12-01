@@ -7,6 +7,9 @@ internal object ShadeGlassSettings {
     const val CONTROL_BACKGROUND_DARKNESS = "shade_glass_control_background_darkness"
     const val CONTROL_BACKGROUND_BRIGHTNESS = "shade_glass_control_background_brightness"
     const val CONTROL_NATIVE_BLUR = "shade_glass_control_native_blur"
+    const val CONTROL_TILE_BLUR_RADIUS = "shade_glass_control_tile_blur_radius"
+    const val INHERIT_TILE_BLUR = -1
+    val tileBlurRange = INHERIT_TILE_BLUR..60
     enum class Panel { CONTROL, NOTIFICATIONS;
         val prefix = "shade_glass_${name.lowercase(java.util.Locale.ROOT)}_"
         val enabled = prefix + "enabled"
@@ -60,7 +63,7 @@ internal object ShadeGlassSettings {
         }
     }
 
-    class Profile(private val values: Map<Parameter, Int>, val enabled: Boolean,
+    data class Profile(private val values: Map<Parameter, Int>, val enabled: Boolean,
         val engineOptics:GlassEngineSettings.Optics=GlassEngineSettings.Optics()) {
         operator fun get(parameter: Parameter) = values.getValue(parameter)
         fun on(parameter: Parameter) = get(parameter) != 0
@@ -78,12 +81,14 @@ internal object ShadeGlassSettings {
     private val opacities = Component.entries.flatMap { listOf(it.opacity,it.blurOpacity) }.toSet()
     val integers = parameterKeys.mapValues { it.value.default } + modes.associateWith { 0 } +
         (radii + opacities).associateWith { -1 } +
-        mapOf(CONTROL_BACKGROUND_BLUR_OPACITY to 100, CONTROL_BACKGROUND_RADIUS to 28, CONTROL_BACKGROUND_DARKNESS to 22, CONTROL_BACKGROUND_BRIGHTNESS to 100)
+        mapOf(CONTROL_BACKGROUND_BLUR_OPACITY to 100, CONTROL_BACKGROUND_RADIUS to 28, CONTROL_BACKGROUND_DARKNESS to 22,
+            CONTROL_BACKGROUND_BRIGHTNESS to 100, CONTROL_TILE_BLUR_RADIUS to INHERIT_TILE_BLUR)
 
     fun range(key: String): IntRange? = parameterKeys[key]?.range ?: when (key) {
         in modes -> 0..2
         in radii -> -1..60
         in opacities -> -1..100
+        CONTROL_TILE_BLUR_RADIUS -> tileBlurRange
         CONTROL_BACKGROUND_RADIUS -> 0..60
         CONTROL_BACKGROUND_BLUR_OPACITY, CONTROL_BACKGROUND_DARKNESS -> 0..100
         CONTROL_BACKGROUND_BRIGHTNESS -> 0..200
