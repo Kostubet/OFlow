@@ -19,7 +19,8 @@ class SoftGlassShaderTest {
     fun externallyClippedPlatesUseTheMaterialWithoutAnInternalMask() {
         val source = checkNotNull(SoftGlassShader.extend(stockShader(false)))
         assertTrue(SoftGlassShader.owns(source))
-        assertTrue(source.contains("u_size.y*.5), false);"))
+        assertTrue(source.contains("cpiControlSurface() ? shapeResult.sdf : max("))
+        assertTrue(source.contains("u_size.y*.5), cpiControlSurface());"))
         assertTrue(source.contains("return outputCol;"))
         assertFalse(source.contains("false || onbPanelSurface.x"))
     }
@@ -48,9 +49,16 @@ class SoftGlassShaderTest {
         val sources = listOf(SoftGlassShader.activitySource(), checkNotNull(SoftGlassShader.extend(stockShader(true))))
         for (source in sources) {
             assertTrue(source.contains("onbPanelSurface.x == 1.0 || onbPanelSurface.x == 9.0"))
-            assertTrue(source.contains("cpiMaterialStyle == 2.0 || cpiMaterialStyle == 3.0"))
+            assertTrue(source.contains("if (cpiControlSurface() && cpiMaterialStyle != 1.0)"))
             assertTrue(source.contains("onbRefract(uv,scale,displacement,center)"))
             assertTrue(source.contains("onbSample(uv,scale,displacement+axis,color)"))
         }
+    }
+
+    @Test
+    fun preservingWhiteDoesNotFlattenColoredTileFills() {
+        val source = SoftGlassShader.activitySource()
+        assertTrue(source.contains("onbKeepWhite * smoothstep(.89,.99,neutral) * smoothstep(.70,1.0,cpiTileTone.y)"))
+        assertTrue(source.contains("mix(.66,.16*whiteRim,keepWhite)"))
     }
 }

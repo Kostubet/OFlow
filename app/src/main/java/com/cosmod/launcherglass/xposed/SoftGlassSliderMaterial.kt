@@ -36,6 +36,7 @@ internal class SoftGlassSliderMaterial(context: Context) {
         GlassLogger.e("SoftGlass", "Slider capture unavailable; native tracks retained", error)
     }
     private var unavailable = false
+    private var drawingUnderlay = false
     private val drawn = mutableSetOf<Float>()
 
     fun clear() { backdrop.clear() }
@@ -48,6 +49,7 @@ internal class SoftGlassSliderMaterial(context: Context) {
     fun draw(canvas: Canvas, native: Drawable, view: View, profile: Profile,
         target: SoftGlassPanelTargets.Owner, dark: Boolean, lightX: Float, lightY: Float,
         tileColor: Int = 0, selection: Float = 0f, tileFilter: ColorFilter? = null,
+        underlay: Drawable? = null,
     ): Boolean {
         val kind = target.kind
         val radius = target.radius
@@ -70,7 +72,7 @@ internal class SoftGlassSliderMaterial(context: Context) {
         visibleTargets[view] = kind
         val metrics = view.resources.displayMetrics
         val frame = if (unavailable) null else backdrop.frameFor(view, screen, (112 * metrics.density).toInt(),
-            visible, kind == SoftGlassPanelTargets.Kind.SEEK_TRACK, retainOnMiss = selectedTile)
+            visible, kind == SoftGlassPanelTargets.Kind.SEEK_TRACK, retainOnMiss = selectedTile || drawingUnderlay)
         val sample = frame?.takeUnless { it.image.isRecycled }
         if (!selectedTile && (sample == null || screen.top < sample.area.top || screen.bottom > sample.area.bottom ||
                 screen.left < sample.area.left && sample.area.left > 0 ||
@@ -78,6 +80,8 @@ internal class SoftGlassSliderMaterial(context: Context) {
         ) return false
         val w = local.width()
         val h = local.height()
+        val left = local.left
+        val top = local.top
         val edge = minOf(w, h)
         val corner = (if (radius > 0f) radius else edge * when (kind) {
             SoftGlassPanelTargets.Kind.NOTIFICATION -> .22f
@@ -95,13 +99,21 @@ internal class SoftGlassSliderMaterial(context: Context) {
             }
             setShape(w, h, corner)
             setTileFill(tileColor, selection, if (selectedTile) profile[Parameter.STRENGTH] else 0f,
-                if (selectedTile && selection < 1f) native.alpha else 0)
+                if (selectedTile && selection < 1f && !target.nativeMask) native.alpha else 0)
+        }
+        val stockPath = target.path(native)?.takeUnless { it.isEmpty }
+        if (underlay != null) {
+            drawingUnderlay = true
+            try {
+                underlay.draw(canvas)
+            } finally {
+                drawingUnderlay = false
+            }
         }
         val save = canvas.save()
         try {
-            val stockPath = target.path(native)?.takeUnless { it.isEmpty }
             if (stockPath != null) canvas.clipPath(stockPath)
-            canvas.translate(local.left, local.top)
+            canvas.translate(left, top)
             paint.shader = optics.shader
             paint.color = if (selectedTile) tileColor else Color.WHITE
             paint.colorFilter = tileFilter

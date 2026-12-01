@@ -56,7 +56,10 @@ internal object SoftGlassShader {
             appendLine("half4 onbCapture = uniBDFBitmap.eval(mapCoords);")
             appendLine("half4 outputCol = half4(onbCapture.rgb, 1.0);")
             append(source, sample + SAMPLE.length, finish)
-            val distance = if (masked) "shapeResult.sdf" else "max(abs(position.x - u_size.x*.5) - u_size.x*.5, abs(position.y - u_size.y*.5) - u_size.y*.5)"
+            // NONE in ColorOS still computes the contour. Its clip is applied by the owner.
+            val distance = if (masked) "shapeResult.sdf" else
+                "cpiControlSurface() ? shapeResult.sdf : max(abs(position.x - u_size.x*.5) - u_size.x*.5, abs(position.y - u_size.y*.5) - u_size.y*.5)"
+            val contour = if (masked) "true" else "cpiControlSurface()"
             appendLine("""
                 if (onbSoftGlass.x > 0.0 && onbOptics.x > 0.0 && outputCol.a > .001 &&
                     min(u_size.x,u_size.y)>3.0 &&
@@ -69,19 +72,20 @@ internal object SoftGlassShader {
                     float tileTint = onbSelectionState < 0.0 ?
                         smoothstep(.72,.90,nativeTone) * smoothstep(.18,.65,inputColor.a) : 0.0;
                     half3 optics = onbMaterial(mix(stock,half3(.60),half(tileTint)), onbCapture, position,
-                        mapCoords, matrixScale, $distance, $masked);
+                        mapCoords, matrixScale, $distance, $contour);
                     if (tileTint > 0.0) {
                         float3 tint = mix(float3(.52),float3(inputColor.rgb),mix(.33,1.0,onbKeepWhite) * inputColor.a);
-                        float3 lit = tint + (float3(optics)-float3(.60)) * mix(.64,.23,onbKeepWhite) *
-                            smoothstep(0.0,.85,onbCapture.a);
                         float keepWhite = onbKeepWhite * smoothstep(.89,.99,nativeTone) * smoothstep(.70,1.0,inputColor.a);
-                        lit = mix(lit,float3(inputColor.rgb),keepWhite);
+                        float whiteRim = 1.0-smoothstep(0.0,.18*min(u_size.x,u_size.y),-($distance));
+                        float3 lit = mix(tint,float3(inputColor.rgb),keepWhite) +
+                            (float3(optics)-float3(.60)) * mix(.72,.22*whiteRim,keepWhite) *
+                            smoothstep(0.0,.85,onbCapture.a);
                         optics = mix(optics,half3(clamp(lit,0.0,1.0)),half(tileTint*max(onbOptics.x,keepWhite)));
                     }
                     outputCol.rgb = outputCol.a * optics;
             """.trimIndent()) else appendLine("""
                     outputCol.rgb = outputCol.a * onbMaterial(stock, onbCapture,
-                        position, mapCoords, matrixScale, $distance, $masked);
+                        position, mapCoords, matrixScale, $distance, $contour);
             """.trimIndent())
             appendLine("""
                 }
@@ -193,7 +197,7 @@ internal object SoftGlassShader {
         shader.setFloatUniform("onbTint", profile[P.WARMTH], profile[P.CONTRAST])
         shader.setFloatUniform("onbDimming", profile[P.DIMMING])
         shader.setFloatUniform("onbKeepWhite", if (profile.white) 1f else 0f)
-        val glassTile = nativeTile && profile.material.id >= 2
+        val glassTile = nativeTile && profile.material.hasLens
         shader.setFloatUniform("onbSelectionState", if (glassTile) -1f else if (role == 1f) 1f else 0f)
         applyLight(shader, profile, x, y)
         shader.setFloatUniform(UNIFORM, density, screenWidth, screenHeight)
@@ -239,18 +243,20 @@ internal object SoftGlassShader {
             half4 capture = uniBDFBitmap.eval(p);
             half3 stock = capture.rgb / max(.001, capture.a);
             half3 glass = half3(cpiTileFill.rgb);
-            if (cpiTileFill.a < 1.0) {
+            if (cpiTileFill.a == 0.0 || (cpiTileFill.a < 1.0 && cpiTileTone.z > 0.0)) {
                 glass = onbMaterial(stock, capture, p, p, float2(1.0), sdf, true);
             }
             if (cpiTileFill.a > 0.0) {
                 // The active tint comes from the tile palette, never from the captured pixel.
                 // A missing sample leaves the same fill and alpha in place.
                 half3 activeGlass = onbMaterial(half3(.66), capture, p, p, float2(1.0), sdf, true);
-                float transmission = mix(.60,.14,onbKeepWhite);
                 float neutral = min(min(cpiTileFill.r,cpiTileFill.g),cpiTileFill.b);
+                float keepWhite = onbKeepWhite * smoothstep(.89,.99,neutral) * smoothstep(.70,1.0,cpiTileTone.y);
+                float whiteRim = 1.0-smoothstep(0.0,.18*min(u_size.x,u_size.y),-sdf);
+                float transmission = mix(.66,.16*whiteRim,keepWhite);
                 float baseTint = smoothstep(.72,.90,neutral) * smoothstep(.18,.65,cpiTileTone.y);
                 float3 body = mix(cpiTileFill.rgb,mix(float3(.52),cpiTileFill.rgb,.33*cpiTileTone.y),
-                    baseTint * cpiTileTone.x * (1.0-onbKeepWhite));
+                    baseTint * cpiTileTone.x * (1.0-keepWhite));
                 float3 tinted = body + (float3(activeGlass)-float3(.66)) *
                     transmission * cpiTileTone.x * smoothstep(0.0,.85,capture.a);
                 float4 selectedFill = float4(clamp(tinted,0.0,1.0)*cpiTileTone.y,cpiTileTone.y);
@@ -304,9 +310,14 @@ internal object SoftGlassShader {
             return color;
         }
 
+        bool cpiControlSurface() {
+            return !onbLauncher && (onbPanelSurface.x == 1.0 || onbPanelSurface.x == 9.0);
+        }
+
         half3 cpiControlGlass(half3 stock, half4 capture, float2 p, float2 uv, float2 scale,
-                float sdf, bool rounded) {
+                float sdf, bool nativeContour) {
             const float3 luma = float3(.2126,.7152,.0722);
+            bool soft = cpiMaterialStyle == 0.0;
             float density = onbSoftGlass.x;
             float coverage = smoothstep(0.0,.85,capture.a);
             if (coverage < .001) return stock;
@@ -314,35 +325,47 @@ internal object SoftGlassShader {
             float2 halfSize = max(float2(u_commonArray[4],u_commonArray[5]),float2(1.0));
             float radius = clamp(u_commonArray[6],0.0,min(halfSize.x,halfSize.y));
             float2 pos = p-float2(u_commonArray[2],u_size.y-u_commonArray[3]);
-            float shortSide = min(u_size.x,u_size.y);
-            float inset = max(0.0,-(rounded ? sdf : kyantSd(pos,halfSize,radius)));
-            float width = clamp(shortSide * .32 * onbOptics.z,0.0,shortSide*.48);
-            float rimWidth = density * (.58 + .72*max(0.0,cpiPanelOptics.x));
-            float shoulder = max(rimWidth*3.4,width*.48);
+            float shortSide = 2.0*min(halfSize.x,halfSize.y);
+            float inset = max(0.0,-(nativeContour ? sdf : kyantSd(pos,halfSize,radius)));
+            float width = clamp(shortSide * (soft ? .27 : .39) * onbOptics.z,0.0,shortSide*.48);
+            // Peak where the native 1.5px coverage ramp has already finished.
+            float rimPeak = max(1.5,.75*density);
+            float rimFalloff = density * (.48 + .72*max(0.0,cpiPanelOptics.x));
+            float shoulder = max(rimPeak+rimFalloff*3.4,width*.56);
             float2 displacement = float2(0.0);
+            float2 normal = float2(0.0);
             float fresnel = 0.0;
             float edgeLight = 0.0;
             float innerLight = 0.0;
             float innerShade = 0.0;
             if (uEnableMetaBall == 0 && inset < max(width,shoulder)) {
-                float2 normal = kyantNormal(pos,halfSize,radius);
-                float bend = 1.0-smoothstep(0.0,max(width,.01),inset);
-                fresnel = bend*bend;
-                float power = onbToneControls.x;
-                float depth = min(shortSide*.26,25.0*density) * (power/(.65+power));
-                displacement = -normal * min(shortSide*.29,depth*cpiEngineBlur.w) * (cpiMaterialStyle==3.0 ?
-                    kyantCircularProfile(bend) : fresnel);
+                normal = kyantNormal(pos,halfSize,radius);
+                float power = max(0.0,onbToneControls.x);
+                if (width > .01 && inset < width && power > 0.0 && cpiEngineBlur.w > 0.0) {
+                    float t = clamp(inset/width,0.0,1.0);
+                    float slope = 1.0-smoothstep(.04,1.0,t);
+                    // The strongest bend sits in the body of the bevel, behind the rim.
+                    float ray = (soft ? .22 : .64)*slope + (soft ? .78 : .36)*4.0*t*(1.0-t)*(1.0-t);
+                    if (cpiMaterialStyle == 3.0)
+                        ray = .72*slope + .28*kyantCircularProfile(1.0-t);
+                    float depth = min(shortSide*(soft ? .14 : .34),density*(soft ? 13.0 : 32.0)) *
+                        power/(.64+power);
+                    displacement = -normal * min(shortSide*.38,depth*cpiEngineBlur.w) * ray;
+                    fresnel = slope;
+                }
                 if (onbOptics.w > 0.0 && cpiPanelOptics.x != 0.0) {
                     float2 lamp = normalize(float2(-.4,-.6)+onbLampOffset+float2(.0001));
                     float facing = dot(normal,lamp);
                     float nearLight = clamp(facing,0.0,1.0);
                     float farLight = clamp(-facing,0.0,1.0);
-                    float arc = .29 + .71*nearLight*nearLight + .52*farLight*farLight;
-                    edgeLight = (1.0-smoothstep(.15,rimWidth+.15,inset))*arc;
-                    float bevel = smoothstep(0.0,rimWidth*.8,inset) *
-                        (1.0-smoothstep(rimWidth*.8,shoulder,inset));
-                    innerLight = bevel*(.22+.35*nearLight+.43*farLight);
-                    innerShade = bevel*(.30+.70*(1.0-nearLight)*(1.0-nearLight));
+                    float lightTaper = 1.0-smoothstep(rimPeak,rimPeak+rimFalloff,inset);
+                    float coverageRamp = smoothstep(.0,rimPeak,inset);
+                    float arc = .10 + .90*nearLight*nearLight + .60*farLight*farLight;
+                    edgeLight = coverageRamp*lightTaper*arc;
+                    float bevel = smoothstep(0.0,rimPeak,inset) *
+                        (1.0-smoothstep(rimPeak*.72,shoulder,inset));
+                    innerLight = bevel*(.17+.43*nearLight+.40*farLight);
+                    innerShade = bevel*(.25+.75*(1.0-nearLight)*(1.0-nearLight));
                 }
             }
 
@@ -351,9 +374,9 @@ internal object SoftGlassShader {
             if (dot(displacement,displacement) > .01) color = onbRefract(uv,scale,displacement,center);
             float3 reflected = center;
             if (cpiEngineBlur.x > 0.0 && cpiEngineBlur.y > 0.0) {
-                float blur = .54*cpiEngineBlur.x*mix(1.0,.34,fresnel);
-                float2 axis = float2(.895,.447)*blur;
-                float2 across = float2(-axis.y,axis.x);
+                float blur = cpiEngineBlur.x*.54;
+                float2 axis = mix(float2(.895,.447),float2(-normal.y,normal.x)*.58,fresnel)*blur;
+                float2 across = mix(float2(-.447,.895),normal*.15,fresnel)*blur;
                 float3 side = onbSample(uv,scale,displacement+axis,color);
                 reflected = onbSample(uv,scale,displacement-across,color);
                 float3 diffuse = .2*(color + side + reflected +
@@ -363,17 +386,18 @@ internal object SoftGlassShader {
 
             float local = clamp(dot(color,luma),0.0,1.0);
             float glare = smoothstep(.28,.83,local);
-            float3 body = color*(.98-.16*glare) + .065+.045*(1.0-glare);
+            float3 body = color*(soft ? .88 : .99-.14*glare) + (soft ? .065 : .049)+.040*(1.0-glare);
             float3 stockColor = float3(stock);
             float chroma = max(max(stockColor.r,stockColor.g),stockColor.b)-min(min(stockColor.r,stockColor.g),stockColor.b);
             float originalChroma = max(max(center.r,center.g),center.b)-min(min(center.r,center.g),center.b);
             float tint = .10 + .52*smoothstep(.08,.38,chroma-originalChroma);
             body = mix(body,stockColor,tint) * cpiEngineBlur.z;
-            // Reflect the sampled hue on the inside shoulder and reserve white for the thin specular rim.
+            // A diffuse bloom for Soft Light and a narrow highlight with an inner reflection for Liquid Glass.
             float shine = min(onbOptics.w,2.0);
-            body += shine*(edgeLight*mix(.39,.15,glare) +
-                innerLight*(mix(float3(.13),reflected,.64)-.37*body)*mix(.57,.33,glare) -
-                innerShade*mix(.045,.15,glare));
+            body += shine*(edgeLight*(soft ? mix(.13,.04,glare) : mix(.43,.19,glare)) +
+                innerLight*(mix(float3(soft ? .30 : .12),reflected,.67)-.34*body)*
+                    (soft ? mix(.68,.30,glare) : mix(.66,.43,glare)) -
+                innerShade*(soft ? mix(.01,.05,glare) : mix(.025,.12,glare)));
             body = mix(float3(dot(body,luma)),body,onbToneControls.y)+onbToneControls.z;
             body += (body-.5)*onbTint.y*.6 + float3(.10,.015,-.10)*onbTint.x*(1.0-abs(2.0*local-1.0));
             body = mix(body,float3(onbDimming < 0.0 ? 1.0 : 0.0),
@@ -392,12 +416,11 @@ internal object SoftGlassShader {
             bool volumeMore = onbPanelSurface.x == 6.0;
             bool sideVolumeGlass = volumeTrack || volumeMore;
             bool externalPanel = onbPanelSurface.x == 4.0 || onbPanelSurface.x == 5.0 || onbPanelSurface.x == 7.0;
+            if (cpiControlSurface() && cpiMaterialStyle != 1.0)
+                return cpiControlGlass(stock,capture,p,uv,scale,sdf,rounded);
             float fill = min(min(stock.r,stock.g),stock.b);
             if (onbKeepWhite > .5 && (onbSelectionState > 1.5 ||
                 (onbSelectionState > .5 && fill > .70 && max(max(stock.r,stock.g),stock.b)-fill < .17))) return stock;
-            if (!onbLauncher && (onbPanelSurface.x == 1.0 || onbPanelSurface.x == 9.0) &&
-                (cpiMaterialStyle == 2.0 || cpiMaterialStyle == 3.0))
-                return cpiControlGlass(stock,capture,p,uv,scale,sdf,rounded);
             float showMaterial = (1.0-smoothstep(.82,.97,fill))*smoothstep(.0,.85,capture.a);
             if (showMaterial < .001) return stock;
             float3 color = capture.rgb/max(.001,capture.a);

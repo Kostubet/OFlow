@@ -10,6 +10,7 @@ import android.graphics.Path
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.DrawableWrapper
 import android.os.Looper
 import android.view.View
 import com.cosmod.launcherglass.util.GlassLogger
@@ -26,8 +27,8 @@ internal class SoftGlassPanelTargets(
     private val active: (Kind) -> Boolean,
     private val notificationHost: (View) -> Boolean,
     private val selectedEnabled: () -> Boolean,
-    private val explicitTileBlur: () -> Boolean,
-    private val drawSelected: (Canvas, Drawable, Owner, Int, Float, ColorFilter?) -> Boolean,
+    private val drawStandaloneTiles: () -> Boolean,
+    private val drawSelected: (Canvas, Drawable, Owner, Int, Float, ColorFilter?, Drawable?) -> Boolean,
     private val fallback: (Canvas, Drawable, Owner) -> Unit
 ) {
     enum class Kind(val role: Float) {
@@ -35,7 +36,7 @@ internal class SoftGlassPanelTargets(
     }
 
     class Owner(val kind: Kind, host: View?, val radius: Float, private val contour: Method? = null,
-        val tile: Boolean = false, private val contourField: Field? = null) {
+        val tile: Boolean = false, private val contourField: Field? = null, val nativeMask: Boolean = false) {
         fun path(drawable: Drawable) = (contour?.invoke(drawable) ?: contourField?.get(drawable)) as? Path
         val view = WeakReference(host)
     }
@@ -215,13 +216,14 @@ internal class SoftGlassPanelTargets(
             val draw = gradient.getDeclaredMethod("draw", Canvas::class.java)
             hook(draw, drawingMethod = true, resolve = { param ->
                 val drawable = param.thisObject as Drawable
-                val owner = owners[drawable] ?: if (explicitTileBlur()) tileOwners[drawable] else null
+                val owner = owners[drawable] ?: if (drawStandaloneTiles()) tileOwners[drawable] else null
                 owner?.takeIf { active(it.kind) }
             })
-            installSelectedFill(loader, gradient, draw, isGradient = true, legacyControl)
+            installSelectedFill(loader, gradient, draw, isGradient = true, legacyControl, config)
         }
         find(loader, "com.oplus.systemui.qs.base.res.drawable.MixColorTileDrawable")?.let {
-            installSelectedFill(loader, it, it.getDeclaredMethod("draw", Canvas::class.java), isGradient = false, legacyControl)
+            installSelectedFill(loader, it, it.getDeclaredMethod("draw", Canvas::class.java), isGradient = false,
+                legacyControl, config)
         }
 
         if (legacyControl) return
@@ -244,7 +246,7 @@ internal class SoftGlassPanelTargets(
     }
 
     private fun installSelectedFill(loader: ClassLoader, type: Class<*>, draw: Method, isGradient: Boolean,
-        legacyControl: Boolean) {
+        legacyControl: Boolean, blurConfig: Method) {
         runCatching {
             val animator = type.getDeclaredField("animator").apply { isAccessible = true }
             val deforming = type.getMethod("isDeforming")
@@ -256,6 +258,11 @@ internal class SoftGlassPanelTargets(
             val corner = type.getMethod("getCornerRadius")
             val mixConfig = if (isGradient) null else type.getDeclaredField("currentConfig").apply { isAccessible = true }
             val mixTargetColor = mixConfig?.type?.getMethod("getSecond")
+            val mixChildProxy = if (isGradient) null else type.getDeclaredField("autoBlurDrawable").type
+                .getDeclaredMethod("getViewBlurProxy")
+            val platformMix = if (isGradient) null else blurConfig.returnType.getDeclaredMethod("getPlatformMixConfig")
+            val noMix = if (isGradient) null else loader.loadClass("${platformMix!!.returnType.name}\$None")
+                .getDeclaredField("INSTANCE").get(null)
             val builder = find(loader, type.name + "\$Builder")
             builder?.declaredMethods?.singleOrNull { it.name == "build" && it.returnType == type }?.let { method ->
                 XposedBridge.hookMethod(method, object : XC_MethodHook() {
@@ -263,7 +270,7 @@ internal class SoftGlassPanelTargets(
                         val view = param.args[0] as? View ?: return
                         val drawable = param.result as? Drawable ?: return
                         tileOwners[drawable] = Owner(Kind.CONTROL_TILE, view, corner.invoke(drawable) as Float,
-                            nativePath, tile = true, contourField = pathField)
+                            nativePath, tile = true, contourField = pathField, nativeMask = !isGradient)
                     }
                 })
             }
@@ -274,7 +281,7 @@ internal class SoftGlassPanelTargets(
                     val owner = owners[drawable] ?: tileOwners[drawable] ?: run {
                         val host = tileHost(drawable) ?: return
                         Owner(Kind.CONTROL_TILE, host, corner.invoke(drawable) as Float, nativePath,
-                            tile = true, contourField = pathField)
+                            tile = true, contourField = pathField, nativeMask = !isGradient)
                             .also { tileOwners[drawable] = it }
                     }
                     val host = owner.view.get() ?: return
@@ -293,9 +300,7 @@ internal class SoftGlassPanelTargets(
                         if (selection <= 0f) {
                             return
                         }
-                        // MixColor schedules its own blur/stroke child during these transitions.
-                        // Leave that recording intact while it owns the animated fill.
-                        if (!isGradient && (fill.toggling || deforming.invoke(drawable) == true)) return
+                        if (!isGradient && deforming.invoke(drawable) == true) return
                         val useTarget = activeState && !fill.toggling
                         val stock = gradientColor?.get(drawable) as? ColorDrawable
                         val color = if (stock != null) {
@@ -307,7 +312,13 @@ internal class SoftGlassPanelTargets(
                             applyTileAlpha(mask, drawable.alpha)
                         }
                         val canvas = param.args[0] as Canvas
-                        if (drawSelected(canvas, drawable, owner, color, selection, stock?.colorFilter)) {
+                        // The native child keeps its blur and stroke. Only the animated color mask is replaced.
+                        val underlay = if (!isGradient && (progress != null || Color.alpha(color) == 0)) {
+                            val child = (drawable as DrawableWrapper).drawable
+                            val native = child?.let { mixChildProxy!!.invoke(it) }
+                            child?.takeIf { native != null && platformMix!!.invoke(blurConfig.invoke(native)) !== noMix }
+                        } else null
+                        if (drawSelected(canvas, drawable, owner, color, selection, stock?.colorFilter, underlay)) {
                             param.result = null
                             if (renderedTileTypes.add(type)) {
                                 GlassLogger.i("SoftGlass", "Selected control tile fill applied: ${type.simpleName}")
