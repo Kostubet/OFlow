@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="shade_glass_material_brightness">Glass brightness</string>
+    <string name="shade_glass_release_035">Glass from release 0.3.5</string>
+    <string name="shade_glass_release_035_hint">Switch to the Soft Light optics and fills from the GitHub release. Your current material settings are saved.</string>
     <string name="shade_glass_tile_blur">Tile blur</string>
     <string name="shade_glass_tile_blur_hint">Applies to round and large tiles independently of the Control Center backdrop.</string>
     <string name="shade_glass_title">Liquid Glass — Control &amp; Notification Centers</string>

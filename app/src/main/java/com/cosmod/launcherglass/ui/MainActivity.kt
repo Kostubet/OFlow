@@ -2195,7 +2195,9 @@ class MainActivity : AppCompatActivity() {
         val minimumSdk = if (surface == SoftGlassSettings.Surface.CONTROL) SoftGlassSettings.CONTROL_MIN_SDK else 37
         val available = { master() && Build.VERSION.SDK_INT >= minimumSdk && bool(FeatureSections.key(surface.section)) }
         val active = { available() && bool(surface.enabled) }
-        val material = { surface.material(number(surface.material)) }
+        val released = { bool(surface.releaseGlass) }
+        val current = { active() && !released() }
+        val material = { if (released()) SoftGlassSettings.Material.SOFT_LIGHT else surface.material(number(surface.material)) }
         val hasLens = { material().hasLens }
         val newEngine = { material() == SoftGlassSettings.Material.NEW_ENGINE }
         val optics = panel.newEngine
@@ -2204,6 +2206,8 @@ class MainActivity : AppCompatActivity() {
         add(controls, switchRow(getString(title), surface.enabled, getString(R.string.soft_glass_hint))
             .also { gate(it, available) })
         divider(controls)
+        add(controls, switchRow(getString(R.string.shade_glass_release_035), surface.releaseGlass,
+            getString(R.string.shade_glass_release_035_hint), afterSave = ::refreshControls).also { gate(it, active) })
         val labels = SoftGlassSettings.Material.entries.sortedBy { it == SoftGlassSettings.Material.SOFT_LIGHT }
         val selector = optionRow(getString(R.string.ui_blur_style), getString(material().title))
         refreshers.add { selector.value = getString(material().title) }
@@ -2215,7 +2219,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         featureKeys.add(surface.material)
-        add(controls, selector.also { gate(it, active) })
+        add(controls, selector.also { gate(it, current) })
 
         val blurOpacity = GlassEngineSettings.blurOpacityKey(optics)
         for ((usesNewEngine, radiusKey) in listOf(
@@ -2223,27 +2227,35 @@ class MainActivity : AppCompatActivity() {
             true to GlassEngineSettings.key(optics, GlassEngineSettings.Parameter.BLUR_RADIUS),
         )) {
             val blur = column()
-            addGlassBlur(blur, radiusKey, blurOpacity, ShadeGlassSettings.Parameter.RADIUS.range.last, active)
-            val radius = SettingsAccordion(blur, newEngine() == usesNewEngine)
+            addGlassBlur(blur, radiusKey, blurOpacity, ShadeGlassSettings.Parameter.RADIUS.range.last, current)
+            val showRadius = { !released() && newEngine() == usesNewEngine }
+            val radius = SettingsAccordion(blur, showRadius())
             add(controls, radius)
-            refreshers.add { radius.setOpen(newEngine() == usesNewEngine, canAnimate()) }
+            refreshers.add { radius.setOpen(showRadius(), canAnimate()) }
         }
+        val releaseBlur = SoftGlassSettings.Parameter.BLUR
+        val releaseBlurRow = slider(getString(releaseBlur.title), surface.key(releaseBlur),
+            releaseBlur.range.first, releaseBlur.range.last, "%").also { gate(it, active) }
+        val releaseBlurDetails = SettingsAccordion(releaseBlurRow, released())
+        add(controls, releaseBlurDetails)
+        refreshers.add { releaseBlurDetails.setOpen(released(), canAnimate()) }
         if (surface == SoftGlassSettings.Surface.CONTROL) {
             val range = ShadeGlassSettings.tileBlurRange
             val inherit = getString(R.string.shade_glass_inherit)
             add(controls, slider(getString(R.string.shade_glass_tile_blur), ShadeGlassSettings.CONTROL_TILE_BLUR_RADIUS,
                 range.first, range.last, "dp", getString(R.string.shade_glass_tile_blur_hint),
-                formatter = { if (it < 0) inherit else "$it dp" }).also { gate(it, active) })
+                formatter = { if (it < 0) inherit else "$it dp" }).also { gate(it, current) })
         }
 
         val lens = column()
         val lensEnabled = { active() && hasLens() }
+        val currentLens = { lensEnabled() && !released() }
         val width = SoftGlassSettings.Parameter.WIDTH
         add(lens, slider(getString(R.string.ui_liquid_width), surface.key(width), 0, width.range.last, "%")
             .also { gate(it, lensEnabled) })
         val lensHeight = GlassEngineSettings.Parameter.LENS_HEIGHT
         add(lens, slider(getString(R.string.glass_lens_height), GlassEngineSettings.key(optics, lensHeight),
-            0, lensHeight.max, "%", getString(R.string.glass_lens_height_hint)).also { gate(it, lensEnabled) })
+            0, lensHeight.max, "%", getString(R.string.glass_lens_height_hint)).also { gate(it, currentLens) })
         val legacy = column()
         for (parameter in listOf(SoftGlassSettings.Parameter.REFRACTION, SoftGlassSettings.Parameter.SHINE)) {
             add(legacy, slider(getString(parameter.title), surface.key(parameter), 0, parameter.range.last, "%")
@@ -2257,20 +2269,24 @@ class MainActivity : AppCompatActivity() {
         val legacyWidth = slider(getString(R.string.glass_engine_edge_width),
             GlassEngineSettings.key(optics, highlightWidth), 0, highlightWidth.max, "%")
         legacyWidth.visibility = if (newEngine()) View.GONE else View.VISIBLE
-        gate(legacyWidth, lensEnabled)
+        gate(legacyWidth, currentLens)
         add(lens, legacyWidth)
         refreshers.add { reveal(legacyWidth, !newEngine()) }
         val dispersion = panel.key(ShadeGlassSettings.Parameter.DISPERSION_STRENGTH)
-        add(lens, glassDispersion(dispersion, lensEnabled))
+        add(lens, glassDispersion(dispersion, currentLens))
         val lensDetails = SettingsAccordion(lens, hasLens())
         add(controls, lensDetails)
         refreshers.add { lensDetails.setOpen(hasLens(), canAnimate()) }
         accordionCard(body, title, controls)
 
         val tone = column()
+        val brightnessRange = SoftGlassSettings.brightnessRange
+        add(tone, slider(getString(R.string.shade_glass_material_brightness), surface.brightness,
+            brightnessRange.first, brightnessRange.last, "%").also { gate(it, active) })
+        divider(tone)
         val brightness = GlassEngineSettings.Parameter.BACKDROP_BRIGHTNESS
         add(tone, slider(getString(R.string.glass_backdrop_brightness), GlassEngineSettings.key(optics, brightness),
-            0, brightness.max, "%").also { gate(it, active) })
+            0, brightness.max, "%").also { gate(it, current) })
         for (parameter in listOf(SoftGlassSettings.Parameter.STRENGTH, SoftGlassSettings.Parameter.SATURATION,
             SoftGlassSettings.Parameter.CONTRAST, SoftGlassSettings.Parameter.WARMTH, SoftGlassSettings.Parameter.DIMMING)) {
             divider(tone)

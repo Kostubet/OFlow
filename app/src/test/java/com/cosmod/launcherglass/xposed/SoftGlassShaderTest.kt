@@ -30,7 +30,7 @@ class SoftGlassShaderTest {
         val source = checkNotNull(SoftGlassShader.extend(stockShader(true)))
         assertTrue(source.contains("matrixScale, shapeResult.sdf, true);"))
         assertTrue(source.contains("return outputCol*shape;"))
-        assertFalse(source.contains("u_commonArray[6] > .5"))
+        assertTrue(source.contains("cpiShadeAppearance.y < .5 || u_commonArray[6] > .5 || onbPanelSurface.x >= 2.0"))
     }
 
     @Test

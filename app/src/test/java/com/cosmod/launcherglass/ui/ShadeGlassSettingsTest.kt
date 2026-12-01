@@ -7,6 +7,32 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ShadeGlassSettingsTest {
+    @Test fun releaseAppearanceAndBrightnessAreIndependentForEachShade() {
+        val control = SoftGlassSettings.Surface.CONTROL
+        val notifications = SoftGlassSettings.Surface.SHADE
+        val values = mapOf(control.brightness to 175, notifications.brightness to 36,
+            control.material to SoftGlassSettings.Material.NEW_ENGINE.id)
+        val changed = SoftGlassSettings.profile(control, values::getOrDefault) { it == control.releaseGlass }
+        val unchanged = SoftGlassSettings.profile(notifications, values::getOrDefault) { it == control.releaseGlass }
+        assertEquals(175, changed.brightness)
+        assertEquals(36, unchanged.brightness)
+        assertTrue(changed.usesReleaseGlass(1f))
+        assertTrue(changed.usesReleaseGlass(9f))
+        assertFalse(changed.usesReleaseGlass(2f))
+        assertFalse(changed.usesReleaseGlass(6f))
+        assertFalse(unchanged.usesReleaseGlass(0f))
+        assertEquals(SoftGlassSettings.Material.NEW_ENGINE, changed.material)
+        assertNotNull(changed.optics)
+        assertEquals(changed.copy(releaseGlass = false),
+            SoftGlassSettings.profile(control, values::getOrDefault) { false })
+        assertEquals(100, SettingsDefaults.portable()[control.brightness])
+        assertEquals(false, SettingsDefaults.portable()[notifications.releaseGlass])
+        assertTrue(control.keys().containsAll(listOf(control.brightness, control.releaseGlass)))
+        assertFalse(control.brightness in notifications.keys())
+        val lock = SoftGlassSettings.Surface.LOCK
+        assertFalse(SoftGlassSettings.profile(lock, { _, _ -> 36 }) { true }.releaseGlass)
+    }
+
     @Test fun tileBlurCanInheritOrOverrideTheMaterialWithoutChangingThePanel() {
         val key = ShadeGlassSettings.CONTROL_TILE_BLUR_RADIUS
         val control = SoftGlassSettings.Surface.CONTROL

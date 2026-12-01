@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="shade_glass_material_brightness">Яркость стекла</string>
+    <string name="shade_glass_release_035">Стекло из релиза 0.3.5</string>
+    <string name="shade_glass_release_035_hint">Возвращает оптику и подложки «Мягкого света» из релиза на GitHub. Настройки текущего материала сохраняются.</string>
     <string name="shade_glass_tile_blur">Размытие плиток</string>
     <string name="shade_glass_tile_blur_hint">Круглые и крупные плитки. Настройка действует отдельно от размытия фона центра управления.</string>
     <string name="shade_glass_title">Liquid Glass — Центр управления и уведомления</string>

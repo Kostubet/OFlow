@@ -6,6 +6,8 @@ import com.cosmod.launcherglass.R
 internal object SoftGlassSettings {
     const val SIDEBAR_PACKAGE = "com.coloros.smartsidebar"
     const val CONTROL_MIN_SDK = 36
+    const val DEFAULT_BRIGHTNESS = 100
+    val brightnessRange = 0..200
 
     enum class Material(val id: Int, val title: Int) {
         SOFT_LIGHT(0, R.string.soft_glass_material),
@@ -30,6 +32,8 @@ internal object SoftGlassSettings {
         val white = prefix + "keep_white"
         val tilt = prefix + "tilt"
         val material = prefix + "material"
+        val brightness = prefix + "brightness"
+        val releaseGlass = prefix + "release_035"
         val supportsMaterials get() = this != LOCK
         val panel get() = when (this) {
             CONTROL -> ShadeGlassSettings.Panel.CONTROL
@@ -42,7 +46,7 @@ internal object SoftGlassSettings {
             listOf(material).filter { supportsMaterials } + panel?.let {
                 val prefix = "${it.newEngine}_"
                 GlassEngineSettings.integers.keys.filter { key -> key.startsWith(prefix) } +
-                    listOf(it.key(ShadeGlassSettings.Parameter.RADIUS),
+                    listOf(brightness, releaseGlass, it.key(ShadeGlassSettings.Parameter.RADIUS),
                         it.key(ShadeGlassSettings.Parameter.DISPERSION_STRENGTH))
             }.orEmpty() + if (this == CONTROL) listOf(ShadeGlassSettings.CONTROL_TILE_BLUR_RADIUS) else emptyList()
     }
@@ -69,15 +73,26 @@ internal object SoftGlassSettings {
 
     private val keys = Surface.entries.flatMap { surface -> Parameter.entries.map { surface.key(it) to it } }.toMap()
     private val materials = Surface.entries.filter { it.supportsMaterials }.map { it.material }.toSet()
-    val booleans = Surface.entries.flatMap { listOf(it.enabled, it.white, it.tilt) }.associateWith { false }
-    val integers = keys.mapValues { it.value.default } + materials.associateWith { Material.SOFT_LIGHT.id }
-    fun range(key: String) = keys[key]?.range ?: (0..Material.entries.last().id).takeIf { key in materials }
+    private val shadeSurfaces = Surface.entries.filter { it.panel != null }
+    private val brightnessKeys = shadeSurfaces.map { it.brightness }.toSet()
+    val booleans = (Surface.entries.flatMap { listOf(it.enabled, it.white, it.tilt) } +
+        shadeSurfaces.map { it.releaseGlass }).associateWith { false }
+    val integers = keys.mapValues { it.value.default } + materials.associateWith { Material.SOFT_LIGHT.id } +
+        brightnessKeys.associateWith { DEFAULT_BRIGHTNESS }
+    fun range(key: String) = keys[key]?.range ?: when (key) {
+        in materials -> 0..Material.entries.last().id
+        in brightnessKeys -> brightnessRange
+        else -> null
+    }
 
     data class Profile(val values: List<Int>, val white: Boolean, val tilt: Boolean,
         val material: Material = Material.SOFT_LIGHT, val optics: GlassEngineSettings.Optics? = null,
-        val dispersion: Int = 0, val tileBlurRadius: Int = ShadeGlassSettings.INHERIT_TILE_BLUR) {
+        val dispersion: Int = 0, val tileBlurRadius: Int = ShadeGlassSettings.INHERIT_TILE_BLUR,
+        val brightness: Int = DEFAULT_BRIGHTNESS, val releaseGlass: Boolean = false) {
         fun value(parameter: Parameter) = values[parameter.ordinal]
         operator fun get(parameter: Parameter) = value(parameter) / 100f
+
+        fun usesReleaseGlass(role: Float) = releaseGlass && (role == 0f || role == 1f || role == 9f)
 
         fun forControlTile(): Profile = if (optics != null && tileBlurRadius >= 0 && tileBlurRadius != optics.radius) {
             copy(optics = optics.copy(radius = tileBlurRadius))
@@ -111,6 +126,10 @@ internal object SoftGlassSettings {
             val key = ShadeGlassSettings.CONTROL_TILE_BLUR_RADIUS
             read(key, ShadeGlassSettings.INHERIT_TILE_BLUR).coerceIn(ShadeGlassSettings.tileBlurRange)
         } else ShadeGlassSettings.INHERIT_TILE_BLUR
-        return Profile(values, flag(surface.white), flag(surface.tilt), material, optics, dispersion, tileBlur)
+        val brightness = if (panel != null) {
+            read(surface.brightness, DEFAULT_BRIGHTNESS).coerceIn(brightnessRange)
+        } else DEFAULT_BRIGHTNESS
+        return Profile(values, flag(surface.white), flag(surface.tilt), material, optics, dispersion, tileBlur,
+            brightness, releaseGlass = panel != null && flag(surface.releaseGlass))
     }
 }

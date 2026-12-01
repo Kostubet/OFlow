@@ -11,6 +11,7 @@ import android.graphics.Matrix
 import android.graphics.RuntimeShader
 import android.util.DisplayMetrics
 import androidx.annotation.RequiresApi
+import com.cosmod.launcherglass.ui.SoftGlassSettings.Material
 import com.cosmod.launcherglass.ui.SoftGlassSettings.Parameter as P
 import com.cosmod.launcherglass.ui.SoftGlassSettings.Profile
 import kotlin.math.cos
@@ -47,6 +48,7 @@ internal object SoftGlassShader {
                 uniform float2 onbPanelSurface;
                 uniform float4 cpiEngineBlur;
                 uniform float2 cpiPanelOptics;
+                uniform float2 cpiShadeAppearance;
                 const bool onbLauncher = false;
                 const float onbPreviewFolder = 0.0;
             """.trimIndent())
@@ -60,11 +62,15 @@ internal object SoftGlassShader {
             val distance = if (masked) "shapeResult.sdf" else
                 "cpiControlSurface() ? shapeResult.sdf : max(abs(position.x - u_size.x*.5) - u_size.x*.5, abs(position.y - u_size.y*.5) - u_size.y*.5)"
             val contour = if (masked) "true" else "cpiControlSurface()"
+            val releaseShape = if (masked) "u_commonArray[6] > .5 || onbPanelSurface.x >= 2.0"
+                else "onbPanelSurface.x >= 2.0"
             appendLine("""
                 if (onbSoftGlass.x > 0.0 && onbOptics.x > 0.0 && outputCol.a > .001 &&
                     min(u_size.x,u_size.y)>3.0 &&
+                    (cpiShadeAppearance.y < .5 || $releaseShape) &&
                     (onbPanelSurface.x==4.0 || onbPanelSurface.x==5.0 || u_size.x<.94*onbSoftGlass.y || u_size.y<.82*onbSoftGlass.z)) {
                     half3 stock = outputCol.rgb/outputCol.a;
+                    float brightnessMix = cpiBrightnessMix(stock,onbCapture.a)*onbOptics.x;
             """.trimIndent())
             if (hasNativeTint) appendLine("""
                     // The native tint follows the tile animator. Its RGB and alpha are independent of the backdrop.
@@ -81,11 +87,13 @@ internal object SoftGlassShader {
                             (float3(optics)-float3(.60)) * mix(.72,.22*whiteRim,keepWhite) *
                             smoothstep(0.0,.85,onbCapture.a);
                         optics = mix(optics,half3(clamp(lit,0.0,1.0)),half(tileTint*max(onbOptics.x,keepWhite)));
+                        brightnessMix *= 1.0-tileTint*keepWhite;
                     }
-                    outputCol.rgb = outputCol.a * optics;
+                    outputCol.rgb = outputCol.a * cpiGlassBrightness(optics,brightnessMix);
             """.trimIndent()) else appendLine("""
-                    outputCol.rgb = outputCol.a * onbMaterial(stock, onbCapture,
+                    half3 optics = onbMaterial(stock, onbCapture,
                         position, mapCoords, matrixScale, $distance, $contour);
+                    outputCol.rgb = outputCol.a * cpiGlassBrightness(optics,brightnessMix);
             """.trimIndent())
             appendLine("""
                 }
@@ -183,21 +191,26 @@ internal object SoftGlassShader {
     fun applyProfile(shader: RuntimeShader, profile: Profile, role: Float, dark: Boolean, density: Float,
         screenWidth: Float, screenHeight: Float, x: Float = 0f, y: Float = 0f, fullMix: Boolean = false,
         nativeTile: Boolean = false) {
+        val release = profile.usesReleaseGlass(role)
+        val material = if (release) Material.SOFT_LIGHT else profile.material
+        val optics = profile.optics.takeUnless { release }
+        val brightness = if (role == 0f || role == 1f || role == 9f) profile.brightness / 100f else 1f
         shader.setFloatUniform("onbPanelSurface", role, if (dark) .30f else .63f)
-        shader.setFloatUniform("cpiMaterialStyle", profile.material.id.toFloat())
-        val optics = profile.optics
+        shader.setFloatUniform("cpiMaterialStyle", material.id.toFloat())
+        shader.setFloatUniform("cpiShadeAppearance", brightness, if (release) 1f else 0f)
         shader.setFloatUniform("cpiEngineBlur", optics?.radius?.times(density) ?: -1f,
             optics?.blur?.opacity?.times(.01f) ?: 1f, optics?.backdropBrightness?.times(.01f) ?: 1f,
             optics?.heightScale ?: 1f)
-        shader.setFloatUniform("cpiPanelOptics", optics?.edgeWidth?.times(.01f) ?: -1f, profile.dispersion*.01f)
+        shader.setFloatUniform("cpiPanelOptics", optics?.edgeWidth?.times(.01f) ?: -1f,
+            if (release) 0f else profile.dispersion*.01f)
         shader.setFloatUniform("onbOptics", if (fullMix) 1f else profile[P.STRENGTH], profile[P.BLUR],
             profile[P.WIDTH], optics?.edgeLight?.times(.01f) ?: profile[P.SHINE])
         shader.setFloatUniform("onbToneControls", optics?.power?.times(.01f) ?: profile[P.REFRACTION],
-            profile[P.SATURATION], if (profile.material.id == 3 && optics != null) 0f else profile[P.EXPOSURE])
+            profile[P.SATURATION], if (material == Material.NEW_ENGINE && optics != null) 0f else profile[P.EXPOSURE])
         shader.setFloatUniform("onbTint", profile[P.WARMTH], profile[P.CONTRAST])
         shader.setFloatUniform("onbDimming", profile[P.DIMMING])
         shader.setFloatUniform("onbKeepWhite", if (profile.white) 1f else 0f)
-        val glassTile = nativeTile && profile.material.hasLens
+        val glassTile = nativeTile && !release && material.hasLens
         shader.setFloatUniform("onbSelectionState", if (glassTile) -1f else if (role == 1f) 1f else 0f)
         applyLight(shader, profile, x, y)
         shader.setFloatUniform(UNIFORM, density, screenWidth, screenHeight)
@@ -226,6 +239,7 @@ internal object SoftGlassShader {
         uniform float2 onbPanelSurface;
         uniform float4 cpiEngineBlur;
         uniform float2 cpiPanelOptics;
+        uniform float2 cpiShadeAppearance;
         uniform float4 cpiTileFill;
         uniform float3 cpiTileTone;
         uniform shader uniBDFBitmap;
@@ -245,6 +259,7 @@ internal object SoftGlassShader {
             half3 glass = half3(cpiTileFill.rgb);
             if (cpiTileFill.a == 0.0 || (cpiTileFill.a < 1.0 && cpiTileTone.z > 0.0)) {
                 glass = onbMaterial(stock, capture, p, p, float2(1.0), sdf, true);
+                glass = cpiGlassBrightness(glass,cpiBrightnessMix(stock,capture.a));
             }
             if (cpiTileFill.a > 0.0) {
                 // The active tint comes from the tile palette, never from the captured pixel.
@@ -259,7 +274,8 @@ internal object SoftGlassShader {
                     baseTint * cpiTileTone.x * (1.0-keepWhite));
                 float3 tinted = body + (float3(activeGlass)-float3(.66)) *
                     transmission * cpiTileTone.x * smoothstep(0.0,.85,capture.a);
-                float4 selectedFill = float4(clamp(tinted,0.0,1.0)*cpiTileTone.y,cpiTileTone.y);
+                half3 selectedColor = cpiGlassBrightness(half3(clamp(tinted,0.0,1.0)),cpiTileTone.x*(1.0-keepWhite));
+                float4 selectedFill = float4(float3(selectedColor)*cpiTileTone.y,cpiTileTone.y);
                 if (cpiTileFill.a >= 1.0) return half4(selectedFill);
                 float base = cpiTileTone.y * (1.0-cpiTileTone.z);
                 float4 unselectedFill = float4(float3(glass)*cpiTileTone.z+cpiTileFill.rgb*base,cpiTileTone.z+base);
@@ -311,7 +327,24 @@ internal object SoftGlassShader {
         }
 
         bool cpiControlSurface() {
-            return !onbLauncher && (onbPanelSurface.x == 1.0 || onbPanelSurface.x == 9.0);
+            return !onbLauncher && cpiShadeAppearance.y < .5 && (onbPanelSurface.x == 1.0 || onbPanelSurface.x == 9.0);
+        }
+
+        bool onbPreservesWhite(half3 stock) {
+            float fill = min(min(stock.r,stock.g),stock.b);
+            return onbKeepWhite > .5 && (onbSelectionState > 1.5 ||
+                (onbSelectionState > .5 && fill > .70 && max(max(stock.r,stock.g),stock.b)-fill < .17));
+        }
+
+        float cpiBrightnessMix(half3 stock, float captureAlpha) {
+            if (cpiShadeAppearance.x == 1.0) return 0.0;
+            if ((!cpiControlSurface() || cpiMaterialStyle == 1.0) && onbPreservesWhite(stock)) return 0.0;
+            return smoothstep(0.0,.85,captureAlpha);
+        }
+
+        half3 cpiGlassBrightness(half3 color, float amount) {
+            if (cpiShadeAppearance.x == 1.0 || amount <= 0.0) return color;
+            return half3(clamp(float3(color)*mix(1.0,cpiShadeAppearance.x,amount),0.0,1.0));
         }
 
         half3 cpiControlGlass(half3 stock, half4 capture, float2 p, float2 uv, float2 scale,
@@ -419,8 +452,7 @@ internal object SoftGlassShader {
             if (cpiControlSurface() && cpiMaterialStyle != 1.0)
                 return cpiControlGlass(stock,capture,p,uv,scale,sdf,rounded);
             float fill = min(min(stock.r,stock.g),stock.b);
-            if (onbKeepWhite > .5 && (onbSelectionState > 1.5 ||
-                (onbSelectionState > .5 && fill > .70 && max(max(stock.r,stock.g),stock.b)-fill < .17))) return stock;
+            if (onbPreservesWhite(stock)) return stock;
             float showMaterial = (1.0-smoothstep(.82,.97,fill))*smoothstep(.0,.85,capture.a);
             if (showMaterial < .001) return stock;
             float3 color = capture.rgb/max(.001,capture.a);
@@ -437,7 +469,7 @@ internal object SoftGlassShader {
                 float2 across = float2(-axis.y,axis.x);
                 float3 blurred = .20*(color + onbSample(uv,scale,axis,color) + onbSample(uv,scale,-axis,color)
                     + onbSample(uv,scale,across,color) + onbSample(uv,scale,-across,color));
-                color = mix(color,blurred,cpiEngineBlur.y);
+                color = customPanel ? mix(color,blurred,cpiEngineBlur.y) : blurred;
             }
             float3 original = color;
             float edge = min((workspace?16.7:(slider?20.0:24.0))*density,.45*shortSide);

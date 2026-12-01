@@ -148,19 +148,23 @@ internal object SoftGlassNative {
         private val shaders = WeakHashMap<RuntimeShader, ShaderState>()
         private val effects = WeakHashMap<RenderEffect, EffectState>()
         private val nodes = WeakHashMap<RenderNode, Binding>()
-        private val drawables = WeakHashMap<Drawable, Surface>()
+        private val drawables = WeakHashMap<Drawable, Applied>()
         private val discovered = WeakHashMap<Drawable, WeakReference<View>?>()
         private val rebound = WeakHashMap<RuntimeShader, Pair<Applied?, WeakReference<RenderEffect>>>()
         private val sliderMaterial = if (sidebar) null else SoftGlassSliderMaterial(context)
         private val legacyControl = !sidebar && Build.VERSION.SDK_INT < 37
         val panelTargets = SoftGlassPanelTargets(
             active = { kind ->
-                panelSurface(kind) in profiles
+                val profile = profiles[panelSurface(kind)]
+                profile != null && (legacyControl || !profile.releaseGlass ||
+                    (kind != SoftGlassPanelTargets.Kind.CONTROL_TILE && kind != SoftGlassPanelTargets.Kind.NOTIFICATION))
             },
             notificationHost = { owner(it) == Surface.SHADE },
-            selectedEnabled = { profiles[Surface.CONTROL]?.material?.hasLens == true },
+            selectedEnabled = { profiles[Surface.CONTROL]?.let { !it.releaseGlass && it.material.hasLens } == true },
             drawStandaloneTiles = {
-                profiles[Surface.CONTROL]?.let { legacyControl || it.material.hasLens || it.tileBlurRadius >= 0 } == true
+                profiles[Surface.CONTROL]?.let {
+                    legacyControl || !it.releaseGlass && (it.material.hasLens || it.tileBlurRadius >= 0)
+                } == true
             },
             drawSelected = selected@{ canvas, drawable, target, color, selection, filter, underlay ->
                 if (Looper.myLooper() != main.looper) return@selected false
@@ -193,8 +197,8 @@ internal object SoftGlassNative {
         private val tilt = SoftGlassTilt(main, { context }, ::hasVisibleTilt) { x, y ->
             tiltX = x
             tiltY = y
-            for ((drawable, surface) in drawables) {
-                if (profiles[surface]?.let(::tracksTilt) == true && drawable.isVisible &&
+            for ((drawable, state) in drawables) {
+                if (tracksTilt(state) && drawable.isVisible &&
                     host(drawable)?.let { it.isShown && it.windowVisibility == View.VISIBLE } == true) drawable.invalidateSelf()
             }
             for (view in legacyActivities.keys) if (view.isShown && view.windowVisibility == View.VISIBLE) {
@@ -216,17 +220,20 @@ internal object SoftGlassNative {
             profiles = values
             controlTileProfile = values[Surface.CONTROL]?.forControlTile()
             followControlForVolume = followVolume
+            val captureTargetsChanged = (previous[Surface.CONTROL]?.releaseGlass != values[Surface.CONTROL]?.releaseGlass) ||
+                (previous[Surface.SHADE]?.releaseGlass != values[Surface.SHADE]?.releaseGlass)
             if (Surface.LOCK !in values) legacyActivities.clear()
             if ((Surface.CONTROL in previous && Surface.CONTROL !in values) ||
-                (Surface.SHADE in previous && Surface.SHADE !in values) || volumeChanged
+                (Surface.SHADE in previous && Surface.SHADE !in values) || volumeChanged || captureTargetsChanged
             ) sliderMaterial?.clear()
-            if (values.values.none(::tracksTilt)) tilt.stop()
+            val volumeTilt = followVolume && values[Surface.CONTROL]?.let { tracksTilt(it, release = false) } == true
+            if (!volumeTilt && values.values.none(::tracksTilt)) tilt.stop()
             panelTargets.invalidateChanged { kind ->
                 val surface = panelSurface(kind)
                 previous[surface] != values[surface] || (surface == Surface.CONTROL && volumeChanged)
             }
             for ((drawable, view) in discovered) {
-                val surface = drawables[drawable]
+                val surface = drawables[drawable]?.surface
                 if (surface == null || previous[surface] != values[surface] ||
                     (surface == Surface.CONTROL && volumeChanged)
                 ) {
@@ -243,9 +250,17 @@ internal object SoftGlassNative {
         private fun panelSurface(kind: SoftGlassPanelTargets.Kind): Surface =
             if (kind == SoftGlassPanelTargets.Kind.NOTIFICATION) Surface.SHADE else Surface.CONTROL
 
-        private fun tracksTilt(profile: Profile) = profile.material.hasLens && profile.tilt && profile[P.RESPONSE] > 0f &&
-            (profile.optics?.edgeLight?.let { it > 0 } ?: (profile[P.SHINE] > 0f &&
-                (profile.material != SoftGlassSettings.Material.SOFT_LIGHT || profile[P.WIDTH] > 0f)))
+        private fun tracksTilt(profile: Profile, release: Boolean = profile.releaseGlass): Boolean {
+            if (!profile.tilt || profile[P.RESPONSE] <= 0f) return false
+            if (release) return profile[P.SHINE] > 0f && profile[P.WIDTH] > 0f
+            return profile.material.hasLens && (profile.optics?.edgeLight?.let { it > 0 } ?:
+                (profile[P.SHINE] > 0f &&
+                    (profile.material != SoftGlassSettings.Material.SOFT_LIGHT || profile[P.WIDTH] > 0f)))
+        }
+
+        private fun tracksTilt(state: Applied) = profiles[state.surface]?.let {
+            tracksTilt(it, it.usesReleaseGlass(state.role))
+        } == true
 
         fun activityUniforms(plate: SoftGlassShader.Plate, view: View): Boolean {
             val profile = profiles[Surface.LOCK] ?: return false
@@ -262,10 +277,12 @@ internal object SoftGlassNative {
 
         private fun hasVisibleTilt() = (profiles[Surface.LOCK]?.let(::tracksTilt) == true &&
             legacyActivities.isNotEmpty() && locked() &&
-            legacyActivities.keys.any { it.isShown && it.windowVisibility == View.VISIBLE }) || drawables.any { (drawable, surface) ->
-            profiles[surface]?.let(::tracksTilt) == true && drawable.isVisible &&
+            legacyActivities.keys.any { it.isShown && it.windowVisibility == View.VISIBLE }) || drawables.any { (drawable, state) ->
+            tracksTilt(state) && drawable.isVisible &&
                 host(drawable)?.let { it.isShown && it.windowVisibility == View.VISIBLE } == true
-        } || sliderMaterial?.hasVisibleTilt { profiles[panelSurface(it)]?.let(::tracksTilt) == true } == true
+        } || sliderMaterial?.hasVisibleTilt { kind ->
+            profiles[panelSurface(kind)]?.let { tracksTilt(it, it.usesReleaseGlass(kind.role)) } == true
+        } == true
 
         private fun host(drawable: Drawable): View? {
             var callback = drawable.callback
@@ -295,11 +312,13 @@ internal object SoftGlassNative {
             val resources = view?.resources ?: context.resources
             val metrics = resources.displayMetrics
             val dark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-            val moves = tracksTilt(profile)
+            val shaderRole = if (role == SoftGlassPanelTargets.Kind.NOTIFICATION) surface.shaderRole
+                else role?.role ?: surface.shaderRole
+            val moves = tracksTilt(profile, profile.usesReleaseGlass(shaderRole))
             if (moves) tilt.request()
             return Applied(surface, profile, dark, metrics.density, metrics.widthPixels, metrics.heightPixels,
                 if (moves) tiltX else 0f, if (moves) tiltY else 0f,
-                if (role == SoftGlassPanelTargets.Kind.NOTIFICATION) surface.shaderRole else role?.role ?: surface.shaderRole,
+                shaderRole,
                 nativeTile = surface == Surface.CONTROL && tile)
         }
 
@@ -443,7 +462,7 @@ internal object SoftGlassNative {
                         }
                         if (state == null) drawables.remove(plate)
                         else {
-                            drawables[plate] = state.surface
+                            drawables[plate] = state
                             target?.let(panelTargets::nativeDrawn)
                             if (rendered.add(state.role))
                                 GlassLogger.i("SoftGlass", "Native material applied: ${state.surface} role=${state.role}")

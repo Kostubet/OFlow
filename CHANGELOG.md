@@ -6,6 +6,7 @@
 
 ### Сборка 496
 
+- У стекла центра управления и уведомлений отдельная регулировка яркости и переключатель на оформление из релиза 0.3.5.
 - В центре управления блики и преломление привязаны к системному контуру плиток. «Мягкий свет» применяется и к плиткам со штатной цветной подложкой.
 - Жидкое стекло центра управления преломляет цвета вдоль контура и рисует тонкие блики с учётом яркости подложки.
 - Активные плитки центра управления сохраняют оттенок и прозрачность подложки при движении шторки и смене фона, сохраняя преломление жидкого стекла.
@@ -517,6 +518,7 @@
 
 ### Build 496
 
+- Control Center and notification glass have separate brightness controls and can use the optics from release 0.3.5.
 - Control Center refraction and highlights follow the stock tile contour. Soft Light also reaches tiles with native state tints.
 - Control Center Liquid Glass refracts backdrop colors along the contour and adapts its thin highlights to local brightness.
 - Active control-center tiles retain their fill tint and opacity as the shade moves and the backdrop changes, while keeping liquid-glass refraction.
