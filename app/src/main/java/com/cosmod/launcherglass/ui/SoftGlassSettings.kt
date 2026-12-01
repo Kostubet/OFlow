@@ -5,6 +5,7 @@ import com.cosmod.launcherglass.R
 
 internal object SoftGlassSettings {
     const val SIDEBAR_PACKAGE = "com.coloros.smartsidebar"
+    const val CONTROL_MIN_SDK = 36
 
     enum class Material(val id: Int, val title: Int) {
         SOFT_LIGHT(0, R.string.soft_glass_material),

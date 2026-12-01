@@ -38,7 +38,7 @@ internal object SoftGlassNative {
     private val main = Handler(Looper.getMainLooper())
 
     fun liveActivityLoader(loader: ClassLoader?) {
-        if (Build.VERSION.SDK_INT < 33 || loader == null) return
+        if (Build.VERSION.SDK_INT < 37 || loader == null) return
         if (Looper.myLooper() != main.looper) {
             main.post { liveActivityLoader(loader) }
             return
@@ -52,7 +52,7 @@ internal object SoftGlassNative {
     }
 
     fun prepareSystemUi(context: Context, loader: ClassLoader) {
-        if (Build.VERSION.SDK_INT < 37 || attemptedSystemUi) return
+        if (Build.VERSION.SDK_INT < SoftGlassSettings.CONTROL_MIN_SDK || attemptedSystemUi) return
         attemptedSystemUi = true
         systemUi = create(context, loader, false)
         systemUi?.let { session ->
@@ -63,8 +63,13 @@ internal object SoftGlassNative {
     }
 
     fun updateSystemUi(prefs: Bundle) {
-        if (Build.VERSION.SDK_INT < 37) return
+        if (Build.VERSION.SDK_INT < SoftGlassSettings.CONTROL_MIN_SDK) return
         val session = systemUi ?: return
+        if (Build.VERSION.SDK_INT < 37) {
+            val control = SoftGlassSettings.read(prefs, Surface.CONTROL)
+            session.update(if (control == null) emptyMap() else mapOf(Surface.CONTROL to control), followVolume = false)
+            return
+        }
         session.update(readProfiles(prefs, false), bundleAllowsVolume(prefs))
     }
 
@@ -147,6 +152,7 @@ internal object SoftGlassNative {
         private val discovered = WeakHashMap<Drawable, WeakReference<View>?>()
         private val rebound = WeakHashMap<RuntimeShader, Pair<Applied?, WeakReference<RenderEffect>>>()
         private val sliderMaterial = if (sidebar) null else SoftGlassSliderMaterial(context)
+        private val legacyControl = !sidebar && Build.VERSION.SDK_INT < 37
         val panelTargets = SoftGlassPanelTargets(
             active = { kind ->
                 panelSurface(kind) in profiles
@@ -156,7 +162,7 @@ internal object SoftGlassNative {
                 val material = profiles[Surface.CONTROL]?.material
                 material == SoftGlassSettings.Material.LIQUID || material == SoftGlassSettings.Material.NEW_ENGINE
             },
-            explicitTileBlur = { (profiles[Surface.CONTROL]?.tileBlurRadius ?: -1) >= 0 },
+            explicitTileBlur = { legacyControl || (profiles[Surface.CONTROL]?.tileBlurRadius ?: -1) >= 0 },
             drawSelected = selected@{ canvas, drawable, target, color, selection, filter ->
                 if (Looper.myLooper() != main.looper) return@selected false
                 val view = target.view.get() ?: return@selected false
@@ -349,6 +355,10 @@ internal object SoftGlassNative {
         }
 
         fun install(loader: ClassLoader) {
+            if (legacyControl) {
+                panelTargets.install(loader, legacyControl = true)
+                return
+            }
             installMaterial(loader)
             XposedBridge.hookMethod(RuntimeShader::class.java.getDeclaredConstructor(String::class.java), object : XC_MethodHook() {
                 override fun afterHookedMethod(param: MethodHookParam) {

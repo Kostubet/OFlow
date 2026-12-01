@@ -81,7 +81,7 @@
     <string name="shade_glass_apply">Apply</string>
     <string name="shade_glass_on">On</string>
     <string name="shade_glass_off">Off</string>
-    <string name="shade_glass_system_hint">Use System UI in LSPosed on ColorOS 17. Unrecognized or unsupported surfaces keep their system appearance.</string>
+    <string name="shade_glass_system_hint">Enable System UI in the LSPosed scope. Control Center glass is available on ColorOS 16–17, and notification glass on ColorOS 17.</string>
     <string name="shade_glass_preview_wifi">Wi-Fi</string>
     <string name="shade_glass_preview_data">Mobile data</string>
     <string name="shade_glass_preview_music">Now playing</string>

@@ -81,7 +81,7 @@
     <string name="shade_glass_apply">Применить</string>
     <string name="shade_glass_on">Вкл.</string>
     <string name="shade_glass_off">Выкл.</string>
-    <string name="shade_glass_system_hint">Включи System UI в области действия LSPosed на ColorOS 17. Неподдерживаемые поверхности сохраняют системный вид.</string>
+    <string name="shade_glass_system_hint">Включи System UI в области действия LSPosed. Стекло центра управления доступно на ColorOS 16–17, стекло уведомлений — на ColorOS 17.</string>
     <string name="shade_glass_preview_wifi">Wi-Fi</string>
     <string name="shade_glass_preview_data">Мобильная сеть</string>
     <string name="shade_glass_preview_music">Сейчас играет</string>

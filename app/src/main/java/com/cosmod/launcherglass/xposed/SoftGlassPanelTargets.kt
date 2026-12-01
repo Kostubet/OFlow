@@ -16,6 +16,7 @@ import com.cosmod.launcherglass.util.GlassLogger
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedBridge
 import java.lang.ref.WeakReference
+import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.util.Collections
 import java.util.WeakHashMap
@@ -34,8 +35,8 @@ internal class SoftGlassPanelTargets(
     }
 
     class Owner(val kind: Kind, host: View?, val radius: Float, private val contour: Method? = null,
-        val tile: Boolean = false) {
-        fun path(drawable: Drawable) = contour?.invoke(drawable) as? Path
+        val tile: Boolean = false, private val contourField: Field? = null) {
+        fun path(drawable: Drawable) = (contour?.invoke(drawable) ?: contourField?.get(drawable)) as? Path
         val view = WeakReference(host)
     }
 
@@ -106,7 +107,7 @@ internal class SoftGlassPanelTargets(
         return current()
     }
 
-    fun install(loader: ClassLoader) {
+    fun install(loader: ClassLoader, legacyControl: Boolean = false) {
         val qs = find(loader, "com.oplus.systemui.qs.base.util.QsSeekBarBlurManager")
         qs?.declaredMethods?.forEach { method ->
             val kind = when (method.name) {
@@ -125,7 +126,7 @@ internal class SoftGlassPanelTargets(
                 target
             }, remember = factory)
         }
-        val factory = find(loader, "com.oplus.systemui.volume.utils.material.VolumeSurfaceFactory")
+        val factory = if (legacyControl) null else find(loader, "com.oplus.systemui.volume.utils.material.VolumeSurfaceFactory")
         val create = factory?.declaredMethods?.singleOrNull {
             it.name == "createContent" && it.parameterCount == 1 && Drawable::class.java.isAssignableFrom(it.returnType)
         }
@@ -151,14 +152,14 @@ internal class SoftGlassPanelTargets(
             }, remember = true)
             supportsVolume = true
         }
-        installShadeTargets(loader)
+        installShadeTargets(loader, legacyControl)
         if (supportsVolume) {
             hookDraw(LayerDrawable::class.java.getDeclaredMethod("draw", Canvas::class.java))
             hookDraw(android.graphics.drawable.GradientDrawable::class.java.getDeclaredMethod("draw", Canvas::class.java))
         }
     }
 
-    private fun installShadeTargets(loader: ClassLoader) {
+    private fun installShadeTargets(loader: ClassLoader, legacyControl: Boolean) {
         runCatching {
             val flags = loader.loadClass("com.oplus.systemui.qs.base.res.model.TileViewFlag")
             val attr = flags.getDeclaredMethod("getAttr")
@@ -184,8 +185,9 @@ internal class SoftGlassPanelTargets(
                     parent = parent.parent as? View
                 }
                 if (parent == null) return@hook null
-                Owner(Kind.CONTROL_TILE, host, radius.invoke(config.invoke(native)) as Float,
-                    tile = isTile(drawable, host)).also {
+                val tile = isTile(drawable, host)
+                if (legacyControl && !tile) return@hook null
+                Owner(Kind.CONTROL_TILE, host, radius.invoke(config.invoke(native)) as Float, tile = tile).also {
                     owners[drawable] = it
                 }
             })
@@ -216,12 +218,13 @@ internal class SoftGlassPanelTargets(
                 val owner = owners[drawable] ?: if (explicitTileBlur()) tileOwners[drawable] else null
                 owner?.takeIf { active(it.kind) }
             })
-            installSelectedFill(loader, gradient, draw, isGradient = true)
+            installSelectedFill(loader, gradient, draw, isGradient = true, legacyControl)
         }
         find(loader, "com.oplus.systemui.qs.base.res.drawable.MixColorTileDrawable")?.let {
-            installSelectedFill(loader, it, it.getDeclaredMethod("draw", Canvas::class.java), isGradient = false)
+            installSelectedFill(loader, it, it.getDeclaredMethod("draw", Canvas::class.java), isGradient = false, legacyControl)
         }
 
+        if (legacyControl) return
         val backends = listOf(
             "com.oplusos.systemui.common.blurability.platformblur.PlatformBlurDrawable",
             "com.oplusos.systemui.common.blurability.wallpaper.BlendWallpaperBlurDrawable",
@@ -240,14 +243,16 @@ internal class SoftGlassPanelTargets(
         })
     }
 
-    private fun installSelectedFill(loader: ClassLoader, type: Class<*>, draw: Method, isGradient: Boolean) {
+    private fun installSelectedFill(loader: ClassLoader, type: Class<*>, draw: Method, isGradient: Boolean,
+        legacyControl: Boolean) {
         runCatching {
             val animator = type.getDeclaredField("animator").apply { isAccessible = true }
             val deforming = type.getMethod("isDeforming")
             val gradientColor = if (isGradient) type.getDeclaredField("colorDrawable").apply { isAccessible = true } else null
             val targetColor = if (isGradient) type.getDeclaredField("currentColor").apply { isAccessible = true } else null
             val maskColor = if (isGradient) null else type.getDeclaredField("maskColor").apply { isAccessible = true }
-            val nativePath = type.getMethod("getPath")
+            val nativePath = if (legacyControl) null else type.getMethod("getPath")
+            val pathField = if (legacyControl) type.getDeclaredField("path").apply { isAccessible = true } else null
             val corner = type.getMethod("getCornerRadius")
             val mixConfig = if (isGradient) null else type.getDeclaredField("currentConfig").apply { isAccessible = true }
             val mixTargetColor = mixConfig?.type?.getMethod("getSecond")
@@ -257,7 +262,8 @@ internal class SoftGlassPanelTargets(
                     override fun afterHookedMethod(param: MethodHookParam) {
                         val view = param.args[0] as? View ?: return
                         val drawable = param.result as? Drawable ?: return
-                        tileOwners[drawable] = Owner(Kind.CONTROL_TILE, view, corner.invoke(drawable) as Float, nativePath, tile = true)
+                        tileOwners[drawable] = Owner(Kind.CONTROL_TILE, view, corner.invoke(drawable) as Float,
+                            nativePath, tile = true, contourField = pathField)
                     }
                 })
             }
@@ -267,7 +273,8 @@ internal class SoftGlassPanelTargets(
                     val drawable = param.thisObject as Drawable
                     val owner = owners[drawable] ?: tileOwners[drawable] ?: run {
                         val host = tileHost(drawable) ?: return
-                        Owner(Kind.CONTROL_TILE, host, corner.invoke(drawable) as Float, nativePath, tile = true)
+                        Owner(Kind.CONTROL_TILE, host, corner.invoke(drawable) as Float, nativePath,
+                            tile = true, contourField = pathField)
                             .also { tileOwners[drawable] = it }
                     }
                     val host = owner.view.get() ?: return

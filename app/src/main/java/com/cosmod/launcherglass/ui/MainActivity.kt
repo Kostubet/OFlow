@@ -2192,7 +2192,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun shadeGlassMaterial(body: LinearLayout, colors: LinearLayout, panel: ShadeGlassSettings.Panel,
         surface: SoftGlassSettings.Surface) {
-        val available = { master() && Build.VERSION.SDK_INT >= 37 && bool(FeatureSections.key(surface.section)) }
+        val minimumSdk = if (surface == SoftGlassSettings.Surface.CONTROL) SoftGlassSettings.CONTROL_MIN_SDK else 37
+        val available = { master() && Build.VERSION.SDK_INT >= minimumSdk && bool(FeatureSections.key(surface.section)) }
         val active = { available() && bool(surface.enabled) }
         val material = { surface.material(number(surface.material)) }
         val hasLens = { material().hasLens }

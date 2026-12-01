@@ -42,4 +42,15 @@ class SoftGlassShaderTest {
         assertFalse(extended.contains("float3(.94)"))
         assertFalse(checkNotNull(SoftGlassShader.extend(stock)).contains("inputColor"))
     }
+
+    @Test
+    fun controlLensUsesDisplacedBackdropSamplesInBothRenderingPaths() {
+        val sources = listOf(SoftGlassShader.activitySource(), checkNotNull(SoftGlassShader.extend(stockShader(true))))
+        for (source in sources) {
+            assertTrue(source.contains("onbPanelSurface.x == 1.0 || onbPanelSurface.x == 9.0"))
+            assertTrue(source.contains("cpiMaterialStyle == 2.0 || cpiMaterialStyle == 3.0"))
+            assertTrue(source.contains("onbRefract(uv,scale,displacement,center)"))
+            assertTrue(source.contains("onbSample(uv,scale,displacement+axis,color)"))
+        }
+    }
 }
