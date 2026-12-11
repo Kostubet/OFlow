@@ -85,7 +85,7 @@ internal fun photoZoomDurationSeconds(start: Double, target: Double): Double {
 
 /**
  * Replicates stock OplusCamera Photo-mode zoom physics (`[ZoomDivisionCurveCfg_Default]` Bezier +
- * adaptive step duration) in log-ratio space for optical transitions in Video mode.
+ * adaptive step duration) in log-ratio space for zoom changes within one lens in Video mode.
  */
 internal class PhotoZoomAnimation(initial: Double) {
     init {
@@ -136,8 +136,7 @@ internal class PhotoZoomAnimation(initial: Double) {
         val rawDt = nowSeconds - lastTime
         lastTime = nowSeconds
         if (!rawDt.isFinite() || rawDt <= 0.0) return ratio
-        // Cap per-frame delta so physical sensor switch stalls (150-350 ms) do not
-        // consume the Bezier ease-out tail on multi-lens jumps like 0.6x -> 6x.
+        // A delayed preview frame should not consume the remaining Bezier ease-out.
         progressTime += rawDt.coerceAtMost(MAX_FRAME_DT_SECONDS)
         if (progressTime >= durationSeconds) {
             currentLog = targetLog

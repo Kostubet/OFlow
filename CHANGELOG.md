@@ -1,8 +1,12 @@
-# CPI Kostubet Edition 0.3.10
+# CPI Kostubet Edition 0.3.11
 
 [Русский](#русский) · [English](#english)
 
 ## Русский
+
+### Сборка 512
+
+- Штатная камера управляет сменой объективов при видеозуме. Кадрирование включается только после подтверждённой смены объектива и резкого изменения масштаба. Пользовательская анимация сохраняется внутри одного объектива.
 
 ### Сборка 511
 
@@ -563,6 +567,10 @@
 - Основная конфигурация разработки — **OnePlus 13, ColorOS 17**. Набор системных эффектов зависит от версии System UI и лаунчера. Стекло обеих шторок рассчитано на ColorOS 17. Для его работы включите **System UI** в области LSPosed, а для стекла иконок выберите **Flux** в ColorOS. [Инструкция по установке](https://github.com/Kostubet/CPI-Kostubet-Edition/blob/main/INSTALL.md#русский)
 
 ## English
+
+### Build 512
+
+- The stock camera controls lens changes during video zoom. Crop compensation starts after capture metadata confirms a lens change and a sudden scale drop. Custom zoom animation remains available within each lens.
 
 ### Build 511
 

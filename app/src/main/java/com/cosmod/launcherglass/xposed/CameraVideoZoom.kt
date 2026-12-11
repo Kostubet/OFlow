@@ -1,7 +1,5 @@
 package com.cosmod.launcherglass.xposed
 
-import android.animation.TypeEvaluator
-import android.animation.ValueAnimator
 import android.app.Application
 import android.content.Context
 import android.hardware.camera2.CaptureResult
@@ -9,14 +7,10 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.view.animation.PathInterpolator
 import com.cosmod.launcherglass.BuildConfig
 import com.cosmod.launcherglass.camera.CameraZoomSettings as Settings
 import com.cosmod.launcherglass.camera.LensSwitchCropBridge
-import com.cosmod.launcherglass.camera.PHOTO_ZOOM_BEZIER_X1
-import com.cosmod.launcherglass.camera.PHOTO_ZOOM_BEZIER_X2
-import com.cosmod.launcherglass.camera.PHOTO_ZOOM_BEZIER_Y1
-import com.cosmod.launcherglass.camera.PHOTO_ZOOM_BEZIER_Y2
+import com.cosmod.launcherglass.camera.LensSwitchRules
 import com.cosmod.launcherglass.camera.PhotoZoomAnimation
 import com.cosmod.launcherglass.camera.ZoomFrameWatchdog
 import com.cosmod.launcherglass.camera.ZoomSmoothing
@@ -31,8 +25,6 @@ import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
-import kotlin.math.exp
-import kotlin.math.ln
 
 internal object CameraVideoZoom {
     private const val VENDOR_PATH = "Oplus ZoomPresenter · vendor and capture request"
@@ -85,8 +77,6 @@ internal object CameraVideoZoom {
             val engine: ZoomSmoothing? = null,
             val photoEngine: PhotoZoomAnimation? = null,
             val region: Int,
-            var crossesBoundary: Boolean = false,
-            var startRatio: Float = 1f,
             var lastCommand: Float,
             var stockTarget: Float,
             var stockFinal: Float,
@@ -95,20 +85,26 @@ internal object CameraVideoZoom {
             val watchdog: ZoomFrameWatchdog,
         )
 
+        private class LensCropSession(
+            presenter: Any,
+            processor: Any,
+        ) {
+            val presenter = WeakReference(presenter)
+            val processor = WeakReference(processor)
+            val bridge = LensSwitchCropBridge()
+        }
+
         private val main = Handler(Looper.getMainLooper())
         private val input = ThreadLocal<Input?>()
-        private val inScaleProcess = ThreadLocal<Int>()
-        private val forcedScaleForDraw = ThreadLocal<Boolean>()
-        private val cropBridge = LensSwitchCropBridge()
+        private val frameCrop = ThreadLocal<Float>()
         private val glCropHookLock = Any()
-        @Volatile private var glCropHooked = false
-        @Volatile private var canvasScaleHooked = false
-        @Volatile private var hasHardwareRatio = false
+        @Volatile private var cropSession: LensCropSession? = null
+        @Volatile private var hookedProcessorClass: Class<*>? = null
+        @Volatile private var hookedCanvasClass: Class<*>? = null
         private val frameQueued = AtomicBoolean(false)
         @Volatile private var config = Config()
         @Volatile private var move: Move? = null
         @Volatile private var stalledPresenter: WeakReference<Any>? = null
-        @Volatile private var activePresenter: WeakReference<Any>? = null
         private var reportedRatio = Float.NaN
         private var state = Settings.STATE_READY
         private var mechanism = VENDOR_PATH
@@ -128,6 +124,8 @@ internal object CameraVideoZoom {
         private lateinit var zoomUi: java.lang.reflect.Field
         private lateinit var recordMin: java.lang.reflect.Field
         private lateinit var recordMax: java.lang.reflect.Field
+
+        private val expireLensCrop = Runnable { cropSession = null }
 
         private val timeout = object : Runnable {
             override fun run() {
@@ -158,9 +156,7 @@ internal object CameraVideoZoom {
             }, apply = { next ->
                 val previous = config
                 config = next
-                if (previous.lensCrop && !next.lensCrop) {
-                    cropBridge.reset()
-                }
+                if (previous.lensCrop && !next.lensCrop) cropSession = null
                 if ((previous.enabled && (!next.enabled || previous.inputs != next.inputs)) ||
                     (previous.photoAnim && !next.photoAnim)) {
                     finishWithStockTarget()
@@ -232,7 +228,6 @@ internal object CameraVideoZoom {
             val resultGet = runCatching {
                 type(resultGetClass).getDeclaredMethod("a", CaptureResult.Key::class.java, getResult.returnType)
             }.getOrNull()
-            hasHardwareRatio = resultGet != null
             val members = listOfNotNull(zoomState, currentRatio, zoomUi, recordMin, recordMax, stage,
                 getResult, resultGet, submit, dispatch, currentModeName, sat,
                 getEffectProcessor) + checks + boundaries
@@ -261,16 +256,6 @@ internal object CameraVideoZoom {
                         .apply { isAccessible = true }
                 }.getOrNull()
             }
-            val zoomAnimValueField = zoomAnimUtil?.let { cls ->
-                runCatching {
-                    cls.declaredFields.first { ValueAnimator::class.java.isAssignableFrom(it.type) }
-                        .apply { isAccessible = true }
-                }.getOrNull()
-            }
-            val camCmdMethod = runCatching {
-                val eventEnum = type("com.oplus.camera.CamCmdUtil\$UI_EVENT")
-                type("com.oplus.camera.CamCmdUtil").getDeclaredMethod("k", eventEnum, IntArray::class.java)
-            }.getOrNull()
             val pausing = presenter.getDeclaredMethod("onPause", bool)
             val sessionState = type("com.oplus.camera.protocal.event.message.deviceProtocol.deviceControlCallback.EventMessageSessionState")
             val session = presenter.getDeclaredMethod("onSessionCallback", sessionState)
@@ -282,7 +267,7 @@ internal object CameraVideoZoom {
                     override fun beforeHookedMethod(param: MethodHookParam) {
                         if (Looper.myLooper() != Looper.getMainLooper()) return
                         param.setObjectExtra("cpiZoomSource", input.get())
-                        if (input.get() == null) input.set(kind)
+                        if (kind == Input.STEP_ANIM || input.get() == null) input.set(kind)
                     }
                     override fun afterHookedMethod(param: MethodHookParam) {
                         if (Looper.myLooper() == Looper.getMainLooper()) input.set(param.getObjectExtra("cpiZoomSource") as? Input)
@@ -296,114 +281,97 @@ internal object CameraVideoZoom {
                 })
                 hook(frameCallback, object : XC_MethodHook() {
                     override fun afterHookedMethod(param: MethodHookParam) {
-                        val now = SystemClock.uptimeMillis()
+                        if (failed) return
                         val movement = move
                         val host = param.thisObject
-                        if (activePresenter?.get() !== host) activePresenter = WeakReference(host)
-                        val data = param.args[0] ?: return
+                        val crop = cropSession?.takeIf { it.presenter.get() === host }
                         val waiting = stalledPresenter?.get() === host
-                        val getter: Method? = resultGet
-                        val needLiveCrop = !failed && config.lensCrop && cropBridge.isActive(now)
-                        val needFrameTick = !failed && (movement != null || waiting || (config.diagnostics && now - lastStatus >= 500))
-                        if (!needLiveCrop && !needFrameTick) return
+                        val diagnostics = config.diagnostics
+                        if (movement == null && crop == null && !waiting && !diagnostics) return
+
+                        val now = SystemClock.uptimeMillis()
+                        val sampleCrop = crop?.bridge?.isWatching(now) == true
+                        val reportRatio = diagnostics && now - lastStatus >= 350L
+                        val movementForHost = movement?.presenter?.get() === host
+                        val needFrameTick = waiting || movementForHost ||
+                            (movement == null && diagnostics && now - lastStatus >= 500L)
+                        if (!sampleCrop && !needFrameTick) return
+
+                        val data = param.args[0] ?: return
                         if (runCatching { stage.getInt(data) }.getOrNull() != 1) return
-                        if (needLiveCrop) {
-                            val liveRatio = if (getter != null) {
-                                runCatching {
-                                    getter.invoke(null, CaptureResult.CONTROL_ZOOM_RATIO, getResult.invoke(data)) as? Float
-                                }.getOrNull()
-                            } else null
-                            val ratioDouble = if (liveRatio != null && liveRatio.isFinite() && liveRatio > 0f) {
-                                hasHardwareRatio = true
-                                liveRatio.toDouble()
-                            } else Double.NaN
-                            cropBridge.onPreviewFrame(ratioDouble, now)
-                        }
-                        if (!needFrameTick) return
-                        if (movement != null && movement.presenter.get() !== host && !waiting) return
-                        if (!frameQueued.compareAndSet(false, true)) return
-                        val applied = if (getter != null && config.diagnostics && now - lastStatus >= 350) {
+                        if (!sampleCrop && !frameQueued.compareAndSet(false, true)) return
+                        val result = if (resultGet != null && (sampleCrop || reportRatio)) {
+                            runCatching { getResult.invoke(data) }.getOrNull()
+                        } else null
+                        val applied = if (result != null && resultGet != null) {
                             runCatching {
-                                getter.invoke(null, CaptureResult.CONTROL_ZOOM_RATIO, getResult.invoke(data)) as? Float
+                                resultGet.invoke(null, CaptureResult.CONTROL_ZOOM_RATIO, result) as? Float
                             }.getOrNull() ?: Float.NaN
                         } else Float.NaN
+                        if (sampleCrop && crop != null) {
+                            val physicalId = if (result != null && resultGet != null) {
+                                runCatching {
+                                    resultGet.invoke(null, CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID, result)
+                                        as? String
+                                }.getOrNull()
+                            } else null
+                            crop.bridge.onPreviewFrame(applied.toDouble(), physicalId, now)
+                            if (!needFrameTick || !frameQueued.compareAndSet(false, true)) return
+                        }
                         main.post {
                             frameQueued.set(false)
                             if (stalledPresenter?.get() === host && now >= stalledAt) stalledPresenter = null
                             if (movement !== move || failed) return@post
-                            if (config.diagnostics && applied.isFinite()) reportedRatio = applied
+                            if (reportRatio && config.diagnostics && applied.isFinite()) reportedRatio = applied
                             runCatching { onFrame(host, now) }.onFailure { disable() }
                         }
                     }
                 })
-                if (zoomAnimMethod != null && zoomAnimCallbackField != null &&
-                    zoomAnimValueField != null && uiOnCallback != null) {
+                if (zoomAnimMethod != null) {
                     hook(zoomAnimMethod, object : XC_MethodHook() {
-                        override fun afterHookedMethod(param: MethodHookParam) {
-                            if (Looper.myLooper() != Looper.getMainLooper() || failed) return
-                            val settings = config
-                            if (!settings.photoAnim && !settings.lensCrop) return
-                            val cb = runCatching { zoomAnimCallbackField.get(param.thisObject) }.getOrNull() ?: return
-                            val uiObj = runCatching { uiOnCallback.get(cb) }.getOrNull() ?: return
-                            val host = runCatching { presenterFieldOnUi.get(uiObj) }.getOrNull() ?: return
-                            if (activePresenter?.get() !== host) activePresenter = WeakReference(host)
-                            if (!allowedForVideoMode(host)) return
-                            val animator = zoomAnimValueField.get(param.thisObject) as? ValueAnimator ?: return
-                            val target = param.args[0] as Float
-                            val start = param.args[1] as Float
-                            if (!target.isFinite() || !start.isFinite() || target <= 0f || start <= 0f ||
-                                abs(target - start) < 0.001f) return
-                            val durationMs = (photoZoomDurationSeconds(start.toDouble(), target.toDouble()) * 1000.0).toLong()
-                            if (settings.lensCrop) {
-                                ensureGlCropHook(host)
-                                val animNow = SystemClock.uptimeMillis()
-                                if (settings.photoAnim) {
-                                    cropBridge.beginAnimatedMove(start.toDouble(), target.toDouble(), durationMs, animNow)
-                                } else {
-                                    cropBridge.onDiscreteLensSwitch(start.toDouble(), target.toDouble(), durationMs, animNow)
+                        override fun beforeHookedMethod(param: MethodHookParam) {
+                            if (Looper.myLooper() != Looper.getMainLooper()) return
+                            param.setObjectExtra("cpiNativeZoomSource", input.get())
+                            // Stock may call the tap handler itself while it prepares its animator.
+                            input.set(Input.STEP_ANIM)
+                            if (failed || (!config.lensCrop && move == null)) return
+                            runCatching {
+                                val callback = zoomAnimCallbackField?.get(param.thisObject) ?: return@runCatching
+                                val uiObject = uiOnCallback?.get(callback) ?: return@runCatching
+                                val host = presenterFieldOnUi.get(uiObject) ?: return@runCatching
+                                val target = param.args[0] as Float
+                                val start = param.args[1] as Float
+                                if (!target.isFinite() || !start.isFinite() || target <= 0f || start <= 0f ||
+                                    abs(target - start) < 0.001f) return@runCatching
+                                if (move?.presenter?.get() === host) {
+                                    clear()
+                                    status(Settings.STATE_READY)
+                                }
+                                if (config.lensCrop) {
+                                    if (target < start && allowedForVideoMode(host) &&
+                                        !staysOnLens(host, start, target, region(host, start))) {
+                                        armLensCrop(host, start, target)
+                                    } else if (cropSession?.presenter?.get() === host) {
+                                        cropSession?.bridge?.stopWatching()
+                                    }
                                 }
                             }
-                            if (settings.photoAnim) {
-                                animator.interpolator = PathInterpolator(
-                                    PHOTO_ZOOM_BEZIER_X1,
-                                    PHOTO_ZOOM_BEZIER_Y1,
-                                    PHOTO_ZOOM_BEZIER_X2,
-                                    PHOTO_ZOOM_BEZIER_Y2,
-                                )
-                                animator.setEvaluator(TypeEvaluator<Float> { fraction, startValue, endValue ->
-                                    val s = startValue.toDouble()
-                                    val e = endValue.toDouble()
-                                    if (!s.isFinite() || !e.isFinite() || s <= 0.0 || e <= 0.0) {
-                                        startValue + (endValue - startValue) * fraction
-                                    } else {
-                                        exp(ln(s) + (ln(e) - ln(s)) * fraction.toDouble()).toFloat()
-                                    }
-                                })
-                                animator.duration = durationMs
-                                status(Settings.STATE_ACTIVE, PHOTO_PATH)
-                            }
                         }
-                    })
-                }
-                if (camCmdMethod != null) {
-                    hook(camCmdMethod, object : XC_MethodHook() {
-                        override fun beforeHookedMethod(param: MethodHookParam) {
-                            if (failed || !config.photoAnim) return
-                            val eventName = (param.args[0] as? Enum<*>)?.name ?: return
-                            if (eventName != "TAPZOOM_DOWN" && eventName != "TAPZOOM_UP") return
-                            val host = activePresenter?.get() ?: return
-                            if (allowedForVideoMode(host)) {
-                                // Prevent HAL's Video EXP divider from overriding our Bezier zoom timing.
-                                param.result = null
+
+                        override fun afterHookedMethod(param: MethodHookParam) {
+                            if (Looper.myLooper() == Looper.getMainLooper()) {
+                                input.set(param.getObjectExtra("cpiNativeZoomSource") as? Input)
                             }
                         }
                     })
                 }
                 fun cancel(host: Any) {
-                    val movement = move?.takeIf { it.presenter.get() === host } ?: return
+                    val movement = move?.takeIf { it.presenter.get() === host }
+                    val crop = cropSession?.takeIf { it.presenter.get() === host }
+                    if (movement == null && crop == null) return
                     val work = Runnable {
-                        if (move === movement) {
-                            cropBridge.reset()
+                        if (crop != null && cropSession === crop) cropSession = null
+                        if (movement != null && move === movement) {
                             clear()
                             status(Settings.STATE_READY)
                         }
@@ -427,43 +395,36 @@ internal object CameraVideoZoom {
         }
 
         private fun beforeSubmit(param: XC_MethodHook.MethodHookParam) {
+            if (param.args[2] != true) return
             val host = param.thisObject
-            if (activePresenter?.get() !== host) activePresenter = WeakReference(host)
             val settings = config
             val source = input.get()
-            val target = param.args[0] as Float
             val running = move?.takeIf { it.presenter.get() === host }
-            val photoIntercept = settings.photoAnim && source == Input.STEP_TAP &&
-                stalledPresenter?.get() !== host && allowedForVideoMode(host)
+            // Native animator callbacks are part of the stock move, rather than new zoom requests.
+            if (source == Input.STEP_ANIM) return
+
+            val target = param.args[0] as Float
+            val trackCrop = settings.lensCrop && source == Input.STEP_TAP
+            val wantsPhoto = settings.photoAnim && source == Input.STEP_TAP
+            val canUseVideoMode = (trackCrop || wantsPhoto || settings.diagnostics && source != null) &&
+                allowedForVideoMode(host)
+            val photoIntercept = wantsPhoto && canUseVideoMode && stalledPresenter?.get() !== host
             val iosIntercept = !photoIntercept && settings.enabled && source in settings.inputs &&
                 stalledPresenter?.get() !== host && allowed(host)
-            val intercept = photoIntercept || iosIntercept
-            val eligible = param.args[2] == true && source != null &&
-                (intercept || settings.diagnostics && allowedForVideoMode(host))
-            if (settings.diagnostics && target.isFinite() && eligible) {
+            if (settings.diagnostics && target.isFinite() && (photoIntercept || iosIntercept || canUseVideoMode)) {
                 stockTarget = target
                 if (running == null && SystemClock.uptimeMillis() - lastStatus >= 350) status(Settings.STATE_OBSERVING)
             }
-            if (!intercept || !eligible) {
-                if (settings.lensCrop && param.args[2] == true && target.isFinite() && allowedForVideoMode(host)) {
-                    val cur = running?.lastCommand
-                        ?: runCatching { currentRatio.getFloat(zoomState.get(host)) }.getOrNull()
-                    if (cur != null && cur.isFinite() && abs(target - cur) >= 0.001f) {
-                        ensureGlCropHook(host)
-                        cropBridge.onDiscreteLensSwitch(
-                            cur.toDouble(),
-                            target.toDouble(),
-                            (photoZoomDurationSeconds(cur.toDouble(), target.toDouble()) * 1000.0).toLong(),
-                            SystemClock.uptimeMillis(),
-                        )
-                    }
-                }
-                if (running != null && param.args[2] == true) {
+
+            val canWatchHandover = trackCrop && canUseVideoMode
+            if (!photoIntercept && !iosIntercept && !canWatchHandover) {
+                if (running != null) {
                     clear()
                     status(Settings.STATE_READY)
                 }
                 return
             }
+
             val current = running?.lastCommand ?: currentRatio.getFloat(zoomState.get(host))
             val final = param.args[1] as Float
             val controls = zoomUi.get(host) ?: return
@@ -473,20 +434,40 @@ internal object CameraVideoZoom {
             val min = if (hasValidBounds) rawMin else 0.5f
             val max = if (hasValidBounds) rawMax else 120f
             if (!current.isFinite() || !target.isFinite() || !final.isFinite() ||
-                current !in min..max || target !in min..max || abs(target - current) < .001f) {
+                current !in min..max || target !in min..max || (final > 0f && final !in min..max) ||
+                abs(target - current) < .001f) {
                 if (running != null) {
                     clear()
                     status(Settings.STATE_READY)
                 }
                 return
             }
+
             val region = region(host, current)
-            val crosses = region(host, target) != region
-            if (!photoIntercept && (crosses || region == 0 && sat.invoke(host, "func_sat_camera") == true)) {
-                clear()
-                status(if (settings.diagnostics) Settings.STATE_OBSERVING else Settings.STATE_READY, "Lens boundary · stock zoom")
+            val end = if (final > 0f) final else target
+            val endOnSameLens = end == target || staysOnLens(host, current, end, region)
+            val sameLens = endOnSameLens && staysOnLens(host, current, target, region)
+            if (canWatchHandover) {
+                val destination = if (endOnSameLens) target else end
+                if (!sameLens && destination < current) {
+                    armLensCrop(host, current, destination)
+                } else if (cropSession?.presenter?.get() === host) {
+                    cropSession?.bridge?.stopWatching()
+                }
+            }
+            if (!sameLens || iosIntercept && region == 0 && sat.invoke(host, "func_sat_camera") == true) {
+                // Leave the original request intact so the stock camera owns the sensor swap.
+                if (running != null) {
+                    clear()
+                    status(Settings.STATE_READY, "Lens boundary · stock zoom")
+                }
                 return
             }
+            if (!photoIntercept && !iosIntercept) {
+                if (running != null) clear()
+                return
+            }
+
             val now = SystemClock.uptimeMillis()
             if (running != null && running.watchdog.remaining(now) == 0L) {
                 waitForPreview(host, now)
@@ -495,21 +476,10 @@ internal object CameraVideoZoom {
                 return
             }
             if (photoIntercept) {
-                if (settings.lensCrop) {
-                    ensureGlCropHook(host)
-                    cropBridge.beginAnimatedMove(
-                        current.toDouble(),
-                        target.toDouble(),
-                        (photoZoomDurationSeconds(current.toDouble(), target.toDouble()) * 1000.0).toLong(),
-                        now,
-                    )
-                }
-                val active = running?.takeIf { it.photoEngine != null } ?: Move(
+                val active = running?.takeIf { it.photoEngine != null && it.region == region } ?: Move(
                     presenter = WeakReference(host),
                     photoEngine = PhotoZoomAnimation(current.toDouble()),
                     region = region,
-                    crossesBoundary = crosses,
-                    startRatio = current,
                     lastCommand = current,
                     stockTarget = target,
                     stockFinal = final,
@@ -517,24 +487,21 @@ internal object CameraVideoZoom {
                     upper = max,
                     watchdog = ZoomFrameWatchdog(now, ZoomFrameWatchdog.PHOTO_SWITCH_TIMEOUT_MS),
                 )
-                active.startRatio = current
-                active.crossesBoundary = crosses
                 active.watchdog.acceptFrame(now)
                 active.photoEngine?.aim(target.toDouble(), now / 1000.0)
                 active.stockTarget = target
                 active.stockFinal = final
                 move = active
-                if (running == null || running.photoEngine == null) {
+                if (active !== running) {
                     main.removeCallbacks(timeout)
                     main.postDelayed(timeout, ZoomFrameWatchdog.PHOTO_SWITCH_TIMEOUT_MS)
                 }
-                // Keep the stock UI and listeners; the preview callback alone submits the intermediate ratios.
                 param.args[0] = current
                 param.args[2] = false
                 if (state != Settings.STATE_ACTIVE || mechanism != PHOTO_PATH) status(Settings.STATE_ACTIVE, PHOTO_PATH)
                 return
             }
-            val active = running?.takeIf { it.engine != null } ?: Move(
+            val active = running?.takeIf { it.engine != null && it.region == region } ?: Move(
                 presenter = WeakReference(host),
                 engine = ZoomSmoothing(current.toDouble()),
                 region = region,
@@ -545,11 +512,11 @@ internal object CameraVideoZoom {
                 upper = max,
                 watchdog = ZoomFrameWatchdog(now),
             )
-            active.engine?.aim(target.toDouble(), now / 1000.0, source.gesture)
+            active.engine?.aim(target.toDouble(), now / 1000.0, source?.gesture == true)
             active.stockTarget = target
             active.stockFinal = final
             move = active
-            if (running == null || running.engine == null) {
+            if (active !== running) {
                 main.removeCallbacks(timeout)
                 main.postDelayed(timeout, ZoomFrameWatchdog.TIMEOUT_MS)
             }
@@ -579,28 +546,19 @@ internal object CameraVideoZoom {
                 }
                 if (!movement.watchdog.acceptFrame(time)) return
                 val next = photoEngine.step(time / 1000.0).toFloat().coerceIn(movement.lower, movement.upper)
-                if (photoEngine.active) {
-                    if (abs(next - movement.lastCommand) >= maxOf(.001f, next * .0005f)) {
-                        dispatch.invoke(host, next, true)
-                        movement.lastCommand = next
-                        if (config.lensCrop && !hasHardwareRatio) {
-                            cropBridge.onPreviewFrame(next.toDouble(), time)
-                        }
-                    }
-                    if (config.diagnostics && time - lastStatus >= 350) status(Settings.STATE_ACTIVE, PHOTO_PATH)
-                } else {
-                    if (movement.crossesBoundary) {
-                        finishWithStockTarget(PHOTO_PATH)
-                    } else {
-                        val settledTarget = movement.stockTarget.coerceIn(movement.lower, movement.upper)
-                        dispatch.invoke(host, settledTarget, true)
-                        movement.lastCommand = settledTarget
-                        if (config.lensCrop && !hasHardwareRatio) {
-                            cropBridge.onPreviewFrame(settledTarget.toDouble(), time)
-                        }
-                        clear()
-                        status(Settings.STATE_READY, PHOTO_PATH)
-                    }
+                if (!staysOnLens(host, movement.lastCommand, next, movement.region)) {
+                    finishWithStockTarget(PHOTO_PATH)
+                    return
+                }
+                if (abs(next - movement.lastCommand) >= maxOf(.001f, next * .0005f) || !photoEngine.active) {
+                    dispatch.invoke(host, next, true)
+                    movement.lastCommand = next
+                }
+                if (!photoEngine.active) {
+                    clear()
+                    status(Settings.STATE_READY, PHOTO_PATH)
+                } else if (config.diagnostics && time - lastStatus >= 350) {
+                    status(Settings.STATE_ACTIVE, PHOTO_PATH)
                 }
                 return
             }
@@ -613,7 +571,7 @@ internal object CameraVideoZoom {
             val iosEngine = movement.engine ?: return
             if (!movement.watchdog.acceptFrame(time)) return
             val next = iosEngine.step(time / 1000.0, config.tuning).toFloat().coerceIn(movement.lower, movement.upper)
-            if (region(host, next) != movement.region) {
+            if (!staysOnLens(host, movement.lastCommand, next, movement.region)) {
                 finishWithStockTarget()
                 return
             }
@@ -643,109 +601,80 @@ internal object CameraVideoZoom {
         private fun region(host: Any, value: Float): Int = boundaries.withIndex().fold(0) { mask, (index, method) ->
             if (method.invoke(host, value) == true) mask or (1 shl index) else mask
         }
+        private fun staysOnLens(host: Any, start: Float, target: Float, startRegion: Int): Boolean =
+            !LensSwitchRules.crossesLensBoundary(start.toDouble(), target.toDouble()) &&
+                region(host, target) == startRegion
+
         private fun waitForPreview(host: Any, now: Long) {
             stalledAt = now
             stalledPresenter = WeakReference(host)
         }
-        private fun ensureGlCropHook(host: Any) {
-            if (glCropHooked) return
-            synchronized(glCropHookLock) {
-                if (glCropHooked) return
-                runCatching {
-                    val processor = getEffectProcessor?.invoke(host) ?: return
-                    val scaleMethod = processor.javaClass.declaredMethods.firstOrNull {
-                        it.name == "scaleEffectProcess" && it.parameterTypes.size == 7 && !Modifier.isAbstract(it.modifiers)
-                    } ?: processor.javaClass.methods.firstOrNull {
-                        it.name == "scaleEffectProcess" && it.parameterTypes.size == 7 && !Modifier.isAbstract(it.modifiers)
-                    } ?: run {
-                        glCropHooked = true
-                        return
-                    }
-                    scaleMethod.isAccessible = true
-                    XposedBridge.hookMethod(scaleMethod, object : XC_MethodHook() {
-                        override fun beforeHookedMethod(param: MethodHookParam) {
-                            if (!failed && config.lensCrop) {
-                                ensureCanvasScaleHook(param.args.getOrNull(0))
-                                inScaleProcess.set(0)
-                            }
-                        }
-                        override fun afterHookedMethod(param: MethodHookParam) {
-                            inScaleProcess.remove()
-                            forcedScaleForDraw.remove()
-                        }
-                    })
-                    val isScaleMethod = processor.javaClass.declaredMethods.firstOrNull {
-                        it.name == "isScaleEnable" && it.parameterTypes.isEmpty() && !Modifier.isAbstract(it.modifiers)
-                    } ?: processor.javaClass.methods.firstOrNull {
-                        it.name == "isScaleEnable" && it.parameterTypes.isEmpty() && !Modifier.isAbstract(it.modifiers)
-                    }
-                    if (isScaleMethod != null) {
-                        isScaleMethod.isAccessible = true
-                        XposedBridge.hookMethod(isScaleMethod, object : XC_MethodHook() {
-                            override fun afterHookedMethod(param: MethodHookParam) {
-                                if (inScaleProcess.get() != null) return
-                                val stockEnabled = param.result == true
-                                val needForce = !stockEnabled && !failed && config.lensCrop &&
-                                    cropBridge.currentScale(SystemClock.uptimeMillis()) > 1.0005f
-                                forcedScaleForDraw.set(needForce)
-                                if (needForce) {
-                                    param.result = true
-                                }
-                            }
-                        })
-                    }
-                    glCropHooked = true
-                }.onFailure {
-                    glCropHooked = true
-                }
-            }
+        private fun armLensCrop(host: Any, start: Float, target: Float) {
+            val processor = runCatching { getEffectProcessor?.invoke(host) }.getOrNull() ?: return
+            if (!ensureGlCropHook(processor)) return
+            val crop = cropSession?.takeIf { it.presenter.get() === host && it.processor.get() === processor }
+                ?: LensCropSession(host, processor)
+            val durationMs = (photoZoomDurationSeconds(start.toDouble(), target.toDouble()) * 1000.0).toLong()
+            val now = SystemClock.uptimeMillis()
+            val expiresAt = crop.bridge.beginZoomOut(start.toDouble(), target.toDouble(), durationMs, now)
+            cropSession = crop
+            main.removeCallbacks(expireLensCrop)
+            main.postAtTime(expireLensCrop, expiresAt)
         }
-        private fun ensureCanvasScaleHook(canvas: Any?) {
-            if (canvas == null || canvasScaleHooked) return
-            synchronized(glCropHookLock) {
-                if (canvasScaleHooked) return
-                runCatching {
-                    val floatType = Float::class.javaPrimitiveType!!
-                    val cls = canvas.javaClass
-                    val canvasScaleMethod = cls.declaredMethods.firstOrNull {
-                        it.name == "e" && !Modifier.isAbstract(it.modifiers) &&
-                            it.parameterTypes.contentEquals(arrayOf(floatType, floatType))
-                    } ?: cls.methods.firstOrNull {
-                        it.name == "e" && !Modifier.isAbstract(it.modifiers) &&
-                            it.parameterTypes.contentEquals(arrayOf(floatType, floatType))
-                    } ?: run {
-                        canvasScaleHooked = true
-                        return
+
+        private fun ensureGlCropHook(processor: Any): Boolean = synchronized(glCropHookLock) {
+            val type = processor.javaClass
+            hookedProcessorClass?.let { return@synchronized it == type }
+            fun isScaleProcess(method: Method) = method.name == "scaleEffectProcess" &&
+                method.parameterTypes.size == 7 && !Modifier.isAbstract(method.modifiers)
+            val scaleMethod = type.declaredMethods.firstOrNull(::isScaleProcess)
+                ?: type.methods.firstOrNull(::isScaleProcess) ?: return@synchronized false
+            runCatching {
+                scaleMethod.isAccessible = true
+                XposedBridge.hookMethod(scaleMethod, object : XC_MethodHook() {
+                    override fun beforeHookedMethod(param: MethodHookParam) {
+                        if (failed || !config.lensCrop) return
+                        val crop = cropSession?.takeIf { it.processor.get() === param.thisObject } ?: return
+                        val scale = crop.bridge.currentScale(SystemClock.uptimeMillis())
+                        if (scale <= 1.0005f || !ensureCanvasScaleHook(param.args.getOrNull(0))) return
+                        frameCrop.set(scale)
                     }
-                    canvasScaleMethod.isAccessible = true
-                    XposedBridge.hookMethod(canvasScaleMethod, object : XC_MethodHook() {
-                        override fun beforeHookedMethod(param: MethodHookParam) {
-                            if (failed || !config.lensCrop) return
-                            val step = inScaleProcess.get() ?: return
-                            inScaleProcess.set(step + 1)
-                            if (step != 0) return
-                            val sx = param.args[0] as Float
-                            val sy = param.args[1] as Float
-                            if (!sx.isFinite() || !sy.isFinite() || abs(sx) < 1e-4f || abs(sy) < 1e-4f) return
-                            val forced = forcedScaleForDraw.get() == true
-                            val baseX = if (forced) (if (sx < 0f) -1f else 1f) else sx
-                            val baseY = if (forced) (if (sy < 0f) -1f else 1f) else sy
-                            val cropScale = cropBridge.currentScale(SystemClock.uptimeMillis())
-                            if (cropScale > 1.0005f) {
-                                param.args[0] = baseX * cropScale
-                                param.args[1] = baseY * cropScale
-                            } else if (forced) {
-                                param.args[0] = baseX
-                                param.args[1] = baseY
-                            }
-                        }
-                    })
-                    canvasScaleHooked = true
-                }.onFailure {
-                    canvasScaleHooked = true
-                }
-            }
+
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        frameCrop.remove()
+                    }
+                })
+                hookedProcessorClass = type
+            }.isSuccess
         }
+
+        private fun ensureCanvasScaleHook(canvas: Any?): Boolean = synchronized(glCropHookLock) {
+            val type = canvas?.javaClass ?: return@synchronized false
+            hookedCanvasClass?.let { return@synchronized it == type }
+            val floatType = Float::class.javaPrimitiveType!!
+            val parameters = arrayOf(floatType, floatType)
+            fun isCanvasScale(method: Method) = method.name == "e" && !Modifier.isAbstract(method.modifiers) &&
+                method.parameterTypes.contentEquals(parameters)
+            val scaleMethod = type.declaredMethods.firstOrNull(::isCanvasScale)
+                ?: type.methods.firstOrNull(::isCanvasScale) ?: return@synchronized false
+            runCatching {
+                scaleMethod.isAccessible = true
+                XposedBridge.hookMethod(scaleMethod, object : XC_MethodHook() {
+                    override fun beforeHookedMethod(param: MethodHookParam) {
+                        val scale = frameCrop.get() ?: return
+                        frameCrop.remove()
+                        if (failed || !config.lensCrop) return
+                        val sx = param.args[0] as Float
+                        val sy = param.args[1] as Float
+                        if (!sx.isFinite() || !sy.isFinite() || abs(sx) < 1e-4f || abs(sy) < 1e-4f) return
+                        param.args[0] = sx * scale
+                        param.args[1] = sy * scale
+                    }
+                })
+                hookedCanvasClass = type
+            }.isSuccess
+        }
+
         private fun clear() { move = null; main.removeCallbacks(timeout) }
         private fun finishWithStockTarget(path: String = VENDOR_PATH) {
             val active = move ?: return
@@ -753,6 +682,10 @@ internal object CameraVideoZoom {
             clear()
             runCatching {
                 if (host != null && allowedForVideoMode(host)) {
+                    val current = currentRatio.getFloat(zoomState.get(host))
+                    if (!current.isFinite() || current <= 0f || region(host, current) != active.region ||
+                        !staysOnLens(host, current, active.stockTarget, active.region) ||
+                        active.stockFinal > 0f && !staysOnLens(host, current, active.stockFinal, active.region)) return@runCatching
                     val previous = input.get()
                     input.remove()
                     try { submit.invoke(host, active.stockTarget, active.stockFinal, true) }
@@ -764,7 +697,7 @@ internal object CameraVideoZoom {
         }
         private fun disable() {
             failed = true
-            cropBridge.reset()
+            cropSession = null
             clear()
             status(Settings.STATE_ERROR, "Zoom contract failed · stock zoom")
         }
