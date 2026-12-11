@@ -94,4 +94,21 @@ class LensSwitchCropTest {
         assertFalse(bridge.isWatching(1_066L))
         assertEquals(1f, bridge.currentScale(1_066L), 0f)
     }
+
+    @Test
+    fun `rapid retargeting during zoom out preserves lens history without cropping stale frames`() {
+        val bridge = LensSwitchCropBridge()
+        bridge.beginZoomOut(3.0, 1.0, 500L, 1_000L)
+        bridge.onPreviewFrame(3.0, "tele", 1_033L)
+        // Before handover arrives, user immediately taps 0.6x while still on tele.
+        bridge.beginZoomOut(2.6, 0.6, 580L, 1_066L)
+        assertEquals(1f, bridge.currentScale(1_066L), 0f)
+        // First physical handover to wide still triggers smooth bridge from preserved tele history.
+        bridge.onPreviewFrame(1.5, "wide", 1_120L)
+        assertEquals(1.75f, bridge.currentScale(1_120L), 0.0001f)
+        // Second handover to ultrawide keeps decaying smoothly, while an unrelated ~1.8s drop stays neutral.
+        bridge.onPreviewFrame(0.6, "ultrawide", 1_200L)
+        assertTrue(bridge.currentScale(1_200L) in 1.01f..1.75f)
+        assertEquals(1f, bridge.currentScale(3_000L), 0f)
+    }
 }

@@ -1,5 +1,9 @@
 package com.cosmod.launcherglass.xposed
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.TimeInterpolator
+import android.animation.ValueAnimator
 import android.app.Application
 import android.content.Context
 import android.hardware.camera2.CaptureResult
@@ -11,11 +15,15 @@ import com.cosmod.launcherglass.BuildConfig
 import com.cosmod.launcherglass.camera.CameraZoomSettings as Settings
 import com.cosmod.launcherglass.camera.LensSwitchCropBridge
 import com.cosmod.launcherglass.camera.LensSwitchRules
+import com.cosmod.launcherglass.camera.NativeZoomAnimatorController
+import com.cosmod.launcherglass.camera.PhotoInterpolatorMode
 import com.cosmod.launcherglass.camera.PhotoZoomAnimation
+import com.cosmod.launcherglass.camera.ZoomAnimatorHandle
 import com.cosmod.launcherglass.camera.ZoomFrameWatchdog
 import com.cosmod.launcherglass.camera.ZoomSmoothing
 import com.cosmod.launcherglass.camera.ZoomTuning
-import com.cosmod.launcherglass.camera.photoZoomDurationSeconds
+import com.cosmod.launcherglass.camera.evaluate
+import com.cosmod.launcherglass.camera.photoZoomDurationMs
 import com.cosmod.launcherglass.ui.SettingsProvider
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedBridge
@@ -23,6 +31,7 @@ import java.lang.ref.WeakReference
 import java.lang.reflect.Member
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
+import java.util.WeakHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 
@@ -34,6 +43,66 @@ internal object CameraVideoZoom {
         SLIDER(Settings.SLIDER, true),
         STEP_TAP(Settings.STEPS, false),
         STEP_ANIM(Settings.STEPS, false),
+    }
+
+    private class PhotoZoomTimeInterpolator(
+        private val mode: PhotoInterpolatorMode,
+    ) : TimeInterpolator {
+        override fun getInterpolation(input: Float): Float = mode.evaluate(input.toDouble()).toFloat()
+    }
+
+    private class ValueAnimatorHandle(
+        private val animator: ValueAnimator,
+    ) : ZoomAnimatorHandle<TimeInterpolator?> {
+        private var finishListener: Animator.AnimatorListener? = null
+        private var onFinishedCallback: (() -> Unit)? = null
+
+        override val key: Any get() = animator
+        override val isStarted: Boolean get() = animator.isStarted
+        override val repeatCount: Int get() = animator.repeatCount
+        override val propertyValueCount: Int get() = animator.values?.size ?: 0
+        override val initialValue: Any? get() = animator.animatedValue
+
+        override var durationMs: Long
+            get() = animator.duration
+            set(value) {
+                animator.duration = value
+            }
+
+        override var interpolator: TimeInterpolator?
+            get() = animator.interpolator
+            set(value) {
+                animator.interpolator = value
+            }
+
+        override fun attachFinishListener(onFinished: () -> Unit) {
+            onFinishedCallback = onFinished
+            val listener = finishListener ?: object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    onFinishedCallback?.invoke()
+                }
+
+                override fun onAnimationCancel(animation: Animator) {
+                    onFinishedCallback?.invoke()
+                }
+            }.also { finishListener = it }
+            val existing = animator.listeners
+            var attached = false
+            if (existing != null) {
+                for (i in 0 until existing.size) {
+                    if (existing[i] === listener) {
+                        attached = true
+                        break
+                    }
+                }
+            }
+            if (!attached) animator.addListener(listener)
+        }
+
+        override fun detachFinishListener() {
+            val listener = finishListener ?: return
+            animator.removeListener(listener)
+        }
     }
 
     fun install(loader: ClassLoader) {
@@ -102,6 +171,16 @@ internal object CameraVideoZoom {
         @Volatile private var hookedProcessorClass: Class<*>? = null
         @Volatile private var hookedCanvasClass: Class<*>? = null
         private val frameQueued = AtomicBoolean(false)
+        private val animatorHandles = WeakHashMap<ValueAnimator, ValueAnimatorHandle>()
+        private val nativeAnimator: NativeZoomAnimatorController<TimeInterpolator?> =
+            NativeZoomAnimatorController<TimeInterpolator?>(
+            isOwnInterpolator = { it is PhotoZoomTimeInterpolator },
+            onRestored = {
+                if (!failed && move == null && !nativeAnimator.hasActiveOverride()) {
+                    status(Settings.STATE_READY, PHOTO_PATH)
+                }
+            },
+        )
         @Volatile private var config = Config()
         @Volatile private var move: Move? = null
         @Volatile private var stalledPresenter: WeakReference<Any>? = null
@@ -157,6 +236,7 @@ internal object CameraVideoZoom {
                 val previous = config
                 config = next
                 if (previous.lensCrop && !next.lensCrop) cropSession = null
+                if (previous.photoAnim && !next.photoAnim) nativeAnimator.restoreAll()
                 if ((previous.enabled && (!next.enabled || previous.inputs != next.inputs)) ||
                     (previous.photoAnim && !next.photoAnim)) {
                     finishWithStockTarget()
@@ -256,6 +336,21 @@ internal object CameraVideoZoom {
                         .apply { isAccessible = true }
                 }.getOrNull()
             }
+            val zoomAnimValueField = zoomAnimUtil?.let { cls ->
+                val fields = cls.declaredFields.filter { !Modifier.isStatic(it.modifiers) }
+                val exact = fields.filter { ValueAnimator::class.java.isAssignableFrom(it.type) }
+                val candidate = when {
+                    exact.size == 1 -> exact[0]
+                    exact.isEmpty() -> fields.singleOrNull { it.type == Animator::class.java }
+                    else -> null
+                }
+                candidate?.apply { isAccessible = true }
+            }
+            fun resolveZoomAnimHost(animUtil: Any): Any? {
+                val callback = zoomAnimCallbackField?.get(animUtil) ?: return null
+                val uiObject = uiOnCallback?.get(callback) ?: return null
+                return presenterFieldOnUi.get(uiObject)
+            }
             val pausing = presenter.getDeclaredMethod("onPause", bool)
             val sessionState = type("com.oplus.camera.protocal.event.message.deviceProtocol.deviceControlCallback.EventMessageSessionState")
             val session = presenter.getDeclaredMethod("onSessionCallback", sessionState)
@@ -334,11 +429,14 @@ internal object CameraVideoZoom {
                             param.setObjectExtra("cpiNativeZoomSource", input.get())
                             // Stock may call the tap handler itself while it prepares its animator.
                             input.set(Input.STEP_ANIM)
+                            runCatching {
+                                (zoomAnimValueField?.get(param.thisObject) as? ValueAnimator)?.let { animator ->
+                                    nativeAnimator.restoreBeforeStart(handleFor(animator))
+                                }
+                            }
                             if (failed || (!config.lensCrop && move == null)) return
                             runCatching {
-                                val callback = zoomAnimCallbackField?.get(param.thisObject) ?: return@runCatching
-                                val uiObject = uiOnCallback?.get(callback) ?: return@runCatching
-                                val host = presenterFieldOnUi.get(uiObject) ?: return@runCatching
+                                val host = resolveZoomAnimHost(param.thisObject) ?: return@runCatching
                                 val target = param.args[0] as Float
                                 val start = param.args[1] as Float
                                 if (!target.isFinite() || !start.isFinite() || target <= 0f || start <= 0f ||
@@ -359,7 +457,33 @@ internal object CameraVideoZoom {
                         }
 
                         override fun afterHookedMethod(param: MethodHookParam) {
-                            if (Looper.myLooper() == Looper.getMainLooper()) {
+                            if (Looper.myLooper() != Looper.getMainLooper()) return
+                            try {
+                                if (failed || param.hasThrowable() || !config.photoAnim ||
+                                    zoomAnimValueField == null) return
+                                runCatching {
+                                    val host = resolveZoomAnimHost(param.thisObject) ?: return@runCatching
+                                    val target = param.args[0] as Float
+                                    val start = param.args[1] as Float
+                                    if (!target.isFinite() || !start.isFinite() || target <= 0f || start <= 0f ||
+                                        abs(target - start) < 0.001f) return@runCatching
+                                    if (!allowedForVideoMode(host)) return@runCatching
+                                    val animator = zoomAnimValueField.get(param.thisObject) as? ValueAnimator
+                                        ?: return@runCatching
+                                    val applied = nativeAnimator.applyAfterStart(
+                                        handleFor(animator),
+                                        host,
+                                        start.toDouble(),
+                                        target.toDouble(),
+                                    ) { mode -> PhotoZoomTimeInterpolator(mode) }
+                                    if (applied) {
+                                        if (config.diagnostics) stockTarget = target
+                                        if (state != Settings.STATE_ACTIVE || mechanism != PHOTO_PATH) {
+                                            status(Settings.STATE_ACTIVE, PHOTO_PATH)
+                                        }
+                                    }
+                                }
+                            } finally {
                                 input.set(param.getObjectExtra("cpiNativeZoomSource") as? Input)
                             }
                         }
@@ -368,12 +492,16 @@ internal object CameraVideoZoom {
                 fun cancel(host: Any) {
                     val movement = move?.takeIf { it.presenter.get() === host }
                     val crop = cropSession?.takeIf { it.presenter.get() === host }
-                    if (movement == null && crop == null) return
+                    val hasNative = nativeAnimator.hasActiveOverrideFor(host)
+                    if (movement == null && crop == null && !hasNative) return
                     val work = Runnable {
                         if (crop != null && cropSession === crop) cropSession = null
+                        val restoredNative = nativeAnimator.restoreForHost(host)
                         if (movement != null && move === movement) {
                             clear()
                             status(Settings.STATE_READY)
+                        } else if (restoredNative && move == null) {
+                            status(Settings.STATE_READY, PHOTO_PATH)
                         }
                     }
                     if (Looper.myLooper() == Looper.getMainLooper()) work.run() else main.post(work)
@@ -614,13 +742,16 @@ internal object CameraVideoZoom {
             if (!ensureGlCropHook(processor)) return
             val crop = cropSession?.takeIf { it.presenter.get() === host && it.processor.get() === processor }
                 ?: LensCropSession(host, processor)
-            val durationMs = (photoZoomDurationSeconds(start.toDouble(), target.toDouble()) * 1000.0).toLong()
+            val durationMs = photoZoomDurationMs(start.toDouble(), target.toDouble())
             val now = SystemClock.uptimeMillis()
             val expiresAt = crop.bridge.beginZoomOut(start.toDouble(), target.toDouble(), durationMs, now)
             cropSession = crop
             main.removeCallbacks(expireLensCrop)
             main.postAtTime(expireLensCrop, expiresAt)
         }
+
+        private fun handleFor(animator: ValueAnimator): ValueAnimatorHandle =
+            animatorHandles.getOrPut(animator) { ValueAnimatorHandle(animator) }
 
         private fun ensureGlCropHook(processor: Any): Boolean = synchronized(glCropHookLock) {
             val type = processor.javaClass
@@ -699,6 +830,11 @@ internal object CameraVideoZoom {
             failed = true
             cropSession = null
             clear()
+            if (Looper.myLooper() == Looper.getMainLooper()) {
+                nativeAnimator.restoreAll()
+            } else {
+                main.post { nativeAnimator.restoreAll() }
+            }
             status(Settings.STATE_ERROR, "Zoom contract failed · stock zoom")
         }
         fun status(value: String, path: String = VENDOR_PATH, force: Boolean = false) {

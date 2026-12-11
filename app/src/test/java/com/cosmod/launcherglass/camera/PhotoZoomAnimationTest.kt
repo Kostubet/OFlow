@@ -4,6 +4,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.exp
+import kotlin.math.ln
 
 class PhotoZoomAnimationTest {
     @Test fun easeCurveMatchesHardwarePhotoModeBezier() {
@@ -110,5 +112,63 @@ class PhotoZoomAnimationTest {
     @Test fun photoAnimAndLensCropDefaultsAreRegisteredInCameraZoomSettings() {
         assertEquals(false, CameraZoomSettings.booleans[CameraZoomSettings.PHOTO_ANIM])
         assertEquals(false, CameraZoomSettings.booleans[CameraZoomSettings.LENS_CROP])
+    }
+
+    @Test fun durationMsCoversAllCrossLensTransitionsInBothDirections() {
+        val pairs = listOf(
+            3.0 to 1.0,
+            3.0 to 0.6,
+            1.0 to 0.6,
+            0.6 to 1.0,
+            0.6 to 3.0,
+            1.0 to 3.0,
+        )
+        for ((start, target) in pairs) {
+            assertEquals(photoZoomDurationMs(start, target), photoZoomDurationMs(target, start))
+            assertTrue(photoZoomDurationMs(start, target) in 280L..720L)
+        }
+        assertEquals(500L, photoZoomDurationMs(3.0, 1.0))
+        assertEquals(500L, photoZoomDurationMs(1.0, 0.6))
+        assertTrue(photoZoomDurationMs(3.0, 0.6) > 570L)
+    }
+
+    @Test fun logFractionPreservesPhotoPhysicsAcrossAllCrossLensDirections() {
+        val pairs = listOf(
+            3.0 to 1.0,
+            3.0 to 0.6,
+            1.0 to 0.6,
+            0.6 to 1.0,
+            0.6 to 3.0,
+            1.0 to 3.0,
+        )
+        for ((start, target) in pairs) {
+            assertEquals(0.0, photoZoomLogFraction(0.0, start, target), 1e-9)
+            assertEquals(1.0, photoZoomLogFraction(1.0, start, target), 1e-9)
+
+            var previous = 0.0
+            for (step in 1..100) {
+                val t = step / 100.0
+                val fraction = photoZoomLogFraction(t, start, target)
+                assertTrue("Non-monotonic at $start->$target t=$t", fraction >= previous - 1e-9)
+                previous = fraction
+
+                val linearAnimatedRatio = start + (target - start) * fraction
+                val expectedLogRatio = exp(ln(start) + (ln(target) - ln(start)) * photoZoomEase(t))
+                assertEquals(
+                    "Mismatch at $start->$target t=$t",
+                    expectedLogRatio,
+                    linearAnimatedRatio,
+                    1e-7,
+                )
+            }
+
+            // Soft inertial launch and cushioned deceleration before the target ratio.
+            val earlyLogProgress = ln((start + (target - start) * photoZoomLogFraction(0.05, start, target)) / start) /
+                ln(target / start)
+            val tailLogProgress = ln((start + (target - start) * photoZoomLogFraction(0.65, start, target)) / start) /
+                ln(target / start)
+            assertTrue("Expected gentle start at 5% for $start->$target", earlyLogProgress in 0.01..0.08)
+            assertTrue("Expected cushioned deceleration tail at 65% for $start->$target", tailLogProgress in 0.88..0.97)
+        }
     }
 }

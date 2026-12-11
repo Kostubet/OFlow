@@ -3,6 +3,7 @@ package com.cosmod.launcherglass.camera
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
+import kotlin.math.roundToLong
 
 internal const val PHOTO_ZOOM_BEZIER_X1 = 0.18f
 internal const val PHOTO_ZOOM_BEZIER_Y1 = 0.0f
@@ -81,6 +82,28 @@ internal fun photoZoomDurationSeconds(start: Double, target: Double): Double {
             (LONG_DURATION_SECONDS - DEFAULT_DURATION_SECONDS) * ((span - 1.20) / (2.35 - 1.20))
         else -> LONG_DURATION_SECONDS
     }
+}
+
+/**
+ * Returns stock Photo-mode transition duration in milliseconds for the given zoom span.
+ */
+internal fun photoZoomDurationMs(start: Double, target: Double): Long =
+    (photoZoomDurationSeconds(start, target) * 1000.0).roundToLong().coerceAtLeast(1L)
+
+/**
+ * Converts a normalized [0, 1] linear-animator progress value into a linear-ratio fraction
+ * whose resulting zoom `start + (target - start) * fraction` follows [photoZoomEase] in
+ * log-ratio space (`exp(ln(start) + (ln(target) - ln(start)) * photoZoomEase(progress))`).
+ */
+internal fun photoZoomLogFraction(progress: Double, start: Double, target: Double): Double {
+    val eased = photoZoomEase(progress)
+    if (eased <= 0.0) return 0.0
+    if (eased >= 1.0) return 1.0
+    if (!start.isFinite() || !target.isFinite() || start <= 0.0 || target <= 0.0) return eased
+    val delta = target - start
+    if (abs(delta) < 1e-9) return eased
+    val ratio = exp(ln(start) + (ln(target) - ln(start)) * eased)
+    return ((ratio - start) / delta).coerceIn(0.0, 1.0)
 }
 
 /**

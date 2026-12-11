@@ -32,21 +32,30 @@ internal class LensSwitchCropBridge {
     fun beginZoomOut(start: Double, target: Double, durationMs: Long, nowMs: Long): Long = synchronized(lock) {
         if (!start.isFinite() || !target.isFinite() || target <= 0.0 || target >= start) {
             watchUntilMs = Long.MIN_VALUE
+            targetRatio = Double.NaN
             return@synchronized nowMs + SETTLE_TAIL_MS
         }
-        if (targetRatio != target || nowMs > watchUntilMs) {
+        val activeWindow = nowMs in watchFromMs..watchUntilMs
+        val newEndMs = nowMs + durationMs.coerceAtLeast(1L) + SETTLE_TAIL_MS
+        if (!activeWindow) {
             targetRatio = target
             watchFromMs = nowMs
-            watchUntilMs = nowMs + durationMs.coerceAtLeast(1L) + SETTLE_TAIL_MS
+            watchUntilMs = newEndMs
             lastFrameAtMs = Long.MIN_VALUE
             lastRatio = Double.NaN
             lastPhysicalId = null
+        } else if (targetRatio != target) {
+            targetRatio = target
+            watchUntilMs = maxOf(watchUntilMs, newEndMs)
         }
         watchUntilMs + SETTLE_TAIL_MS
     }
 
     fun stopWatching() {
-        synchronized(lock) { watchUntilMs = Long.MIN_VALUE }
+        synchronized(lock) {
+            watchUntilMs = Long.MIN_VALUE
+            targetRatio = Double.NaN
+        }
     }
 
     fun isWatching(nowMs: Long): Boolean = synchronized(lock) {
