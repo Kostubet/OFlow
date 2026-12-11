@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-sdk tools:overrideLibrary="io.github.suqi8.coui.kmp.blur" />
     <permission android:name="${applicationId}.permission.RESTART_SYSTEM_UI" android:protectionLevel="signature" />
     <uses-permission android:name="${applicationId}.permission.RESTART_SYSTEM_UI" />
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -31,9 +34,9 @@
     <application
         android:name=".ui.CpiApplication"
         android:allowBackup="true"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@mipmap/oflow_launcher"
         android:label="@string/app_name"
-        android:roundIcon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/oflow_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.LauncherGlass">
 
@@ -52,6 +55,7 @@
 
         <activity
             android:name=".ui.MainActivity"
+            android:theme="@style/Theme.CpiDesign"
             android:configChanges="uiMode"
             android:exported="true"
             android:launchMode="singleTop"
@@ -70,6 +74,8 @@
 
         <activity
             android:name=".haptic.HapticStudioActivity"
+            android:theme="@style/Theme.CpiDesign"
+            android:configChanges="uiMode"
             android:exported="false"
             android:enableOnBackInvokedCallback="true" />
 

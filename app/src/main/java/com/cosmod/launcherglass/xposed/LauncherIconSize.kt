@@ -162,10 +162,11 @@ internal object LauncherIconSize {
 
         fun adjust(view: View, observed: Int, explicit: Boolean = false): Size? {
             if (observed <= 0) return null
+            val previous = sizes[view]
+            if (!active && previous == null) return null
             val surface = display.getInt(view)
             val dock = if (surface == drawer) null else DockMaterial.containingDock(view)
             val home = isWorkspace(view) || dock != null
-            val previous = sizes[view]
             if (!home && surface != drawer && previous == null) return null
             val native = if (!explicit && previous?.applied == observed) previous.native else observed
             val state = previous ?: Size(native, native).also { sizes[view] = it }

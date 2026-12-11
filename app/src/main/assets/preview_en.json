@@ -1,0 +1,5878 @@
+[
+  {
+    "id": "overview",
+    "title": "OFlow",
+    "sections": [
+      {
+        "caption": "Status",
+        "items": [
+          {
+            "id": "overview-ui_root_status",
+            "kind": "basicRow",
+            "label": "Root status",
+            "end": "Checking…"
+          },
+          {
+            "id": "overview-ui_lsposed_status",
+            "kind": "basicRow",
+            "label": "LSPosed status",
+            "end": "Checking…"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "about-3-0",
+            "kind": "switchRow",
+            "label": "Module",
+            "checked": true
+          }
+        ]
+      },
+      {
+        "caption": "Device",
+        "items": [
+          {
+            "id": "overview-ui_device_model",
+            "kind": "basicRow",
+            "label": "Device model",
+            "supporting": "@ui_device_model"
+          },
+          {
+            "id": "overview-ui_device_region",
+            "kind": "basicRow",
+            "label": "Country / region",
+            "supporting": "@ui_device_region"
+          },
+          {
+            "id": "overview-ui_device_android",
+            "kind": "basicRow",
+            "label": "Android / API",
+            "supporting": "@ui_device_android"
+          },
+          {
+            "id": "overview-ui_device_firmware",
+            "kind": "basicRow",
+            "label": "System version",
+            "supporting": "@ui_device_firmware"
+          },
+          {
+            "id": "overview-ui_device_abi",
+            "kind": "basicRow",
+            "label": "System architecture",
+            "supporting": "@ui_device_abi"
+          },
+          {
+            "id": "overview-ui_device_fingerprint",
+            "kind": "basicRow",
+            "label": "System fingerprint",
+            "supporting": "@ui_device_fingerprint"
+          },
+          {
+            "id": "overview-ui_device_kernel",
+            "kind": "basicRow",
+            "label": "Kernel version",
+            "supporting": "@ui_device_kernel"
+          },
+          {
+            "id": "overview-ui_device_details",
+            "kind": "arrowRow",
+            "label": "Device details",
+            "to": "device",
+            "icon": "Info"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "overview-ui_restart_menu",
+            "kind": "arrowRow",
+            "label": "Restart options",
+            "to": "restarts",
+            "icon": "Settings"
+          }
+        ]
+      }
+    ],
+    "root": 0
+  },
+  {
+    "id": "features",
+    "title": "Features",
+    "sections": [
+      {
+        "caption": "Home screen",
+        "items": [
+          {
+            "id": "features-3-4",
+            "kind": "arrowRow",
+            "label": "iOS animations",
+            "icon": "Activity",
+            "to": "motion"
+          },
+          {
+            "id": "features-3-2",
+            "kind": "arrowRow",
+            "label": "Widgets",
+            "icon": "Photos",
+            "to": "widgets"
+          },
+          {
+            "id": "features-3-3",
+            "kind": "arrowRow",
+            "label": "Dock",
+            "icon": "Home",
+            "to": "dock"
+          },
+          {
+            "id": "features-3-0",
+            "kind": "arrowRow",
+            "label": "Icons",
+            "icon": "Apps",
+            "to": "icons"
+          },
+          {
+            "id": "features-ui_drawer_folders_title",
+            "kind": "arrowRow",
+            "label": "App category cards",
+            "to": "drawer-folders",
+            "icon": "Folder"
+          },
+          {
+            "id": "features-ui_app_menu_title",
+            "kind": "arrowRow",
+            "label": "App context menu",
+            "to": "app-menu",
+            "icon": "Tune"
+          },
+          {
+            "id": "features-3-1",
+            "kind": "arrowRow",
+            "label": "Folders",
+            "icon": "Folder",
+            "to": "folders"
+          }
+        ]
+      },
+      {
+        "caption": "System & notifications",
+        "items": [
+          {
+            "id": "features-5-4",
+            "kind": "arrowRow",
+            "label": "Notification banners",
+            "icon": "Messages",
+            "to": "banners"
+          },
+          {
+            "id": "features-5-3",
+            "kind": "arrowRow",
+            "label": "Live alerts",
+            "icon": "Timer",
+            "to": "live"
+          },
+          {
+            "id": "features-5-5",
+            "kind": "arrowRow",
+            "label": "Volume panel glass",
+            "icon": "VolumeUp",
+            "to": "volume"
+          },
+          {
+            "id": "features-5-2",
+            "kind": "arrowRow",
+            "label": "Smart Sidebar",
+            "icon": "Menu",
+            "to": "sidebar"
+          },
+          {
+            "id": "features-5-1",
+            "kind": "arrowRow",
+            "label": "Control Center",
+            "icon": "Tune",
+            "to": "shade"
+          },
+          {
+            "id": "features-5-0",
+            "kind": "arrowRow",
+            "label": "Lock screen",
+            "icon": "Lock",
+            "to": "lock"
+          }
+        ]
+      },
+      {
+        "caption": "Camera",
+        "items": [
+          {
+            "id": "features-7-0",
+            "kind": "arrowRow",
+            "label": "iOS Smooth Video Zoom",
+            "icon": "Camera",
+            "to": "camera"
+          }
+        ]
+      },
+      {
+        "caption": "Sound & haptics",
+        "items": [
+          {
+            "id": "features-9-3",
+            "kind": "arrowRow",
+            "label": "Haptic Studio",
+            "icon": "Music",
+            "to": "haptic"
+          }
+        ]
+      },
+      {
+        "caption": "General",
+        "items": [
+          {
+            "id": "features-9-0",
+            "kind": "arrowRow",
+            "label": "Shared glass",
+            "icon": "Theme",
+            "to": "glass"
+          },
+          {
+            "id": "features-9-2",
+            "kind": "arrowRow",
+            "label": "Performance",
+            "icon": "Settings",
+            "to": "performance"
+          },
+          {
+            "id": "features-9-1",
+            "kind": "arrowRow",
+            "label": "Light and optics",
+            "icon": "Sun",
+            "to": "light"
+          }
+        ]
+      },
+      {
+        "caption": "Profiles & configs",
+        "items": [
+          {
+            "id": "features-Импорт конфигурации",
+            "kind": "arrowRow",
+            "label": "Import configuration",
+            "to": "import-config",
+            "icon": "Download"
+          },
+          {
+            "id": "features-11-0",
+            "kind": "arrowRow",
+            "label": "Config catalog",
+            "icon": "Folder",
+            "to": "community"
+          },
+          {
+            "id": "features-11-1",
+            "kind": "arrowRow",
+            "label": "Save current settings",
+            "icon": "Bookmark",
+            "to": "presets"
+          },
+          {
+            "id": "features-Экспорт конфигурации",
+            "kind": "arrowRow",
+            "label": "Export configuration",
+            "to": "export-config",
+            "icon": "Download"
+          }
+        ]
+      }
+    ],
+    "root": 1
+  },
+  {
+    "id": "about",
+    "title": "About module",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "about-3-1",
+            "kind": "arrowRow",
+            "label": "Settings",
+            "icon": "Settings",
+            "to": "settings"
+          },
+          {
+            "id": "about-3-2",
+            "kind": "arrowRow",
+            "label": "Updates",
+            "icon": "Download",
+            "to": "updates"
+          },
+          {
+            "id": "about-3-3",
+            "kind": "arrowRow",
+            "label": "OFlow Account",
+            "icon": "Contacts",
+            "to": "account"
+          }
+        ]
+      },
+      {
+        "caption": "Authors",
+        "items": [
+          {
+            "id": "about-5-0",
+            "kind": "arrowRow",
+            "label": "Contributors",
+            "icon": "Info",
+            "to": "contributors"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "about-6-0",
+            "kind": "arrowRow",
+            "label": "Telegram forum",
+            "icon": "Messages",
+            "supporting": "Kostubet Topics"
+          },
+          {
+            "id": "about-6-1",
+            "kind": "arrowRow",
+            "label": "GitHub repository",
+            "icon": "Code",
+            "supporting": "Kostubet/CPI-Kostubet-Edition"
+          },
+          {
+            "id": "about-6-2",
+            "kind": "arrowRow",
+            "label": "Export diagnostics",
+            "to": "diagnostics"
+          }
+        ]
+      },
+      {
+        "caption": "Version",
+        "items": [
+          {
+            "id": "about-Версия модуля",
+            "kind": "basicRow",
+            "label": "Module version",
+            "end": "0.3.10"
+          },
+          {
+            "id": "about-Сборка модуля",
+            "kind": "basicRow",
+            "label": "Module build",
+            "end": "511"
+          },
+          {
+            "id": "about-ui_support_project",
+            "kind": "button",
+            "label": "Support the project"
+          }
+        ]
+      }
+    ],
+    "root": 2
+  },
+  {
+    "id": "settings",
+    "title": "Settings",
+    "sections": [
+      {
+        "caption": "Display",
+        "items": [
+          {
+            "id": "appearance-features-style",
+            "kind": "dropdownRow",
+            "label": "Features tab layout",
+            "tabs": [
+              {
+                "label": "Favorites"
+              },
+              {
+                "label": "Classic view"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "appearance-theme",
+            "kind": "dropdownRow",
+            "label": "App theme",
+            "tabs": [
+              {
+                "label": "Follow system"
+              },
+              {
+                "label": "Light"
+              },
+              {
+                "label": "Dark"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "settings-3-1",
+            "kind": "switchRow",
+            "label": "Interface blur and spring motion",
+            "checked": true
+          },
+          {
+            "id": "settings-3-2",
+            "kind": "switchRow",
+            "label": "Snow in the app",
+            "checked": true
+          },
+          {
+            "id": "settings-3-3",
+            "kind": "switchRow",
+            "label": "Festive banner melody",
+            "checked": true,
+            "supporting": "Long-press the OFlow banner on Home to play the melody and haptics."
+          },
+          {
+            "id": "settings-3-5",
+            "kind": "dropdownRow",
+            "label": "Language",
+            "tabs": [
+              {
+                "label": "Русский"
+              },
+              {
+                "label": "English"
+              }
+            ],
+            "selected": 0
+          }
+        ]
+      },
+      {
+        "caption": "Module management",
+        "items": [
+          {
+            "id": "settings-5-0",
+            "kind": "switchRow",
+            "label": "Restart launcher after reboot",
+            "checked": false
+          },
+          {
+            "id": "settings-5-1",
+            "kind": "switchRow",
+            "label": "Developer mode",
+            "checked": false
+          }
+        ]
+      },
+      {
+        "caption": "Module management",
+        "items": [
+          {
+            "id": "settings-ui_boot_restart_toast",
+            "kind": "switchRow",
+            "label": "Show restart message",
+            "checked": false
+          },
+          {
+            "id": "settings-ui_gpu_effects",
+            "kind": "switchRow",
+            "label": "GPU effects",
+            "checked": true
+          },
+          {
+            "id": "settings-ui_color_depth",
+            "kind": "switchRow",
+            "label": "Limit blur color depth",
+            "checked": false
+          },
+          {
+            "id": "settings-ui_color_depth_bits",
+            "kind": "sliderRow",
+            "label": "Color depth",
+            "value": 16,
+            "end": "16%"
+          },
+          {
+            "id": "settings-ui_disable_edge_optimization",
+            "kind": "switchRow",
+            "label": "Disable icon edge optimization",
+            "checked": true
+          },
+          {
+            "id": "settings-ui_optimize_mini_icons",
+            "kind": "switchRow",
+            "label": "Folder mini-icons: 30 FPS",
+            "checked": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "device",
+    "title": "Device details",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "device-2-0",
+            "kind": "basicRow",
+            "label": "Device model",
+            "supporting": "@ui_device_model"
+          },
+          {
+            "id": "device-2-1",
+            "kind": "basicRow",
+            "label": "Country / region",
+            "supporting": "@ui_device_region"
+          },
+          {
+            "id": "device-2-2",
+            "kind": "basicRow",
+            "label": "Android / API",
+            "supporting": "@ui_device_android"
+          },
+          {
+            "id": "device-2-3",
+            "kind": "basicRow",
+            "label": "Processor",
+            "supporting": "@ui_device_soc"
+          },
+          {
+            "id": "device-2-4",
+            "kind": "basicRow",
+            "label": "Memory available to Android",
+            "supporting": "@ui_device_memory"
+          },
+          {
+            "id": "device-2-5",
+            "kind": "basicRow",
+            "label": "Data partition capacity",
+            "supporting": "@ui_device_storage"
+          },
+          {
+            "id": "device-2-6",
+            "kind": "basicRow",
+            "label": "Display",
+            "supporting": "@ui_device_display"
+          },
+          {
+            "id": "device-2-7",
+            "kind": "basicRow",
+            "label": "Security patch",
+            "supporting": "@ui_device_patch"
+          }
+        ]
+      },
+      {
+        "caption": "System",
+        "items": [
+          {
+            "id": "device-ui_device_firmware",
+            "kind": "basicRow",
+            "label": "System version",
+            "supporting": "@ui_device_firmware"
+          },
+          {
+            "id": "device-ui_device_abi",
+            "kind": "basicRow",
+            "label": "System architecture",
+            "supporting": "@ui_device_abi"
+          },
+          {
+            "id": "device-ui_device_fingerprint",
+            "kind": "basicRow",
+            "label": "System fingerprint",
+            "supporting": "@ui_device_fingerprint"
+          },
+          {
+            "id": "device-ui_device_kernel",
+            "kind": "basicRow",
+            "label": "Kernel version",
+            "supporting": "@ui_device_kernel"
+          },
+          {
+            "id": "device-ui_device_board",
+            "kind": "basicRow",
+            "label": "Hardware platform",
+            "supporting": "@ui_device_board"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "updates",
+    "title": "Updates",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "updates-2-0",
+            "kind": "basicRow",
+            "label": "OFlow",
+            "supporting": "@ui_module_version_build"
+          },
+          {
+            "id": "updates-2-1",
+            "kind": "switchRow",
+            "label": "New release notifications",
+            "checked": true
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "updates-3-0",
+            "kind": "button",
+            "label": "Check for updates"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "contributors",
+    "title": "Contributors",
+    "sections": [
+      {
+        "caption": "Authors",
+        "items": [
+          {
+            "id": "contributors-3-0",
+            "kind": "basicRow",
+            "label": "@immorgue"
+          },
+          {
+            "id": "contributors-3-1",
+            "kind": "basicRow",
+            "label": "@Kostubet"
+          }
+        ]
+      },
+      {
+        "caption": "Contributors",
+        "items": [
+          {
+            "id": "contributors-CPI Kostubet Edition",
+            "kind": "basicRow",
+            "label": "OFlow",
+            "supporting": "Kostubet Topics"
+          },
+          {
+            "id": "contributors-ui_contributor_help",
+            "kind": "basicRow",
+            "label": "Supported the project",
+            "supporting": "@anime_killer2009"
+          },
+          {
+            "id": "contributors-ui_contributor_sources",
+            "kind": "basicRow",
+            "label": "Code contributions",
+            "supporting": "Mahmud0808"
+          },
+          {
+            "id": "contributors-ui_contributor_beta",
+            "kind": "basicRow",
+            "label": "Beta testers",
+            "supporting": "encoren, тима, Foby, Амбассадор Табуретки"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "links",
+    "title": "GitHub repository",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "links-2-0",
+            "kind": "basicRow",
+            "label": "Kostubet/CPI-Kostubet-Edition"
+          },
+          {
+            "id": "links-2-1",
+            "kind": "basicRow",
+            "label": "Kostubet Topics"
+          }
+        ]
+      },
+      {
+        "caption": "Links",
+        "items": [
+          {
+            "id": "links-Сайт проекта",
+            "kind": "basicRow",
+            "label": "Project website",
+            "supporting": "github.com/Kostubet/CPI-Kostubet-Edition"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "diagnostics",
+    "title": "Export diagnostics",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "diagnostics-2-0",
+            "kind": "basicRow",
+            "label": "Export diagnostics"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "community",
+    "title": "Config catalog",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "community-2-0",
+            "kind": "textField",
+            "label": "Title, description or nickname"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "community-3-0",
+            "kind": "emptyState",
+            "label": "No configs found"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "community-4-0",
+            "kind": "arrowRow",
+            "label": "OFlow Account",
+            "to": "account"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "account",
+    "title": "OFlow Account",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "account-2-0",
+            "kind": "card",
+            "label": "OFlow Account",
+            "supporting": "Sign in with GitHub to create or open your CPI account. Only your chosen CPI nickname appears in the catalog."
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "account-3-0",
+            "kind": "button",
+            "label": "Sign in with GitHub"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "presets",
+    "title": "Your settings",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "presets-2-0",
+            "kind": "inputRow",
+            "label": "Config title"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "presets-3-0",
+            "kind": "button",
+            "label": "Save current settings"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "icons",
+    "title": "Icons",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "icons-ui_section_enabled",
+            "kind": "switchRow",
+            "label": "Enable this section",
+            "checked": true
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "icons-3-0",
+            "kind": "switchRow",
+            "label": "Icon blur",
+            "checked": true
+          },
+          {
+            "id": "icons-3-2",
+            "kind": "switchRow",
+            "label": "Icon design",
+            "checked": true
+          },
+          {
+            "id": "icons-3-1",
+            "kind": "sliderRow",
+            "label": "Icon and folder size",
+            "value": 50,
+            "end": "100%"
+          }
+        ]
+      },
+      {
+        "caption": "App menu",
+        "items": [
+          {
+            "id": "icons-ui_drawer_blur",
+            "kind": "switchRow",
+            "label": "Blur icons in the app drawer",
+            "checked": false
+          },
+          {
+            "id": "icons-ui_drawer_folders_title",
+            "kind": "arrowRow",
+            "label": "App category cards",
+            "to": "drawer-folders",
+            "icon": "Folder"
+          },
+          {
+            "id": "icons-ui_app_menu_title",
+            "kind": "arrowRow",
+            "label": "App context menu",
+            "to": "app-menu",
+            "icon": "Tune"
+          }
+        ]
+      },
+      {
+        "caption": "Section settings",
+        "items": [
+          {
+            "id": "icons-ui_icon_rounding",
+            "kind": "sliderRow",
+            "label": "Icon rounding",
+            "value": 0,
+            "end": "-1%"
+          }
+        ]
+      },
+      {
+        "caption": "Appearance",
+        "items": [
+          {
+            "id": "icons-Режим оформления",
+            "kind": "dropdownRow",
+            "label": "Appearance mode",
+            "tabs": [
+              {
+                "label": "Default"
+              },
+              {
+                "label": "Dark"
+              },
+              {
+                "label": "Clear"
+              },
+              {
+                "label": "Monotone"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "icons-Стекло",
+            "kind": "dropdownRow",
+            "label": "Glass",
+            "tabs": [
+              {
+                "label": "Auto"
+              },
+              {
+                "label": "Dark"
+              },
+              {
+                "label": "Light"
+              }
+            ],
+            "selected": 0
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "icons-4-0",
+            "kind": "arrowRow",
+            "label": "Your settings",
+            "to": "presets"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "icons-ui_restart_menu",
+            "kind": "arrowRow",
+            "label": "Restart options",
+            "to": "restarts"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 0,
+    "tabs": [
+      {
+        "label": "General",
+        "to": "icons"
+      },
+      {
+        "label": "Colors",
+        "to": "icons-colors"
+      },
+      {
+        "label": "Style",
+        "to": "icons-style"
+      }
+    ]
+  },
+  {
+    "id": "icons-colors",
+    "title": "Icons",
+    "sections": [
+      {
+        "caption": "Tone and color",
+        "items": [
+          {
+            "id": "icons-colors-4-0",
+            "kind": "sliderRow",
+            "label": "Saturation",
+            "value": 65,
+            "end": "65%"
+          },
+          {
+            "id": "icons-colors-4-1",
+            "kind": "sliderRow",
+            "label": "Blur brightness",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Material & color",
+        "items": [
+          {
+            "id": "icons-colors-ui_background_color",
+            "kind": "switchRow",
+            "label": "Background color",
+            "checked": false
+          },
+          {
+            "id": "icons-colors-ui_coloring_wallpaper",
+            "kind": "switchRow",
+            "label": "Use wallpaper colors",
+            "checked": false
+          },
+          {
+            "id": "icons-colors-ui_plate_opacity",
+            "kind": "sliderRow",
+            "label": "Background opacity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "icons-colors-ui_tint_transparency",
+            "kind": "sliderRow",
+            "label": "Tint transparency",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "icons-colors-ui_tint_lightness",
+            "kind": "sliderRow",
+            "label": "Tint lightness",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "icons-colors-ui_hue",
+            "kind": "sliderRow",
+            "label": "Hue",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Icons & elements",
+        "items": [
+          {
+            "id": "icons-colors-ui_logo_colors",
+            "kind": "switchRow",
+            "label": "Logo colors",
+            "checked": false
+          },
+          {
+            "id": "icons-colors-Насыщенность значка",
+            "kind": "sliderRow",
+            "label": "Icon saturation",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "icons-colors-Оттенок значка",
+            "kind": "sliderRow",
+            "label": "Icon hue",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "icons-colors-Яркость значка",
+            "kind": "sliderRow",
+            "label": "Icon brightness",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 1,
+    "tabs": [
+      {
+        "label": "General",
+        "to": "icons"
+      },
+      {
+        "label": "Colors",
+        "to": "icons-colors"
+      },
+      {
+        "label": "Style",
+        "to": "icons-style"
+      }
+    ]
+  },
+  {
+    "id": "icons-style",
+    "title": "Icons",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "icons-style-3-0",
+            "kind": "dropdownRow",
+            "label": "Glass style",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Liquid Glass (New engine)"
+              },
+              {
+                "label": "Soft Light"
+              }
+            ],
+            "selected": 1
+          },
+          {
+            "id": "icons-style-3-1",
+            "kind": "sliderRow",
+            "label": "Blur radius",
+            "value": 52,
+            "end": "52%"
+          },
+          {
+            "id": "icons-style-3-2",
+            "kind": "sliderRow",
+            "label": "Backdrop blur sharpness",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Glass optics",
+        "items": [
+          {
+            "id": "icons-style-ui_glass_dispersion",
+            "kind": "sliderRow",
+            "label": "Edge dispersion",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "icons-style-ui_glass_opacity",
+            "kind": "sliderRow",
+            "label": "Tint opacity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "icons-style-ui_glass_glow",
+            "kind": "sliderRow",
+            "label": "Bottom transparency",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "icons-style-ui_liquid_distortion",
+            "kind": "sliderRow",
+            "label": "Refraction strength",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "icons-style-ui_glass_corner",
+            "kind": "sliderRow",
+            "label": "Corner radius",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "icons-style-ui_glass_rim",
+            "kind": "sliderRow",
+            "label": "Glass edge",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "icons-style-ui_liquid_width",
+            "kind": "sliderRow",
+            "label": "Refraction edge width",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 2,
+    "tabs": [
+      {
+        "label": "General",
+        "to": "icons"
+      },
+      {
+        "label": "Colors",
+        "to": "icons-colors"
+      },
+      {
+        "label": "Style",
+        "to": "icons-style"
+      }
+    ]
+  },
+  {
+    "id": "folders",
+    "title": "Folders",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "folders-ui_section_enabled",
+            "kind": "switchRow",
+            "label": "Enable this section",
+            "checked": true
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "folders-3-0",
+            "kind": "switchRow",
+            "label": "Own settings",
+            "checked": true
+          },
+          {
+            "id": "folders-3-1",
+            "kind": "switchRow",
+            "label": "Glass on folder icons",
+            "checked": true
+          }
+        ]
+      },
+      {
+        "caption": "Section settings",
+        "items": [
+          {
+            "id": "folders-ui_large_folder_glass",
+            "kind": "switchRow",
+            "label": "Separate glass for large folders",
+            "checked": true
+          },
+          {
+            "id": "folders-ui_folder_centered",
+            "kind": "switchRow",
+            "label": "Centered folder animation",
+            "checked": false
+          },
+          {
+            "id": "folders-ui_folder_rounding",
+            "kind": "sliderRow",
+            "label": "Closed folder rounding",
+            "value": 0,
+            "end": "-1%"
+          },
+          {
+            "id": "folders-ui_open_folder_material",
+            "kind": "basicRow",
+            "label": "Folder background",
+            "end": "—"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "folders-4-0",
+            "kind": "arrowRow",
+            "label": "Your settings",
+            "to": "presets"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "folders-ui_restart_menu",
+            "kind": "arrowRow",
+            "label": "Restart options",
+            "to": "restarts"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 0,
+    "tabs": [
+      {
+        "label": "General",
+        "to": "folders"
+      },
+      {
+        "label": "Colors",
+        "to": "folders-colors"
+      },
+      {
+        "label": "Style",
+        "to": "folders-style"
+      }
+    ]
+  },
+  {
+    "id": "folders-colors",
+    "title": "Folders",
+    "sections": [
+      {
+        "caption": "Tone and color",
+        "items": [
+          {
+            "id": "folders-colors-4-0",
+            "kind": "sliderRow",
+            "label": "Saturation",
+            "value": 65,
+            "end": "65%"
+          },
+          {
+            "id": "folders-colors-4-1",
+            "kind": "sliderRow",
+            "label": "Blur brightness",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Material & color",
+        "items": [
+          {
+            "id": "folders-colors-ui_background_color",
+            "kind": "switchRow",
+            "label": "Background color",
+            "checked": false
+          },
+          {
+            "id": "folders-colors-ui_coloring_wallpaper",
+            "kind": "switchRow",
+            "label": "Use wallpaper colors",
+            "checked": false
+          },
+          {
+            "id": "folders-colors-ui_plate_opacity",
+            "kind": "sliderRow",
+            "label": "Background opacity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "folders-colors-ui_tint_transparency",
+            "kind": "sliderRow",
+            "label": "Tint transparency",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "folders-colors-ui_tint_lightness",
+            "kind": "sliderRow",
+            "label": "Tint lightness",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "folders-colors-ui_hue",
+            "kind": "sliderRow",
+            "label": "Hue",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 1,
+    "tabs": [
+      {
+        "label": "General",
+        "to": "folders"
+      },
+      {
+        "label": "Colors",
+        "to": "folders-colors"
+      },
+      {
+        "label": "Style",
+        "to": "folders-style"
+      }
+    ]
+  },
+  {
+    "id": "folders-style",
+    "title": "Folders",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "folders-style-3-0",
+            "kind": "dropdownRow",
+            "label": "Glass style",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Liquid Glass (New engine)"
+              },
+              {
+                "label": "Soft Light"
+              }
+            ],
+            "selected": 1
+          },
+          {
+            "id": "folders-style-3-1",
+            "kind": "sliderRow",
+            "label": "Blur radius",
+            "value": 52,
+            "end": "52%"
+          },
+          {
+            "id": "folders-style-3-2",
+            "kind": "sliderRow",
+            "label": "Backdrop blur sharpness",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Glass optics",
+        "items": [
+          {
+            "id": "folders-style-ui_glass_dispersion",
+            "kind": "sliderRow",
+            "label": "Edge dispersion",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "folders-style-ui_glass_opacity",
+            "kind": "sliderRow",
+            "label": "Tint opacity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "folders-style-ui_glass_glow",
+            "kind": "sliderRow",
+            "label": "Bottom transparency",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "folders-style-ui_liquid_distortion",
+            "kind": "sliderRow",
+            "label": "Refraction strength",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "folders-style-ui_glass_corner",
+            "kind": "sliderRow",
+            "label": "Corner radius",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "folders-style-ui_glass_rim",
+            "kind": "sliderRow",
+            "label": "Glass edge",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "folders-style-ui_liquid_width",
+            "kind": "sliderRow",
+            "label": "Refraction edge width",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 2,
+    "tabs": [
+      {
+        "label": "General",
+        "to": "folders"
+      },
+      {
+        "label": "Colors",
+        "to": "folders-colors"
+      },
+      {
+        "label": "Style",
+        "to": "folders-style"
+      }
+    ]
+  },
+  {
+    "id": "widgets",
+    "title": "Widgets",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "widgets-ui_section_enabled",
+            "kind": "switchRow",
+            "label": "Enable this section",
+            "checked": false
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "widgets-3-0",
+            "kind": "dropdownRow",
+            "label": "Apply to",
+            "tabs": [
+              {
+                "label": "Photo widgets only"
+              },
+              {
+                "label": "All except clocks"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "widgets-3-1",
+            "kind": "switchRow",
+            "label": "Glass for all widgets",
+            "checked": true
+          },
+          {
+            "id": "widgets-3-2",
+            "kind": "sliderRow",
+            "label": "Widget content opacity",
+            "value": 75,
+            "end": "75%"
+          }
+        ]
+      },
+      {
+        "caption": "Section settings",
+        "items": [
+          {
+            "id": "widgets-ui_widget_glass",
+            "kind": "switchRow",
+            "label": "Widget glass",
+            "checked": true
+          }
+        ]
+      },
+      {
+        "caption": "Appearance",
+        "items": [
+          {
+            "id": "widgets-Режим оформления",
+            "kind": "dropdownRow",
+            "label": "Appearance mode",
+            "tabs": [
+              {
+                "label": "Default"
+              },
+              {
+                "label": "Dark"
+              },
+              {
+                "label": "Clear"
+              },
+              {
+                "label": "Monotone"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "widgets-Стекло",
+            "kind": "dropdownRow",
+            "label": "Glass",
+            "tabs": [
+              {
+                "label": "Auto"
+              },
+              {
+                "label": "Dark"
+              },
+              {
+                "label": "Light"
+              }
+            ],
+            "selected": 0
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "widgets-4-0",
+            "kind": "arrowRow",
+            "label": "Your settings",
+            "to": "presets"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "widgets-ui_restart_menu",
+            "kind": "arrowRow",
+            "label": "Restart options",
+            "to": "restarts"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 0,
+    "tabs": [
+      {
+        "label": "General",
+        "to": "widgets"
+      },
+      {
+        "label": "Colors",
+        "to": "widgets-colors"
+      },
+      {
+        "label": "Style",
+        "to": "widgets-style"
+      }
+    ]
+  },
+  {
+    "id": "widgets-colors",
+    "title": "Widgets",
+    "sections": [
+      {
+        "caption": "Tone and color",
+        "items": [
+          {
+            "id": "widgets-colors-4-0",
+            "kind": "sliderRow",
+            "label": "Saturation",
+            "value": 65,
+            "end": "65%"
+          },
+          {
+            "id": "widgets-colors-4-1",
+            "kind": "sliderRow",
+            "label": "Blur brightness",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Material & color",
+        "items": [
+          {
+            "id": "widgets-colors-ui_background_color",
+            "kind": "switchRow",
+            "label": "Background color",
+            "checked": false
+          },
+          {
+            "id": "widgets-colors-ui_coloring_wallpaper",
+            "kind": "switchRow",
+            "label": "Use wallpaper colors",
+            "checked": false
+          },
+          {
+            "id": "widgets-colors-ui_plate_opacity",
+            "kind": "sliderRow",
+            "label": "Background opacity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "widgets-colors-ui_tint_transparency",
+            "kind": "sliderRow",
+            "label": "Tint transparency",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "widgets-colors-ui_tint_lightness",
+            "kind": "sliderRow",
+            "label": "Tint lightness",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "widgets-colors-ui_hue",
+            "kind": "sliderRow",
+            "label": "Hue",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Advanced",
+        "items": [
+          {
+            "id": "widgets-colors-ui_widget_tint",
+            "kind": "switchRow",
+            "label": "Widget tint",
+            "checked": true
+          }
+        ]
+      },
+      {
+        "caption": "Icons & elements",
+        "items": [
+          {
+            "id": "widgets-colors-ui_logo_colors",
+            "kind": "switchRow",
+            "label": "Logo colors",
+            "checked": false
+          },
+          {
+            "id": "widgets-colors-Насыщенность значка",
+            "kind": "sliderRow",
+            "label": "Icon saturation",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "widgets-colors-Оттенок значка",
+            "kind": "sliderRow",
+            "label": "Icon hue",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "widgets-colors-Яркость значка",
+            "kind": "sliderRow",
+            "label": "Icon brightness",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 1,
+    "tabs": [
+      {
+        "label": "General",
+        "to": "widgets"
+      },
+      {
+        "label": "Colors",
+        "to": "widgets-colors"
+      },
+      {
+        "label": "Style",
+        "to": "widgets-style"
+      }
+    ]
+  },
+  {
+    "id": "widgets-style",
+    "title": "Widgets",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "widgets-style-3-0",
+            "kind": "dropdownRow",
+            "label": "Glass style",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Liquid Glass (New engine)"
+              },
+              {
+                "label": "Soft Light"
+              }
+            ],
+            "selected": 1
+          },
+          {
+            "id": "widgets-style-3-1",
+            "kind": "sliderRow",
+            "label": "Blur radius",
+            "value": 52,
+            "end": "52%"
+          },
+          {
+            "id": "widgets-style-3-2",
+            "kind": "sliderRow",
+            "label": "Backdrop blur sharpness",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Glass optics",
+        "items": [
+          {
+            "id": "widgets-style-ui_glass_dispersion",
+            "kind": "sliderRow",
+            "label": "Edge dispersion",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "widgets-style-ui_glass_opacity",
+            "kind": "sliderRow",
+            "label": "Tint opacity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "widgets-style-ui_glass_glow",
+            "kind": "sliderRow",
+            "label": "Bottom transparency",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "widgets-style-ui_liquid_distortion",
+            "kind": "sliderRow",
+            "label": "Refraction strength",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "widgets-style-ui_glass_corner",
+            "kind": "sliderRow",
+            "label": "Corner radius",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "widgets-style-ui_glass_rim",
+            "kind": "sliderRow",
+            "label": "Glass edge",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "widgets-style-ui_liquid_width",
+            "kind": "sliderRow",
+            "label": "Refraction edge width",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 2,
+    "tabs": [
+      {
+        "label": "General",
+        "to": "widgets"
+      },
+      {
+        "label": "Colors",
+        "to": "widgets-colors"
+      },
+      {
+        "label": "Style",
+        "to": "widgets-style"
+      }
+    ]
+  },
+  {
+    "id": "dock",
+    "title": "Dock",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "dock-ui_section_enabled",
+            "kind": "switchRow",
+            "label": "Enable this section",
+            "checked": true
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "dock-3-0",
+            "kind": "switchRow",
+            "label": "Dock glass",
+            "checked": true
+          },
+          {
+            "id": "dock-3-2",
+            "kind": "sliderRow",
+            "label": "Dock rounding",
+            "value": 72,
+            "end": "72%"
+          },
+          {
+            "id": "dock-3-1",
+            "kind": "sliderRow",
+            "label": "Dock width",
+            "value": 55,
+            "end": "55%"
+          }
+        ]
+      },
+      {
+        "caption": "Section settings",
+        "items": [
+          {
+            "id": "dock-ui_page_indicator_keep_visible",
+            "kind": "switchRow",
+            "label": "Always show page indicator",
+            "checked": true
+          },
+          {
+            "id": "dock-ui_dock_height",
+            "kind": "sliderRow",
+            "label": "Dock height",
+            "value": 100,
+            "end": "112%"
+          },
+          {
+            "id": "dock-ui_dock_backdrop_darkness",
+            "kind": "sliderRow",
+            "label": "Backdrop darkening",
+            "value": 0,
+            "end": "0%"
+          },
+          {
+            "id": "dock-ui_dock_inset",
+            "kind": "sliderRow",
+            "label": "Padding around icons",
+            "value": 8,
+            "end": "8%"
+          }
+        ]
+      },
+      {
+        "caption": "Page indicator",
+        "items": [
+          {
+            "id": "dock-Стиль индикатора",
+            "kind": "dropdownRow",
+            "label": "Indicator style",
+            "tabs": [
+              {
+                "label": "System default"
+              },
+              {
+                "label": "Glass"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "dock-Не скрывать индикатор",
+            "kind": "switchRow",
+            "label": "Keep indicator visible",
+            "checked": true
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "dock-4-0",
+            "kind": "arrowRow",
+            "label": "Your settings",
+            "to": "presets"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "dock-ui_restart_menu",
+            "kind": "arrowRow",
+            "label": "Restart options",
+            "to": "restarts"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 0,
+    "tabs": [
+      {
+        "label": "General",
+        "to": "dock"
+      },
+      {
+        "label": "Colors",
+        "to": "dock-colors"
+      },
+      {
+        "label": "Style",
+        "to": "dock-style"
+      }
+    ]
+  },
+  {
+    "id": "dock-colors",
+    "title": "Dock",
+    "sections": [
+      {
+        "caption": "Tone and color",
+        "items": [
+          {
+            "id": "dock-colors-4-0",
+            "kind": "sliderRow",
+            "label": "Saturation",
+            "value": 65,
+            "end": "65%"
+          },
+          {
+            "id": "dock-colors-4-1",
+            "kind": "sliderRow",
+            "label": "Blur brightness",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Material & color",
+        "items": [
+          {
+            "id": "dock-colors-ui_background_color",
+            "kind": "switchRow",
+            "label": "Background color",
+            "checked": false
+          },
+          {
+            "id": "dock-colors-ui_coloring_wallpaper",
+            "kind": "switchRow",
+            "label": "Use wallpaper colors",
+            "checked": false
+          },
+          {
+            "id": "dock-colors-ui_plate_opacity",
+            "kind": "sliderRow",
+            "label": "Background opacity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "dock-colors-ui_tint_transparency",
+            "kind": "sliderRow",
+            "label": "Tint transparency",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "dock-colors-ui_tint_lightness",
+            "kind": "sliderRow",
+            "label": "Tint lightness",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "dock-colors-ui_hue",
+            "kind": "sliderRow",
+            "label": "Hue",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Advanced",
+        "items": [
+          {
+            "id": "dock-colors-ui_dock_backdrop_saturation",
+            "kind": "sliderRow",
+            "label": "Backdrop saturation",
+            "value": 100,
+            "end": "100%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 1,
+    "tabs": [
+      {
+        "label": "General",
+        "to": "dock"
+      },
+      {
+        "label": "Colors",
+        "to": "dock-colors"
+      },
+      {
+        "label": "Style",
+        "to": "dock-style"
+      }
+    ]
+  },
+  {
+    "id": "dock-style",
+    "title": "Dock",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "dock-style-3-0",
+            "kind": "dropdownRow",
+            "label": "Glass style",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Liquid Glass (New engine)"
+              },
+              {
+                "label": "Soft Light"
+              }
+            ],
+            "selected": 1
+          },
+          {
+            "id": "dock-style-3-1",
+            "kind": "sliderRow",
+            "label": "Blur radius",
+            "value": 52,
+            "end": "52%"
+          },
+          {
+            "id": "dock-style-3-2",
+            "kind": "sliderRow",
+            "label": "Backdrop blur sharpness",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Glass optics",
+        "items": [
+          {
+            "id": "dock-style-ui_glass_dispersion",
+            "kind": "sliderRow",
+            "label": "Edge dispersion",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "dock-style-ui_glass_opacity",
+            "kind": "sliderRow",
+            "label": "Tint opacity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "dock-style-ui_glass_glow",
+            "kind": "sliderRow",
+            "label": "Bottom transparency",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "dock-style-ui_liquid_distortion",
+            "kind": "sliderRow",
+            "label": "Refraction strength",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "dock-style-ui_glass_corner",
+            "kind": "sliderRow",
+            "label": "Corner radius",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "dock-style-ui_glass_rim",
+            "kind": "sliderRow",
+            "label": "Glass edge",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "dock-style-ui_liquid_width",
+            "kind": "sliderRow",
+            "label": "Refraction edge width",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 2,
+    "tabs": [
+      {
+        "label": "General",
+        "to": "dock"
+      },
+      {
+        "label": "Colors",
+        "to": "dock-colors"
+      },
+      {
+        "label": "Style",
+        "to": "dock-style"
+      }
+    ]
+  },
+  {
+    "id": "banners",
+    "title": "Notification banners",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "banners-3-0",
+            "kind": "switchRow",
+            "label": "Enable this section",
+            "checked": true
+          },
+          {
+            "id": "banners-3-1",
+            "kind": "sliderRow",
+            "label": "Blur radius",
+            "value": 52,
+            "end": "52%"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "banners-test-notification",
+            "kind": "button",
+            "label": "Test notification",
+            "supporting": "Send a test notification banner"
+          },
+          {
+            "id": "banners-test-channel",
+            "kind": "button",
+            "label": "Notification channel settings",
+            "supporting": "Open system settings for the test channel"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "banners-4-0",
+            "kind": "arrowRow",
+            "label": "Your settings",
+            "to": "presets"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "banners-ui_restart_menu",
+            "kind": "arrowRow",
+            "label": "Restart options",
+            "to": "restarts"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 0,
+    "tabs": [
+      {
+        "label": "General",
+        "to": "banners"
+      },
+      {
+        "label": "Colors",
+        "to": "banners-colors"
+      },
+      {
+        "label": "Style",
+        "to": "banners-style"
+      }
+    ]
+  },
+  {
+    "id": "banners-colors",
+    "title": "Notification banners",
+    "sections": [
+      {
+        "caption": "Tone and color",
+        "items": [
+          {
+            "id": "banners-colors-4-0",
+            "kind": "sliderRow",
+            "label": "Saturation",
+            "value": 65,
+            "end": "65%"
+          },
+          {
+            "id": "banners-colors-4-1",
+            "kind": "sliderRow",
+            "label": "Blur brightness",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Material & color",
+        "items": [
+          {
+            "id": "banners-colors-ui_background_color",
+            "kind": "switchRow",
+            "label": "Background color",
+            "checked": false
+          },
+          {
+            "id": "banners-colors-ui_coloring_wallpaper",
+            "kind": "switchRow",
+            "label": "Use wallpaper colors",
+            "checked": false
+          },
+          {
+            "id": "banners-colors-ui_plate_opacity",
+            "kind": "sliderRow",
+            "label": "Background opacity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "banners-colors-ui_tint_transparency",
+            "kind": "sliderRow",
+            "label": "Tint transparency",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "banners-colors-ui_tint_lightness",
+            "kind": "sliderRow",
+            "label": "Tint lightness",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "banners-colors-ui_hue",
+            "kind": "sliderRow",
+            "label": "Hue",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 1,
+    "tabs": [
+      {
+        "label": "General",
+        "to": "banners"
+      },
+      {
+        "label": "Colors",
+        "to": "banners-colors"
+      },
+      {
+        "label": "Style",
+        "to": "banners-style"
+      }
+    ]
+  },
+  {
+    "id": "banners-style",
+    "title": "Notification banners",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "banners-style-3-0",
+            "kind": "dropdownRow",
+            "label": "Glass style",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Liquid Glass (New engine)"
+              },
+              {
+                "label": "Soft Light"
+              }
+            ],
+            "selected": 1
+          },
+          {
+            "id": "banners-style-3-1",
+            "kind": "sliderRow",
+            "label": "Blur radius",
+            "value": 52,
+            "end": "52%"
+          },
+          {
+            "id": "banners-style-3-2",
+            "kind": "sliderRow",
+            "label": "Backdrop blur sharpness",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Glass optics",
+        "items": [
+          {
+            "id": "banners-style-ui_glass_dispersion",
+            "kind": "sliderRow",
+            "label": "Edge dispersion",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "banners-style-ui_glass_opacity",
+            "kind": "sliderRow",
+            "label": "Tint opacity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "banners-style-ui_glass_glow",
+            "kind": "sliderRow",
+            "label": "Bottom transparency",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "banners-style-ui_liquid_distortion",
+            "kind": "sliderRow",
+            "label": "Refraction strength",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "banners-style-ui_glass_corner",
+            "kind": "sliderRow",
+            "label": "Corner radius",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "banners-style-ui_glass_rim",
+            "kind": "sliderRow",
+            "label": "Glass edge",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "banners-style-ui_liquid_width",
+            "kind": "sliderRow",
+            "label": "Refraction edge width",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 2,
+    "tabs": [
+      {
+        "label": "General",
+        "to": "banners"
+      },
+      {
+        "label": "Colors",
+        "to": "banners-colors"
+      },
+      {
+        "label": "Style",
+        "to": "banners-style"
+      }
+    ]
+  },
+  {
+    "id": "live",
+    "title": "Live alerts",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "live-3-0",
+            "kind": "switchRow",
+            "label": "Enable this section",
+            "checked": true
+          },
+          {
+            "id": "live-3-1",
+            "kind": "sliderRow",
+            "label": "Blur radius",
+            "value": 52,
+            "end": "52%"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "live-4-0",
+            "kind": "arrowRow",
+            "label": "Your settings",
+            "to": "presets"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "live-ui_restart_menu",
+            "kind": "arrowRow",
+            "label": "Restart options",
+            "to": "restarts"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 0,
+    "tabs": [
+      {
+        "label": "General",
+        "to": "live"
+      },
+      {
+        "label": "Colors",
+        "to": "live-colors"
+      },
+      {
+        "label": "Style",
+        "to": "live-style"
+      }
+    ]
+  },
+  {
+    "id": "live-colors",
+    "title": "Live alerts",
+    "sections": [
+      {
+        "caption": "Tone and color",
+        "items": [
+          {
+            "id": "live-colors-4-0",
+            "kind": "sliderRow",
+            "label": "Saturation",
+            "value": 65,
+            "end": "65%"
+          },
+          {
+            "id": "live-colors-4-1",
+            "kind": "sliderRow",
+            "label": "Blur brightness",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Material & color",
+        "items": [
+          {
+            "id": "live-colors-ui_background_color",
+            "kind": "switchRow",
+            "label": "Background color",
+            "checked": false
+          },
+          {
+            "id": "live-colors-ui_coloring_wallpaper",
+            "kind": "switchRow",
+            "label": "Use wallpaper colors",
+            "checked": false
+          },
+          {
+            "id": "live-colors-ui_plate_opacity",
+            "kind": "sliderRow",
+            "label": "Background opacity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "live-colors-ui_tint_transparency",
+            "kind": "sliderRow",
+            "label": "Tint transparency",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "live-colors-ui_tint_lightness",
+            "kind": "sliderRow",
+            "label": "Tint lightness",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "live-colors-ui_hue",
+            "kind": "sliderRow",
+            "label": "Hue",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 1,
+    "tabs": [
+      {
+        "label": "General",
+        "to": "live"
+      },
+      {
+        "label": "Colors",
+        "to": "live-colors"
+      },
+      {
+        "label": "Style",
+        "to": "live-style"
+      }
+    ]
+  },
+  {
+    "id": "live-style",
+    "title": "Live alerts",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "live-style-3-0",
+            "kind": "dropdownRow",
+            "label": "Glass style",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Liquid Glass (New engine)"
+              },
+              {
+                "label": "Soft Light"
+              }
+            ],
+            "selected": 1
+          },
+          {
+            "id": "live-style-3-1",
+            "kind": "sliderRow",
+            "label": "Blur radius",
+            "value": 52,
+            "end": "52%"
+          },
+          {
+            "id": "live-style-3-2",
+            "kind": "sliderRow",
+            "label": "Backdrop blur sharpness",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Glass optics",
+        "items": [
+          {
+            "id": "live-style-ui_glass_dispersion",
+            "kind": "sliderRow",
+            "label": "Edge dispersion",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "live-style-ui_glass_opacity",
+            "kind": "sliderRow",
+            "label": "Tint opacity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "live-style-ui_glass_glow",
+            "kind": "sliderRow",
+            "label": "Bottom transparency",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "live-style-ui_liquid_distortion",
+            "kind": "sliderRow",
+            "label": "Refraction strength",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "live-style-ui_glass_corner",
+            "kind": "sliderRow",
+            "label": "Corner radius",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "live-style-ui_glass_rim",
+            "kind": "sliderRow",
+            "label": "Glass edge",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "live-style-ui_liquid_width",
+            "kind": "sliderRow",
+            "label": "Refraction edge width",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 2,
+    "tabs": [
+      {
+        "label": "General",
+        "to": "live"
+      },
+      {
+        "label": "Colors",
+        "to": "live-colors"
+      },
+      {
+        "label": "Style",
+        "to": "live-style"
+      }
+    ]
+  },
+  {
+    "id": "volume",
+    "title": "Volume panel glass",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "volume-3-0",
+            "kind": "switchRow",
+            "label": "Enable this section",
+            "checked": true
+          },
+          {
+            "id": "volume-3-1",
+            "kind": "switchRow",
+            "label": "Edge highlight",
+            "checked": true
+          }
+        ]
+      },
+      {
+        "caption": "Section settings",
+        "items": [
+          {
+            "id": "volume-ui_volume_glass",
+            "kind": "switchRow",
+            "label": "Volume panel",
+            "checked": true
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "volume-4-0",
+            "kind": "arrowRow",
+            "label": "Your settings",
+            "to": "presets"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "volume-ui_restart_menu",
+            "kind": "arrowRow",
+            "label": "Restart options",
+            "to": "restarts"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 0,
+    "tabs": [
+      {
+        "label": "General",
+        "to": "volume"
+      },
+      {
+        "label": "Colors",
+        "to": "volume-colors"
+      },
+      {
+        "label": "Style",
+        "to": "volume-style"
+      }
+    ]
+  },
+  {
+    "id": "volume-colors",
+    "title": "Volume panel glass",
+    "sections": [
+      {
+        "caption": "Tone and color",
+        "items": [
+          {
+            "id": "volume-colors-4-0",
+            "kind": "sliderRow",
+            "label": "Saturation",
+            "value": 65,
+            "end": "65%"
+          },
+          {
+            "id": "volume-colors-4-1",
+            "kind": "sliderRow",
+            "label": "Blur brightness",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Material & color",
+        "items": [
+          {
+            "id": "volume-colors-ui_background_color",
+            "kind": "switchRow",
+            "label": "Background color",
+            "checked": false
+          },
+          {
+            "id": "volume-colors-ui_coloring_wallpaper",
+            "kind": "switchRow",
+            "label": "Use wallpaper colors",
+            "checked": false
+          },
+          {
+            "id": "volume-colors-ui_plate_opacity",
+            "kind": "sliderRow",
+            "label": "Background opacity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "volume-colors-ui_tint_transparency",
+            "kind": "sliderRow",
+            "label": "Tint transparency",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "volume-colors-ui_tint_lightness",
+            "kind": "sliderRow",
+            "label": "Tint lightness",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "volume-colors-ui_hue",
+            "kind": "sliderRow",
+            "label": "Hue",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 1,
+    "tabs": [
+      {
+        "label": "General",
+        "to": "volume"
+      },
+      {
+        "label": "Colors",
+        "to": "volume-colors"
+      },
+      {
+        "label": "Style",
+        "to": "volume-style"
+      }
+    ]
+  },
+  {
+    "id": "volume-style",
+    "title": "Volume panel glass",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "volume-style-3-0",
+            "kind": "dropdownRow",
+            "label": "Glass style",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Liquid Glass (New engine)"
+              },
+              {
+                "label": "Soft Light"
+              }
+            ],
+            "selected": 1
+          },
+          {
+            "id": "volume-style-3-1",
+            "kind": "sliderRow",
+            "label": "Blur radius",
+            "value": 52,
+            "end": "52%"
+          },
+          {
+            "id": "volume-style-3-2",
+            "kind": "sliderRow",
+            "label": "Backdrop blur sharpness",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Glass optics",
+        "items": [
+          {
+            "id": "volume-style-ui_glass_dispersion",
+            "kind": "sliderRow",
+            "label": "Edge dispersion",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "volume-style-ui_glass_opacity",
+            "kind": "sliderRow",
+            "label": "Tint opacity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "volume-style-ui_glass_glow",
+            "kind": "sliderRow",
+            "label": "Bottom transparency",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "volume-style-ui_liquid_distortion",
+            "kind": "sliderRow",
+            "label": "Refraction strength",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "volume-style-ui_glass_corner",
+            "kind": "sliderRow",
+            "label": "Corner radius",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "volume-style-ui_glass_rim",
+            "kind": "sliderRow",
+            "label": "Glass edge",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "volume-style-ui_liquid_width",
+            "kind": "sliderRow",
+            "label": "Refraction edge width",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 2,
+    "tabs": [
+      {
+        "label": "General",
+        "to": "volume"
+      },
+      {
+        "label": "Colors",
+        "to": "volume-colors"
+      },
+      {
+        "label": "Style",
+        "to": "volume-style"
+      }
+    ]
+  },
+  {
+    "id": "lock",
+    "title": "Lock screen",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "lock-3-0",
+            "kind": "switchRow",
+            "label": "Enable this section",
+            "checked": true
+          },
+          {
+            "id": "lock-3-1",
+            "kind": "switchRow",
+            "label": "Soft-light glass for lock screen notifications",
+            "checked": true
+          }
+        ]
+      },
+      {
+        "caption": "Section settings",
+        "items": [
+          {
+            "id": "lock-lock_unlock_animation",
+            "kind": "switchRow",
+            "label": "Unlock animation",
+            "checked": false
+          },
+          {
+            "id": "lock-lock_aod_blur",
+            "kind": "switchRow",
+            "label": "Fullscreen AOD wallpaper blur",
+            "checked": true
+          },
+          {
+            "id": "lock-lock_glass_clear_bouncer",
+            "kind": "switchRow",
+            "label": "Keep wallpaper sharp during password entry",
+            "checked": true
+          },
+          {
+            "id": "lock-ui_lock_setup",
+            "kind": "basicRow",
+            "label": "System UI",
+            "end": "—"
+          }
+        ]
+      },
+      {
+        "caption": "Clock digits",
+        "items": [
+          {
+            "id": "lock-Стекло · Цифры часов",
+            "kind": "switchRow",
+            "label": "Glass · Clock digits",
+            "checked": false
+          },
+          {
+            "id": "lock-Непрозрачность · Цифры часов",
+            "kind": "sliderRow",
+            "label": "Opacity · Clock digits",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Lock screen notifications",
+        "items": [
+          {
+            "id": "lock-Стекло · Уведомления на экране блокировки",
+            "kind": "switchRow",
+            "label": "Glass · Lock screen notifications",
+            "checked": false
+          },
+          {
+            "id": "lock-Непрозрачность · Уведомления на экране блокировки",
+            "kind": "sliderRow",
+            "label": "Opacity · Lock screen notifications",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Notification count capsule",
+        "items": [
+          {
+            "id": "lock-Стекло · Капсула счётчика уведомлений",
+            "kind": "switchRow",
+            "label": "Glass · Notification counter capsule",
+            "checked": false
+          },
+          {
+            "id": "lock-Непрозрачность · Капсула счётчика уведомлений",
+            "kind": "sliderRow",
+            "label": "Opacity · Notification counter capsule",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "PIN keypad",
+        "items": [
+          {
+            "id": "lock-Стекло · Кнопки ввода PIN",
+            "kind": "switchRow",
+            "label": "Glass · PIN keypad buttons",
+            "checked": false
+          },
+          {
+            "id": "lock-Непрозрачность · Кнопки ввода PIN",
+            "kind": "sliderRow",
+            "label": "Opacity · PIN keypad buttons",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Bottom shortcuts",
+        "items": [
+          {
+            "id": "lock-Стекло · Нижние ярлыки",
+            "kind": "switchRow",
+            "label": "Glass · Bottom shortcuts",
+            "checked": false
+          },
+          {
+            "id": "lock-Непрозрачность · Нижние ярлыки",
+            "kind": "sliderRow",
+            "label": "Opacity · Bottom shortcuts",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Lock screen widgets",
+        "items": [
+          {
+            "id": "lock-Стекло · Виджеты экрана блокировки",
+            "kind": "switchRow",
+            "label": "Glass · Lock screen widgets",
+            "checked": false
+          },
+          {
+            "id": "lock-Непрозрачность · Виджеты экрана блокировки",
+            "kind": "sliderRow",
+            "label": "Opacity · Lock screen widgets",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Soft Light",
+        "items": [
+          {
+            "id": "lock-soft_glass_blur",
+            "kind": "sliderRow",
+            "label": "Blur spread",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-soft_glass_strength",
+            "kind": "sliderRow",
+            "label": "Effect strength",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-soft_glass_response",
+            "kind": "sliderRow",
+            "label": "Tilt sensitivity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-soft_glass_width",
+            "kind": "sliderRow",
+            "label": "Refraction edge width",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "lock-4-0",
+            "kind": "arrowRow",
+            "label": "Your settings",
+            "to": "presets"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "lock-ui_restart_menu",
+            "kind": "arrowRow",
+            "label": "Restart options",
+            "to": "restarts"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 0,
+    "tabs": [
+      {
+        "label": "General",
+        "to": "lock"
+      },
+      {
+        "label": "Colors",
+        "to": "lock-colors"
+      },
+      {
+        "label": "Style",
+        "to": "lock-style"
+      }
+    ]
+  },
+  {
+    "id": "lock-colors",
+    "title": "Lock screen",
+    "sections": [
+      {
+        "caption": "Tone and color",
+        "items": [
+          {
+            "id": "lock-colors-4-0",
+            "kind": "sliderRow",
+            "label": "Saturation",
+            "value": 65,
+            "end": "65%"
+          },
+          {
+            "id": "lock-colors-4-1",
+            "kind": "sliderRow",
+            "label": "Blur brightness",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Material & color",
+        "items": [
+          {
+            "id": "lock-colors-ui_background_color",
+            "kind": "switchRow",
+            "label": "Background color",
+            "checked": false
+          },
+          {
+            "id": "lock-colors-ui_coloring_wallpaper",
+            "kind": "switchRow",
+            "label": "Use wallpaper colors",
+            "checked": false
+          },
+          {
+            "id": "lock-colors-ui_plate_opacity",
+            "kind": "sliderRow",
+            "label": "Background opacity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-colors-ui_tint_transparency",
+            "kind": "sliderRow",
+            "label": "Tint transparency",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-colors-ui_tint_lightness",
+            "kind": "sliderRow",
+            "label": "Tint lightness",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-colors-ui_hue",
+            "kind": "sliderRow",
+            "label": "Hue",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Clock digits",
+        "items": [
+          {
+            "id": "lock-colors-Насыщенность · Цифры часов",
+            "kind": "sliderRow",
+            "label": "Saturation · Clock digits",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-colors-Цвет · Цифры часов",
+            "kind": "sliderRow",
+            "label": "Color · Clock digits",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Lock screen notifications",
+        "items": [
+          {
+            "id": "lock-colors-Насыщенность · Уведомления на экране блокировки",
+            "kind": "sliderRow",
+            "label": "Saturation · Lock screen notifications",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-colors-Цвет · Уведомления на экране блокировки",
+            "kind": "sliderRow",
+            "label": "Color · Lock screen notifications",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Notification count capsule",
+        "items": [
+          {
+            "id": "lock-colors-Насыщенность · Капсула счётчика уведомлений",
+            "kind": "sliderRow",
+            "label": "Saturation · Notification counter capsule",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-colors-Цвет · Капсула счётчика уведомлений",
+            "kind": "sliderRow",
+            "label": "Color · Notification counter capsule",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "PIN keypad",
+        "items": [
+          {
+            "id": "lock-colors-Насыщенность · Кнопки ввода PIN",
+            "kind": "sliderRow",
+            "label": "Saturation · PIN keypad buttons",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-colors-Цвет · Кнопки ввода PIN",
+            "kind": "sliderRow",
+            "label": "Color · PIN keypad buttons",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Bottom shortcuts",
+        "items": [
+          {
+            "id": "lock-colors-Насыщенность · Нижние ярлыки",
+            "kind": "sliderRow",
+            "label": "Saturation · Bottom shortcuts",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-colors-Цвет · Нижние ярлыки",
+            "kind": "sliderRow",
+            "label": "Color · Bottom shortcuts",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Lock screen widgets",
+        "items": [
+          {
+            "id": "lock-colors-Насыщенность · Виджеты экрана блокировки",
+            "kind": "sliderRow",
+            "label": "Saturation · Lock screen widgets",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-colors-Цвет · Виджеты экрана блокировки",
+            "kind": "sliderRow",
+            "label": "Color · Lock screen widgets",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 1,
+    "tabs": [
+      {
+        "label": "General",
+        "to": "lock"
+      },
+      {
+        "label": "Colors",
+        "to": "lock-colors"
+      },
+      {
+        "label": "Style",
+        "to": "lock-style"
+      }
+    ]
+  },
+  {
+    "id": "lock-style",
+    "title": "Lock screen",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "lock-style-3-0",
+            "kind": "dropdownRow",
+            "label": "Glass style",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Liquid Glass (New engine)"
+              },
+              {
+                "label": "Soft Light"
+              }
+            ],
+            "selected": 1
+          },
+          {
+            "id": "lock-style-3-1",
+            "kind": "sliderRow",
+            "label": "Blur radius",
+            "value": 52,
+            "end": "52%"
+          },
+          {
+            "id": "lock-style-3-2",
+            "kind": "sliderRow",
+            "label": "Backdrop blur sharpness",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Glass optics",
+        "items": [
+          {
+            "id": "lock-style-ui_glass_dispersion",
+            "kind": "sliderRow",
+            "label": "Edge dispersion",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-style-ui_glass_opacity",
+            "kind": "sliderRow",
+            "label": "Tint opacity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-style-ui_glass_glow",
+            "kind": "sliderRow",
+            "label": "Bottom transparency",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-style-ui_liquid_distortion",
+            "kind": "sliderRow",
+            "label": "Refraction strength",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-style-ui_glass_corner",
+            "kind": "sliderRow",
+            "label": "Corner radius",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-style-ui_glass_rim",
+            "kind": "sliderRow",
+            "label": "Glass edge",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-style-ui_liquid_width",
+            "kind": "sliderRow",
+            "label": "Refraction edge width",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Clock digits",
+        "items": [
+          {
+            "id": "lock-style-Материал · Цифры часов",
+            "kind": "dropdownRow",
+            "label": "Material · Clock digits",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Liquid Glass (New engine)"
+              },
+              {
+                "label": "Soft Light"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "lock-style-Размытие · Цифры часов",
+            "kind": "sliderRow",
+            "label": "Blur · Clock digits",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Lock screen notifications",
+        "items": [
+          {
+            "id": "lock-style-Материал · Уведомления на экране блокировки",
+            "kind": "dropdownRow",
+            "label": "Material · Lock screen notifications",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Liquid Glass (New engine)"
+              },
+              {
+                "label": "Soft Light"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "lock-style-Размытие · Уведомления на экране блокировки",
+            "kind": "sliderRow",
+            "label": "Blur · Lock screen notifications",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Notification count capsule",
+        "items": [
+          {
+            "id": "lock-style-Материал · Капсула счётчика уведомлений",
+            "kind": "dropdownRow",
+            "label": "Material · Notification counter capsule",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Liquid Glass (New engine)"
+              },
+              {
+                "label": "Soft Light"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "lock-style-Размытие · Капсула счётчика уведомлений",
+            "kind": "sliderRow",
+            "label": "Blur · Notification counter capsule",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "PIN keypad",
+        "items": [
+          {
+            "id": "lock-style-Материал · Кнопки ввода PIN",
+            "kind": "dropdownRow",
+            "label": "Material · PIN keypad buttons",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Liquid Glass (New engine)"
+              },
+              {
+                "label": "Soft Light"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "lock-style-Размытие · Кнопки ввода PIN",
+            "kind": "sliderRow",
+            "label": "Blur · PIN keypad buttons",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Bottom shortcuts",
+        "items": [
+          {
+            "id": "lock-style-Материал · Нижние ярлыки",
+            "kind": "dropdownRow",
+            "label": "Material · Bottom shortcuts",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Liquid Glass (New engine)"
+              },
+              {
+                "label": "Soft Light"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "lock-style-Размытие · Нижние ярлыки",
+            "kind": "sliderRow",
+            "label": "Blur · Bottom shortcuts",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Lock screen widgets",
+        "items": [
+          {
+            "id": "lock-style-Материал · Виджеты экрана блокировки",
+            "kind": "dropdownRow",
+            "label": "Material · Lock screen widgets",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Liquid Glass (New engine)"
+              },
+              {
+                "label": "Soft Light"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "lock-style-Размытие · Виджеты экрана блокировки",
+            "kind": "sliderRow",
+            "label": "Blur · Lock screen widgets",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 2,
+    "tabs": [
+      {
+        "label": "General",
+        "to": "lock"
+      },
+      {
+        "label": "Colors",
+        "to": "lock-colors"
+      },
+      {
+        "label": "Style",
+        "to": "lock-style"
+      }
+    ]
+  },
+  {
+    "id": "glass",
+    "title": "Shared glass",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "glass-ui_section_enabled",
+            "kind": "switchRow",
+            "label": "Enable this section",
+            "checked": false
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "glass-3-1",
+            "kind": "dropdownRow",
+            "label": "Glass style",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Liquid Glass (New engine)"
+              },
+              {
+                "label": "Soft Light"
+              }
+            ],
+            "selected": 1
+          },
+          {
+            "id": "glass-3-0",
+            "kind": "switchRow",
+            "label": "Use shared glass settings",
+            "checked": true
+          }
+        ]
+      },
+      {
+        "caption": "Section settings",
+        "items": [
+          {
+            "id": "glass-soft_glass_width",
+            "kind": "sliderRow",
+            "label": "Refraction edge width",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "glass-4-0",
+            "kind": "arrowRow",
+            "label": "Your settings",
+            "to": "presets"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "glass-ui_restart_menu",
+            "kind": "arrowRow",
+            "label": "Restart options",
+            "to": "restarts"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 0,
+    "tabs": [
+      {
+        "label": "General",
+        "to": "glass"
+      },
+      {
+        "label": "Colors",
+        "to": "glass-colors"
+      },
+      {
+        "label": "Style",
+        "to": "glass-style"
+      }
+    ]
+  },
+  {
+    "id": "glass-colors",
+    "title": "Shared glass",
+    "sections": [
+      {
+        "caption": "Tone and color",
+        "items": [
+          {
+            "id": "glass-colors-4-0",
+            "kind": "sliderRow",
+            "label": "Saturation",
+            "value": 65,
+            "end": "65%"
+          },
+          {
+            "id": "glass-colors-4-1",
+            "kind": "sliderRow",
+            "label": "Blur brightness",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Material & color",
+        "items": [
+          {
+            "id": "glass-colors-ui_background_color",
+            "kind": "switchRow",
+            "label": "Background color",
+            "checked": false
+          },
+          {
+            "id": "glass-colors-ui_coloring_wallpaper",
+            "kind": "switchRow",
+            "label": "Use wallpaper colors",
+            "checked": false
+          },
+          {
+            "id": "glass-colors-ui_plate_opacity",
+            "kind": "sliderRow",
+            "label": "Background opacity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "glass-colors-ui_tint_transparency",
+            "kind": "sliderRow",
+            "label": "Tint transparency",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "glass-colors-ui_tint_lightness",
+            "kind": "sliderRow",
+            "label": "Tint lightness",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "glass-colors-ui_hue",
+            "kind": "sliderRow",
+            "label": "Hue",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 1,
+    "tabs": [
+      {
+        "label": "General",
+        "to": "glass"
+      },
+      {
+        "label": "Colors",
+        "to": "glass-colors"
+      },
+      {
+        "label": "Style",
+        "to": "glass-style"
+      }
+    ]
+  },
+  {
+    "id": "glass-style",
+    "title": "Shared glass",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "glass-style-3-0",
+            "kind": "dropdownRow",
+            "label": "Glass style",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Liquid Glass (New engine)"
+              },
+              {
+                "label": "Soft Light"
+              }
+            ],
+            "selected": 1
+          },
+          {
+            "id": "glass-style-3-1",
+            "kind": "sliderRow",
+            "label": "Blur radius",
+            "value": 52,
+            "end": "52%"
+          },
+          {
+            "id": "glass-style-3-2",
+            "kind": "sliderRow",
+            "label": "Backdrop blur sharpness",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Glass optics",
+        "items": [
+          {
+            "id": "glass-style-ui_glass_dispersion",
+            "kind": "sliderRow",
+            "label": "Edge dispersion",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "glass-style-ui_glass_opacity",
+            "kind": "sliderRow",
+            "label": "Tint opacity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "glass-style-ui_glass_glow",
+            "kind": "sliderRow",
+            "label": "Bottom transparency",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "glass-style-ui_liquid_distortion",
+            "kind": "sliderRow",
+            "label": "Refraction strength",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "glass-style-ui_glass_corner",
+            "kind": "sliderRow",
+            "label": "Corner radius",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "glass-style-ui_glass_rim",
+            "kind": "sliderRow",
+            "label": "Glass edge",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "glass-style-ui_liquid_width",
+            "kind": "sliderRow",
+            "label": "Refraction edge width",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 2,
+    "tabs": [
+      {
+        "label": "General",
+        "to": "glass"
+      },
+      {
+        "label": "Colors",
+        "to": "glass-colors"
+      },
+      {
+        "label": "Style",
+        "to": "glass-style"
+      }
+    ]
+  },
+  {
+    "id": "shade",
+    "title": "Control Center",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "shade-3-0",
+            "kind": "switchRow",
+            "label": "Enable glass",
+            "checked": true
+          },
+          {
+            "id": "shade-3-1",
+            "kind": "dropdownRow",
+            "label": "Glass style",
+            "end": "Soft Light",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Liquid Glass (New engine)"
+              },
+              {
+                "label": "Soft Light"
+              }
+            ],
+            "selected": 3
+          }
+        ]
+      },
+      {
+        "caption": "Soft-light glass",
+        "items": [
+          {
+            "id": "shade-5-2",
+            "kind": "switchRow",
+            "label": "Tilt-sensitive highlights",
+            "checked": false
+          },
+          {
+            "id": "shade-5-1",
+            "kind": "sliderRow",
+            "label": "Blur spread",
+            "value": 62,
+            "end": "62%"
+          },
+          {
+            "id": "shade-5-0",
+            "kind": "sliderRow",
+            "label": "Effect strength",
+            "value": 55,
+            "end": "55%"
+          }
+        ]
+      },
+      {
+        "caption": "Blur Control Center background",
+        "items": [
+          {
+            "id": "shade-7-0",
+            "kind": "switchRow",
+            "label": "Adjust ColorOS blur radius",
+            "checked": true
+          },
+          {
+            "id": "shade-7-1",
+            "kind": "sliderRow",
+            "label": "Backdrop darkening",
+            "value": 30,
+            "end": "30%"
+          }
+        ]
+      },
+      {
+        "caption": "Soft Light",
+        "items": [
+          {
+            "id": "shade-soft_glass_response",
+            "kind": "sliderRow",
+            "label": "Tilt sensitivity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-soft_glass_width",
+            "kind": "sliderRow",
+            "label": "Refraction edge width",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Tiles",
+        "items": [
+          {
+            "id": "shade-shade_glass_component",
+            "kind": "dropdownRow",
+            "label": "Component",
+            "tabs": [
+              {
+                "label": "Large tiles"
+              },
+              {
+                "label": "Circular toggles"
+              },
+              {
+                "label": "Other tiles"
+              },
+              {
+                "label": "Music player"
+              },
+              {
+                "label": "Brightness slider"
+              },
+              {
+                "label": "Volume slider"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "shade-shade_glass_native_tile_blur",
+            "kind": "switchRow",
+            "label": "Native tile blur",
+            "checked": false
+          },
+          {
+            "id": "shade-flexible_grid_title",
+            "kind": "arrowRow",
+            "label": "Flexible grid",
+            "to": "flex-grid",
+            "icon": "Tune"
+          }
+        ]
+      },
+      {
+        "caption": "Material",
+        "items": [
+          {
+            "id": "shade-shade_glass_mode",
+            "kind": "dropdownRow",
+            "label": "Component material",
+            "tabs": [
+              {
+                "label": "Inherit from panel"
+              },
+              {
+                "label": "System appearance"
+              },
+              {
+                "label": "Override"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "shade-shade_glass_live",
+            "kind": "switchRow",
+            "label": "Update backdrop in real time",
+            "checked": false
+          },
+          {
+            "id": "shade-shade_glass_economy",
+            "kind": "switchRow",
+            "label": "Reduce capture rate and resolution",
+            "checked": false
+          },
+          {
+            "id": "shade-shade_glass_120fps",
+            "kind": "switchRow",
+            "label": "Glass at up to 120 FPS",
+            "checked": false
+          },
+          {
+            "id": "shade-shade_glass_auto_theme",
+            "kind": "switchRow",
+            "label": "Match system theme",
+            "checked": false
+          },
+          {
+            "id": "shade-shade_glass_outer_shadow",
+            "kind": "sliderRow",
+            "label": "Outer shadow",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_reflection",
+            "kind": "sliderRow",
+            "label": "Internal reflections",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_inner_shadow",
+            "kind": "sliderRow",
+            "label": "Inner shadow",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_depth",
+            "kind": "sliderRow",
+            "label": "Surface depth",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_dispersion_strength",
+            "kind": "sliderRow",
+            "label": "Aberration intensity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_edge",
+            "kind": "sliderRow",
+            "label": "Edge distortion",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_contrast",
+            "kind": "sliderRow",
+            "label": "Contrast",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_saturation",
+            "kind": "sliderRow",
+            "label": "Saturation",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_highlight_opacity",
+            "kind": "sliderRow",
+            "label": "Highlight opacity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_opacity",
+            "kind": "sliderRow",
+            "label": "Glass opacity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_rim",
+            "kind": "sliderRow",
+            "label": "Edge lighting",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_blur_opacity",
+            "kind": "sliderRow",
+            "label": "Blur transparency",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_radius",
+            "kind": "sliderRow",
+            "label": "Blur radius",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_corner",
+            "kind": "sliderRow",
+            "label": "Corner radius",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_strength",
+            "kind": "sliderRow",
+            "label": "Refraction strength",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_highlight_width",
+            "kind": "sliderRow",
+            "label": "Edge width",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_outline_width",
+            "kind": "sliderRow",
+            "label": "Outline width",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_highlight_brightness",
+            "kind": "sliderRow",
+            "label": "Rim highlight",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_brightness",
+            "kind": "sliderRow",
+            "label": "Glass backdrop brightness",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "shade-ui_restart_menu",
+            "kind": "arrowRow",
+            "label": "Restart options",
+            "to": "restarts"
+          },
+          {
+            "id": "shade-shade_glass_reset",
+            "kind": "button",
+            "label": "Reset this panel"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 0,
+    "tabs": [
+      {
+        "label": "Control Center",
+        "to": "shade"
+      },
+      {
+        "label": "Notification Center",
+        "to": "notifications"
+      }
+    ]
+  },
+  {
+    "id": "notifications",
+    "title": "Notification Center",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "notifications-3-0",
+            "kind": "switchRow",
+            "label": "Enable glass",
+            "checked": true
+          },
+          {
+            "id": "notifications-3-1",
+            "kind": "dropdownRow",
+            "label": "Glass style",
+            "end": "Soft Light",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Liquid Glass (New engine)"
+              },
+              {
+                "label": "Soft Light"
+              }
+            ],
+            "selected": 3
+          }
+        ]
+      },
+      {
+        "caption": "Soft-light glass",
+        "items": [
+          {
+            "id": "notifications-5-2",
+            "kind": "switchRow",
+            "label": "Tilt-sensitive highlights",
+            "checked": false
+          },
+          {
+            "id": "notifications-5-1",
+            "kind": "sliderRow",
+            "label": "Blur spread",
+            "value": 62,
+            "end": "62%"
+          },
+          {
+            "id": "notifications-5-0",
+            "kind": "sliderRow",
+            "label": "Effect strength",
+            "value": 55,
+            "end": "55%"
+          }
+        ]
+      },
+      {
+        "caption": "Soft Light",
+        "items": [
+          {
+            "id": "notifications-soft_glass_response",
+            "kind": "sliderRow",
+            "label": "Tilt sensitivity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-soft_glass_width",
+            "kind": "sliderRow",
+            "label": "Refraction edge width",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Notifications",
+        "items": [
+          {
+            "id": "notifications-shade_glass_component",
+            "kind": "dropdownRow",
+            "label": "Component",
+            "tabs": [
+              {
+                "label": "Compact notifications"
+              },
+              {
+                "label": "Expanded notifications"
+              },
+              {
+                "label": "Grouped notifications"
+              },
+              {
+                "label": "Notification actions"
+              },
+              {
+                "label": "Clear all button"
+              }
+            ],
+            "selected": 0
+          }
+        ]
+      },
+      {
+        "caption": "Material",
+        "items": [
+          {
+            "id": "notifications-shade_glass_mode",
+            "kind": "dropdownRow",
+            "label": "Component material",
+            "tabs": [
+              {
+                "label": "Inherit from panel"
+              },
+              {
+                "label": "System appearance"
+              },
+              {
+                "label": "Override"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "notifications-shade_glass_live",
+            "kind": "switchRow",
+            "label": "Update backdrop in real time",
+            "checked": false
+          },
+          {
+            "id": "notifications-shade_glass_economy",
+            "kind": "switchRow",
+            "label": "Reduce capture rate and resolution",
+            "checked": false
+          },
+          {
+            "id": "notifications-shade_glass_120fps",
+            "kind": "switchRow",
+            "label": "Glass at up to 120 FPS",
+            "checked": false
+          },
+          {
+            "id": "notifications-shade_glass_auto_theme",
+            "kind": "switchRow",
+            "label": "Match system theme",
+            "checked": false
+          },
+          {
+            "id": "notifications-shade_glass_outer_shadow",
+            "kind": "sliderRow",
+            "label": "Outer shadow",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_reflection",
+            "kind": "sliderRow",
+            "label": "Internal reflections",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_inner_shadow",
+            "kind": "sliderRow",
+            "label": "Inner shadow",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_depth",
+            "kind": "sliderRow",
+            "label": "Surface depth",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_dispersion_strength",
+            "kind": "sliderRow",
+            "label": "Aberration intensity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_edge",
+            "kind": "sliderRow",
+            "label": "Edge distortion",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_contrast",
+            "kind": "sliderRow",
+            "label": "Contrast",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_saturation",
+            "kind": "sliderRow",
+            "label": "Saturation",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_highlight_opacity",
+            "kind": "sliderRow",
+            "label": "Highlight opacity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_opacity",
+            "kind": "sliderRow",
+            "label": "Glass opacity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_rim",
+            "kind": "sliderRow",
+            "label": "Edge lighting",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_blur_opacity",
+            "kind": "sliderRow",
+            "label": "Blur transparency",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_radius",
+            "kind": "sliderRow",
+            "label": "Blur radius",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_corner",
+            "kind": "sliderRow",
+            "label": "Corner radius",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_strength",
+            "kind": "sliderRow",
+            "label": "Refraction strength",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_highlight_width",
+            "kind": "sliderRow",
+            "label": "Edge width",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_outline_width",
+            "kind": "sliderRow",
+            "label": "Outline width",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_highlight_brightness",
+            "kind": "sliderRow",
+            "label": "Rim highlight",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_brightness",
+            "kind": "sliderRow",
+            "label": "Glass backdrop brightness",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "notifications-ui_restart_menu",
+            "kind": "arrowRow",
+            "label": "Restart options",
+            "to": "restarts"
+          },
+          {
+            "id": "notifications-shade_glass_reset",
+            "kind": "button",
+            "label": "Reset this panel"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 1,
+    "tabs": [
+      {
+        "label": "Control Center",
+        "to": "shade"
+      },
+      {
+        "label": "Notification Center",
+        "to": "notifications"
+      }
+    ]
+  },
+  {
+    "id": "sidebar",
+    "title": "Smart Sidebar",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "sidebar-2-0",
+            "kind": "switchRow",
+            "label": "Enable glass",
+            "checked": true
+          },
+          {
+            "id": "sidebar-2-2",
+            "kind": "sliderRow",
+            "label": "Blur spread",
+            "value": 62,
+            "end": "62%"
+          },
+          {
+            "id": "sidebar-2-1",
+            "kind": "sliderRow",
+            "label": "Effect strength",
+            "value": 55,
+            "end": "55%"
+          },
+          {
+            "id": "sidebar-2-3",
+            "kind": "arrowRow",
+            "label": "Restart Smart Sidebar"
+          }
+        ]
+      },
+      {
+        "caption": "Soft Light",
+        "items": [
+          {
+            "id": "sidebar-soft_glass_response",
+            "kind": "sliderRow",
+            "label": "Tilt sensitivity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "sidebar-soft_glass_width",
+            "kind": "sliderRow",
+            "label": "Refraction edge width",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "light",
+    "title": "Light and optics",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "light-2-2",
+            "kind": "sliderRow",
+            "label": "Highlight length",
+            "value": 44,
+            "end": "44%"
+          },
+          {
+            "id": "light-2-1",
+            "kind": "sliderRow",
+            "label": "Edge softness",
+            "value": 55,
+            "end": "55%"
+          },
+          {
+            "id": "light-2-0",
+            "kind": "sliderRow",
+            "label": "Light direction",
+            "value": 25,
+            "end": "90°"
+          }
+        ]
+      },
+      {
+        "caption": "Highlight & outline",
+        "items": [
+          {
+            "id": "light-ui_dark_contour_strength",
+            "kind": "switchRow",
+            "label": "Contour opacity",
+            "checked": false
+          },
+          {
+            "id": "light-ui_logo_outline",
+            "kind": "switchRow",
+            "label": "Logo outline",
+            "checked": true
+          },
+          {
+            "id": "light-edge_strength",
+            "kind": "switchRow",
+            "label": "Strength",
+            "checked": true
+          },
+          {
+            "id": "light-ui_logo_outline_opacity",
+            "kind": "sliderRow",
+            "label": "Outline opacity",
+            "value": 100,
+            "end": "100%"
+          },
+          {
+            "id": "light-ui_logo_outline_width",
+            "kind": "sliderRow",
+            "label": "Outline thickness",
+            "value": 16,
+            "end": "16%"
+          },
+          {
+            "id": "light-ui_logo_outline_brightness",
+            "kind": "sliderRow",
+            "label": "Outline brightness",
+            "value": 90,
+            "end": "90%"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "performance",
+    "title": "Performance",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "performance-2-0",
+            "kind": "dropdownRow",
+            "label": "Performance",
+            "tabs": [
+              {
+                "label": "Auto"
+              },
+              {
+                "label": "Balanced"
+              },
+              {
+                "label": "Economy"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "performance-2-2",
+            "kind": "switchRow",
+            "label": "Lightweight glass in the app drawer",
+            "checked": false
+          },
+          {
+            "id": "performance-2-1",
+            "kind": "sliderRow",
+            "label": "Backdrop resolution",
+            "value": 60,
+            "end": "60%"
+          }
+        ]
+      },
+      {
+        "caption": "Performance settings",
+        "items": [
+          {
+            "id": "performance-ui_transition_live_glass",
+            "kind": "switchRow",
+            "label": "Live icon glass during transitions",
+            "checked": false
+          },
+          {
+            "id": "performance-ui_ltpo_idle",
+            "kind": "switchRow",
+            "label": "LTPO idle optimization",
+            "checked": true
+          },
+          {
+            "id": "performance-ui_165hz_pacing",
+            "kind": "switchRow",
+            "label": "Frame pacing for 165 Hz",
+            "checked": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "motion",
+    "title": "iOS animations",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "motion-2-0",
+            "kind": "switchRow",
+            "label": "App transitions",
+            "checked": true
+          },
+          {
+            "id": "motion-2-2",
+            "kind": "switchRow",
+            "label": "Blur desktop during app transitions",
+            "checked": true
+          },
+          {
+            "id": "motion-2-1",
+            "kind": "switchRow",
+            "label": "Genie effect",
+            "checked": false
+          }
+        ]
+      },
+      {
+        "caption": "Spring motion",
+        "items": [
+          {
+            "id": "motion-4-0",
+            "kind": "sliderRow",
+            "label": "Tilt spring stiffness",
+            "value": 60
+          },
+          {
+            "id": "motion-4-1",
+            "kind": "sliderRow",
+            "label": "Tilt spring damping",
+            "value": 42
+          }
+        ]
+      },
+      {
+        "caption": "Open & close",
+        "items": [
+          {
+            "id": "motion-ui_ba31k_title",
+            "kind": "switchRow",
+            "label": "iOS animations",
+            "checked": true
+          },
+          {
+            "id": "motion-app_tilt_close",
+            "kind": "switchRow",
+            "label": "Closing apps",
+            "checked": true
+          },
+          {
+            "id": "motion-app_tilt_open",
+            "kind": "switchRow",
+            "label": "Opening apps",
+            "checked": true
+          },
+          {
+            "id": "motion-ui_genie_droplet",
+            "kind": "switchRow",
+            "label": "Droplet corners",
+            "checked": true
+          },
+          {
+            "id": "motion-ui_genie_trajectory",
+            "kind": "switchRow",
+            "label": "iOS window trajectory",
+            "checked": true
+          },
+          {
+            "id": "motion-ui_ba31k_duration",
+            "kind": "sliderRow",
+            "label": "Transition duration",
+            "value": 90,
+            "end": "90%"
+          },
+          {
+            "id": "motion-ui_ba31k_velocity",
+            "kind": "sliderRow",
+            "label": "Initial tilt velocity",
+            "value": 82,
+            "end": "82%"
+          },
+          {
+            "id": "motion-ui_ba31k_speed",
+            "kind": "sliderRow",
+            "label": "Overall speed of this engine",
+            "value": 70,
+            "end": "70%"
+          },
+          {
+            "id": "motion-ui_ba31k_bounce",
+            "kind": "sliderRow",
+            "label": "Home gesture bounce",
+            "value": 100,
+            "end": "100%"
+          },
+          {
+            "id": "motion-ui_ios_deformation_strength",
+            "kind": "sliderRow",
+            "label": "Deformation strength",
+            "value": 100,
+            "end": "200%"
+          },
+          {
+            "id": "motion-ui_ios_tilt_strength",
+            "kind": "sliderRow",
+            "label": "Tilt strength",
+            "value": 11,
+            "end": "11%"
+          },
+          {
+            "id": "motion-app_tilt_strength",
+            "kind": "sliderRow",
+            "label": "Effect strength",
+            "value": 11,
+            "end": "11%"
+          },
+          {
+            "id": "motion-ui_ba31k_droplet_strength",
+            "kind": "sliderRow",
+            "label": "Droplet strength",
+            "value": 100,
+            "end": "100%"
+          },
+          {
+            "id": "motion-ui_genie_close_speed",
+            "kind": "sliderRow",
+            "label": "Closing speed",
+            "value": 100,
+            "end": "120%"
+          },
+          {
+            "id": "motion-ui_genie_open_speed",
+            "kind": "sliderRow",
+            "label": "Opening speed",
+            "value": 100,
+            "end": "120%"
+          },
+          {
+            "id": "motion-ui_reset_section",
+            "kind": "button",
+            "label": "Reset this section"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "camera",
+    "title": "iOS Smooth Video Zoom",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "camera-2-0",
+            "kind": "switchRow",
+            "label": "Enable zoom smoothing",
+            "checked": true
+          },
+          {
+            "id": "camera-photo-anim",
+            "kind": "switchRow",
+            "label": "Photo-mode zoom animation",
+            "supporting": "Stock Photo-mode Bezier zoom physics for focal steps in Video mode",
+            "checked": false
+          },
+          {
+            "id": "camera-lens-crop",
+            "kind": "switchRow",
+            "label": "Seamless lens-switch crop",
+            "supporting": "Hides physical module switching jitter (0.6x / 1x / 3x) with Photo-mode framing crop and sensor pre-warm",
+            "checked": false
+          },
+          {
+            "id": "camera-2-2",
+            "kind": "sliderRow",
+            "label": "Zoom-out speed",
+            "value": 47
+          },
+          {
+            "id": "camera-2-1",
+            "kind": "sliderRow",
+            "label": "Zoom-in speed",
+            "value": 55
+          }
+        ]
+      },
+      {
+        "caption": "Controls",
+        "items": [
+          {
+            "id": "camera-4-2",
+            "kind": "switchRow",
+            "label": "Smooth preset zoom buttons",
+            "checked": false
+          },
+          {
+            "id": "camera-4-0",
+            "kind": "switchRow",
+            "label": "Smooth pinch-to-zoom",
+            "checked": true
+          },
+          {
+            "id": "camera-4-1",
+            "kind": "switchRow",
+            "label": "Smooth zoom slider",
+            "checked": true
+          }
+        ]
+      },
+      {
+        "caption": "Zoom curve",
+        "items": [
+          {
+            "id": "camera-camera_zoom_mode",
+            "kind": "dropdownRow",
+            "label": "Motion mode",
+            "tabs": [
+              {
+                "label": "Inertia"
+              },
+              {
+                "label": "Custom tuning"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "camera-camera_zoom_collect",
+            "kind": "switchRow",
+            "label": "Collect camera zoom metrics",
+            "checked": false
+          },
+          {
+            "id": "camera-camera_zoom_response",
+            "kind": "sliderRow",
+            "label": "Gesture response time",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "camera-camera_zoom_bezier_second",
+            "kind": "sliderRow",
+            "label": "Bézier second control",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "camera-camera_zoom_braking",
+            "kind": "sliderRow",
+            "label": "Braking",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "camera-camera_zoom_speed_max",
+            "kind": "sliderRow",
+            "label": "Speed limit",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "camera-camera_zoom_jerk",
+            "kind": "sliderRow",
+            "label": "Acceleration change limit",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "camera-camera_zoom_bezier_first",
+            "kind": "sliderRow",
+            "label": "Bézier first control",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "camera-camera_zoom_damping",
+            "kind": "sliderRow",
+            "label": "Smoothing",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "camera-camera_zoom_acceleration",
+            "kind": "sliderRow",
+            "label": "Acceleration",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "camera-camera_zoom_sensitivity",
+            "kind": "sliderRow",
+            "label": "Gesture sensitivity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "camera-camera_zoom_curve",
+            "kind": "basicRow",
+            "label": "Motion curve",
+            "end": "—"
+          },
+          {
+            "id": "camera-camera_zoom_preview",
+            "kind": "basicRow",
+            "label": "Calculated zoom trajectory",
+            "end": "—"
+          },
+          {
+            "id": "camera-camera_zoom_refresh",
+            "kind": "button",
+            "label": "Refresh diagnostics"
+          },
+          {
+            "id": "camera-restart",
+            "kind": "button",
+            "label": "Restart camera"
+          }
+        ]
+      },
+      {
+        "caption": "Diagnostics",
+        "items": [
+          {
+            "id": "camera-camera_zoom_state",
+            "kind": "basicRow",
+            "label": "Hook status",
+            "end": "Checking…"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "haptic",
+    "title": "Haptic Studio",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "haptic-2-0",
+            "kind": "card",
+            "label": "Haptic Studio"
+          }
+        ]
+      },
+      {
+        "caption": "Pattern",
+        "items": [
+          {
+            "id": "haptic-Режим",
+            "kind": "dropdownRow",
+            "label": "Mode",
+            "tabs": [
+              {
+                "label": "Manual"
+              },
+              {
+                "label": "From melody"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "haptic-Тип вибрации",
+            "kind": "dropdownRow",
+            "label": "Vibration type",
+            "tabs": [
+              {
+                "label": "Impulse"
+              },
+              {
+                "label": "Smooth transition"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "haptic-Длительность",
+            "kind": "sliderRow",
+            "label": "Duration",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "haptic-Интенсивность",
+            "kind": "sliderRow",
+            "label": "Intensity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "haptic-Тональность",
+            "kind": "sliderRow",
+            "label": "Tone",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "haptic-Название паттерна",
+            "kind": "inputRow",
+            "label": "Pattern name"
+          },
+          {
+            "id": "haptic-Добавить точку",
+            "kind": "button",
+            "label": "Add point"
+          },
+          {
+            "id": "haptic-Предпросмотр вибрации",
+            "kind": "button",
+            "label": "Haptic preview"
+          }
+        ]
+      },
+      {
+        "caption": "Melody generator",
+        "items": [
+          {
+            "id": "haptic-Плотность импульсов",
+            "kind": "sliderRow",
+            "label": "Impulse density",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "haptic-Чувствительность к мелодии",
+            "kind": "sliderRow",
+            "label": "Melody sensitivity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "haptic-Выбрать мелодию",
+            "kind": "button",
+            "label": "Choose melody"
+          },
+          {
+            "id": "haptic-Сгенерировать паттерн",
+            "kind": "button",
+            "label": "Generate pattern"
+          },
+          {
+            "id": "haptic-Сохранить паттерн",
+            "kind": "button",
+            "label": "Save pattern"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "restarts",
+    "title": "Restart options",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "restarts-ui_restart_launcher",
+            "kind": "button",
+            "label": "Restart launcher"
+          },
+          {
+            "id": "restarts-ui_restart_systemui",
+            "kind": "button",
+            "label": "Restart System UI"
+          },
+          {
+            "id": "restarts-soft_glass_sidebar_restart",
+            "kind": "button",
+            "label": "Restart Smart Sidebar"
+          },
+          {
+            "id": "restarts-camera",
+            "kind": "button",
+            "label": "Restart camera"
+          },
+          {
+            "id": "restarts-ui_soft_restart",
+            "kind": "button",
+            "label": "Soft reboot"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "flex-grid",
+    "title": "Flexible grid",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "flex-grid-beta_notice",
+            "kind": "basicRow",
+            "label": "Beta feature",
+            "end": "Beta"
+          }
+        ]
+      },
+      {
+        "caption": "Tile sizes",
+        "items": [
+          {
+            "id": "flex-grid-flexible_grid_animate",
+            "kind": "switchRow",
+            "label": "Animate resizing",
+            "checked": false
+          },
+          {
+            "id": "flex-grid-flexible_grid_split_sliders",
+            "kind": "switchRow",
+            "label": "Separate brightness and volume sliders",
+            "checked": false
+          },
+          {
+            "id": "flex-grid-flexible_grid_blur",
+            "kind": "switchRow",
+            "label": "Blur while resizing",
+            "checked": false
+          },
+          {
+            "id": "flex-grid-flexible_grid_resize",
+            "kind": "switchRow",
+            "label": "Resize tiles",
+            "checked": false
+          },
+          {
+            "id": "flex-grid-flexible_grid_haptics",
+            "kind": "switchRow",
+            "label": "Haptic feedback when resizing",
+            "checked": false
+          },
+          {
+            "id": "flex-grid-flexible_grid_blur_strength",
+            "kind": "sliderRow",
+            "label": "Blur intensity",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Music player",
+        "items": [
+          {
+            "id": "flex-grid-flexible_grid_player_layout",
+            "kind": "dropdownRow",
+            "label": "Expanded player layout",
+            "tabs": [
+              {
+                "label": "Standard"
+              },
+              {
+                "label": "Cover on the left"
+              },
+              {
+                "label": "Centered title"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "flex-grid-flexible_grid_player_seek",
+            "kind": "switchRow",
+            "label": "Playback position",
+            "checked": false
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "flex-grid-flexible_grid_apply",
+            "kind": "button",
+            "label": "Apply grid changes"
+          },
+          {
+            "id": "flex-grid-flexible_grid_reset",
+            "kind": "button",
+            "label": "Reset tile positions and sizes"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "app-menu",
+    "title": "App context menu",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "app-menu-ui_section_enabled",
+            "kind": "switchRow",
+            "label": "Enable this section",
+            "checked": false
+          },
+          {
+            "id": "app-menu-ui_app_menu_material",
+            "kind": "dropdownRow",
+            "label": "Menu glass",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Liquid Glass (New engine)"
+              },
+              {
+                "label": "Soft Light"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "app-menu-ui_glass_dispersion",
+            "kind": "sliderRow",
+            "label": "Edge dispersion",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "app-menu-ui_glass_opacity",
+            "kind": "sliderRow",
+            "label": "Tint opacity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "app-menu-ui_blur_radius",
+            "kind": "sliderRow",
+            "label": "Blur radius",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "app-menu-ui_liquid_distortion",
+            "kind": "sliderRow",
+            "label": "Refraction strength",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "app-menu-ui_glass_corner",
+            "kind": "sliderRow",
+            "label": "Corner radius",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "app-menu-ui_glass_rim",
+            "kind": "sliderRow",
+            "label": "Glass edge",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "app-menu-ui_liquid_width",
+            "kind": "sliderRow",
+            "label": "Refraction edge width",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Material color",
+        "items": [
+          {
+            "id": "app-menu-ui_coloring_wallpaper",
+            "kind": "switchRow",
+            "label": "Use wallpaper colors",
+            "checked": false
+          },
+          {
+            "id": "app-menu-ui_saturation",
+            "kind": "sliderRow",
+            "label": "Saturation",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "app-menu-ui_hue",
+            "kind": "sliderRow",
+            "label": "Hue",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "app-menu-ui_brightness",
+            "kind": "sliderRow",
+            "label": "Brightness",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Background",
+        "items": [
+          {
+            "id": "app-menu-ui_app_menu_background_blur",
+            "kind": "dropdownRow",
+            "label": "Blur behind the menu",
+            "tabs": [
+              {
+                "label": "System"
+              },
+              {
+                "label": "Enabled"
+              },
+              {
+                "label": "Disabled"
+              }
+            ],
+            "selected": 0
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "app-menu-ui_restart_menu",
+            "kind": "arrowRow",
+            "label": "Restart options",
+            "to": "restarts"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "drawer-folders",
+    "title": "App category cards",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "drawer-folders-ui_section_enabled",
+            "kind": "switchRow",
+            "label": "Enable this section",
+            "checked": false
+          },
+          {
+            "id": "drawer-folders-ui_drawer_folders_material",
+            "kind": "dropdownRow",
+            "label": "Category card glass",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Liquid Glass (New engine)"
+              },
+              {
+                "label": "Soft Light"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "drawer-folders-ui_glass_dispersion",
+            "kind": "sliderRow",
+            "label": "Edge dispersion",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "drawer-folders-ui_glass_opacity",
+            "kind": "sliderRow",
+            "label": "Tint opacity",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "drawer-folders-ui_blur_radius",
+            "kind": "sliderRow",
+            "label": "Blur radius",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "drawer-folders-ui_liquid_distortion",
+            "kind": "sliderRow",
+            "label": "Refraction strength",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "drawer-folders-ui_glass_corner",
+            "kind": "sliderRow",
+            "label": "Corner radius",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "drawer-folders-ui_glass_rim",
+            "kind": "sliderRow",
+            "label": "Glass edge",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "drawer-folders-ui_liquid_width",
+            "kind": "sliderRow",
+            "label": "Refraction edge width",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Material color",
+        "items": [
+          {
+            "id": "drawer-folders-ui_coloring_wallpaper",
+            "kind": "switchRow",
+            "label": "Use wallpaper colors",
+            "checked": false
+          },
+          {
+            "id": "drawer-folders-ui_saturation",
+            "kind": "sliderRow",
+            "label": "Saturation",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "drawer-folders-ui_hue",
+            "kind": "sliderRow",
+            "label": "Hue",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "drawer-folders-ui_brightness",
+            "kind": "sliderRow",
+            "label": "Brightness",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "drawer-folders-ui_restart_menu",
+            "kind": "arrowRow",
+            "label": "Restart options",
+            "to": "restarts"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "import-config",
+    "title": "Import configuration",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "import-config-Формат файла",
+            "kind": "basicRow",
+            "label": "File format",
+            "end": "JSON"
+          },
+          {
+            "id": "import-config-Выбрать файл",
+            "kind": "button",
+            "label": "Choose file"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "export-config",
+    "title": "Export configuration",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "export-config-Название конфига",
+            "kind": "inputRow",
+            "label": "Config title"
+          },
+          {
+            "id": "export-config-Описание",
+            "kind": "inputRow",
+            "label": "Description"
+          },
+          {
+            "id": "export-config-Экспорт конфигурации",
+            "kind": "button",
+            "label": "Export configuration"
+          }
+        ]
+      }
+    ]
+  }
+]

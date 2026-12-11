@@ -1,0 +1,5878 @@
+[
+  {
+    "id": "overview",
+    "title": "OFlow",
+    "sections": [
+      {
+        "caption": "Состояние",
+        "items": [
+          {
+            "id": "overview-ui_root_status",
+            "kind": "basicRow",
+            "label": "Статус Root",
+            "end": "Проверка…"
+          },
+          {
+            "id": "overview-ui_lsposed_status",
+            "kind": "basicRow",
+            "label": "Статус LSPosed",
+            "end": "Проверка…"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "about-3-0",
+            "kind": "switchRow",
+            "label": "Модуль",
+            "checked": true
+          }
+        ]
+      },
+      {
+        "caption": "Устройство",
+        "items": [
+          {
+            "id": "overview-ui_device_model",
+            "kind": "basicRow",
+            "label": "Модель устройства",
+            "supporting": "@ui_device_model"
+          },
+          {
+            "id": "overview-ui_device_region",
+            "kind": "basicRow",
+            "label": "Страна / регион",
+            "supporting": "@ui_device_region"
+          },
+          {
+            "id": "overview-ui_device_android",
+            "kind": "basicRow",
+            "label": "Android / API",
+            "supporting": "@ui_device_android"
+          },
+          {
+            "id": "overview-ui_device_firmware",
+            "kind": "basicRow",
+            "label": "Версия системы",
+            "supporting": "@ui_device_firmware"
+          },
+          {
+            "id": "overview-ui_device_abi",
+            "kind": "basicRow",
+            "label": "Архитектура системы",
+            "supporting": "@ui_device_abi"
+          },
+          {
+            "id": "overview-ui_device_fingerprint",
+            "kind": "basicRow",
+            "label": "Отпечаток системы",
+            "supporting": "@ui_device_fingerprint"
+          },
+          {
+            "id": "overview-ui_device_kernel",
+            "kind": "basicRow",
+            "label": "Версия ядра",
+            "supporting": "@ui_device_kernel"
+          },
+          {
+            "id": "overview-ui_device_details",
+            "kind": "arrowRow",
+            "label": "Сведения об устройстве",
+            "to": "device",
+            "icon": "Info"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "overview-ui_restart_menu",
+            "kind": "arrowRow",
+            "label": "Варианты перезапуска",
+            "to": "restarts",
+            "icon": "Settings"
+          }
+        ]
+      }
+    ],
+    "root": 0
+  },
+  {
+    "id": "features",
+    "title": "Функции",
+    "sections": [
+      {
+        "caption": "Рабочий стол",
+        "items": [
+          {
+            "id": "features-3-4",
+            "kind": "arrowRow",
+            "label": "Анимации iOS",
+            "icon": "Activity",
+            "to": "motion"
+          },
+          {
+            "id": "features-3-2",
+            "kind": "arrowRow",
+            "label": "Виджеты",
+            "icon": "Photos",
+            "to": "widgets"
+          },
+          {
+            "id": "features-3-3",
+            "kind": "arrowRow",
+            "label": "Докбар",
+            "icon": "Home",
+            "to": "dock"
+          },
+          {
+            "id": "features-3-0",
+            "kind": "arrowRow",
+            "label": "Иконки",
+            "icon": "Apps",
+            "to": "icons"
+          },
+          {
+            "id": "features-ui_drawer_folders_title",
+            "kind": "arrowRow",
+            "label": "Карточки категорий приложений",
+            "to": "drawer-folders",
+            "icon": "Folder"
+          },
+          {
+            "id": "features-ui_app_menu_title",
+            "kind": "arrowRow",
+            "label": "Контекстное меню приложений",
+            "to": "app-menu",
+            "icon": "Tune"
+          },
+          {
+            "id": "features-3-1",
+            "kind": "arrowRow",
+            "label": "Папки",
+            "icon": "Folder",
+            "to": "folders"
+          }
+        ]
+      },
+      {
+        "caption": "Система и уведомления",
+        "items": [
+          {
+            "id": "features-5-4",
+            "kind": "arrowRow",
+            "label": "Баннеры уведомлений",
+            "icon": "Messages",
+            "to": "banners"
+          },
+          {
+            "id": "features-5-3",
+            "kind": "arrowRow",
+            "label": "Живые оповещения",
+            "icon": "Timer",
+            "to": "live"
+          },
+          {
+            "id": "features-5-5",
+            "kind": "arrowRow",
+            "label": "Стекло панели громкости",
+            "icon": "VolumeUp",
+            "to": "volume"
+          },
+          {
+            "id": "features-5-2",
+            "kind": "arrowRow",
+            "label": "Умная боковая панель",
+            "icon": "Menu",
+            "to": "sidebar"
+          },
+          {
+            "id": "features-5-1",
+            "kind": "arrowRow",
+            "label": "Центр управления",
+            "icon": "Tune",
+            "to": "shade"
+          },
+          {
+            "id": "features-5-0",
+            "kind": "arrowRow",
+            "label": "Экран блокировки",
+            "icon": "Lock",
+            "to": "lock"
+          }
+        ]
+      },
+      {
+        "caption": "Камера",
+        "items": [
+          {
+            "id": "features-7-0",
+            "kind": "arrowRow",
+            "label": "iOS Smooth Video Zoom",
+            "icon": "Camera",
+            "to": "camera"
+          }
+        ]
+      },
+      {
+        "caption": "Звук и вибрация",
+        "items": [
+          {
+            "id": "features-9-3",
+            "kind": "arrowRow",
+            "label": "Haptic Studio",
+            "icon": "Music",
+            "to": "haptic"
+          }
+        ]
+      },
+      {
+        "caption": "Общее",
+        "items": [
+          {
+            "id": "features-9-0",
+            "kind": "arrowRow",
+            "label": "Общее стекло",
+            "icon": "Theme",
+            "to": "glass"
+          },
+          {
+            "id": "features-9-2",
+            "kind": "arrowRow",
+            "label": "Производительность",
+            "icon": "Settings",
+            "to": "performance"
+          },
+          {
+            "id": "features-9-1",
+            "kind": "arrowRow",
+            "label": "Свет и оптика",
+            "icon": "Sun",
+            "to": "light"
+          }
+        ]
+      },
+      {
+        "caption": "Профили и конфиги",
+        "items": [
+          {
+            "id": "features-Импорт конфигурации",
+            "kind": "arrowRow",
+            "label": "Импорт конфигурации",
+            "to": "import-config",
+            "icon": "Download"
+          },
+          {
+            "id": "features-11-0",
+            "kind": "arrowRow",
+            "label": "Каталог конфигов",
+            "icon": "Folder",
+            "to": "community"
+          },
+          {
+            "id": "features-11-1",
+            "kind": "arrowRow",
+            "label": "Сохранить текущие настройки",
+            "icon": "Bookmark",
+            "to": "presets"
+          },
+          {
+            "id": "features-Экспорт конфигурации",
+            "kind": "arrowRow",
+            "label": "Экспорт конфигурации",
+            "to": "export-config",
+            "icon": "Download"
+          }
+        ]
+      }
+    ],
+    "root": 1
+  },
+  {
+    "id": "about",
+    "title": "О модуле",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "about-3-1",
+            "kind": "arrowRow",
+            "label": "Настройки",
+            "icon": "Settings",
+            "to": "settings"
+          },
+          {
+            "id": "about-3-2",
+            "kind": "arrowRow",
+            "label": "Обновления",
+            "icon": "Download",
+            "to": "updates"
+          },
+          {
+            "id": "about-3-3",
+            "kind": "arrowRow",
+            "label": "Аккаунт OFlow",
+            "icon": "Contacts",
+            "to": "account"
+          }
+        ]
+      },
+      {
+        "caption": "Авторы",
+        "items": [
+          {
+            "id": "about-5-0",
+            "kind": "arrowRow",
+            "label": "Участники",
+            "icon": "Info",
+            "to": "contributors"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "about-6-0",
+            "kind": "arrowRow",
+            "label": "Телеграм-форум",
+            "icon": "Messages",
+            "supporting": "Kostubet Topics"
+          },
+          {
+            "id": "about-6-1",
+            "kind": "arrowRow",
+            "label": "Репозиторий GitHub",
+            "icon": "Code",
+            "supporting": "Kostubet/CPI-Kostubet-Edition"
+          },
+          {
+            "id": "about-6-2",
+            "kind": "arrowRow",
+            "label": "Экспорт диагностики",
+            "to": "diagnostics"
+          }
+        ]
+      },
+      {
+        "caption": "Версия",
+        "items": [
+          {
+            "id": "about-Версия модуля",
+            "kind": "basicRow",
+            "label": "Версия модуля",
+            "end": "0.3.10"
+          },
+          {
+            "id": "about-Сборка модуля",
+            "kind": "basicRow",
+            "label": "Сборка модуля",
+            "end": "511"
+          },
+          {
+            "id": "about-ui_support_project",
+            "kind": "button",
+            "label": "Поддержать проект"
+          }
+        ]
+      }
+    ],
+    "root": 2
+  },
+  {
+    "id": "settings",
+    "title": "Настройки",
+    "sections": [
+      {
+        "caption": "Дисплей",
+        "items": [
+          {
+            "id": "appearance-features-style",
+            "kind": "dropdownRow",
+            "label": "Вид раздела «Функции»",
+            "tabs": [
+              {
+                "label": "Избранное"
+              },
+              {
+                "label": "Старый вид"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "appearance-theme",
+            "kind": "dropdownRow",
+            "label": "Тема приложения",
+            "tabs": [
+              {
+                "label": "Как в системе"
+              },
+              {
+                "label": "Светлая"
+              },
+              {
+                "label": "Тёмная"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "settings-3-1",
+            "kind": "switchRow",
+            "label": "Размытие и упругость интерфейса",
+            "checked": true
+          },
+          {
+            "id": "settings-3-2",
+            "kind": "switchRow",
+            "label": "Снег в приложении",
+            "checked": true
+          },
+          {
+            "id": "settings-3-3",
+            "kind": "switchRow",
+            "label": "Праздничная мелодия баннера",
+            "checked": true,
+            "supporting": "Зажмите баннер OFlow на главной, чтобы запустить мелодию и вибрацию."
+          },
+          {
+            "id": "settings-3-5",
+            "kind": "dropdownRow",
+            "label": "Язык",
+            "tabs": [
+              {
+                "label": "Русский"
+              },
+              {
+                "label": "English"
+              }
+            ],
+            "selected": 0
+          }
+        ]
+      },
+      {
+        "caption": "Управление модулем",
+        "items": [
+          {
+            "id": "settings-5-0",
+            "kind": "switchRow",
+            "label": "Перезапускать лаунчер после перезагрузки",
+            "checked": false
+          },
+          {
+            "id": "settings-5-1",
+            "kind": "switchRow",
+            "label": "Режим разработчика",
+            "checked": false
+          }
+        ]
+      },
+      {
+        "caption": "Управление модулем",
+        "items": [
+          {
+            "id": "settings-ui_boot_restart_toast",
+            "kind": "switchRow",
+            "label": "Показывать сообщение о перезапуске",
+            "checked": false
+          },
+          {
+            "id": "settings-ui_gpu_effects",
+            "kind": "switchRow",
+            "label": "Эффекты на GPU",
+            "checked": true
+          },
+          {
+            "id": "settings-ui_color_depth",
+            "kind": "switchRow",
+            "label": "Ограничение глубины цвета блюра",
+            "checked": false
+          },
+          {
+            "id": "settings-ui_color_depth_bits",
+            "kind": "sliderRow",
+            "label": "Глубина цвета",
+            "value": 16,
+            "end": "16%"
+          },
+          {
+            "id": "settings-ui_disable_edge_optimization",
+            "kind": "switchRow",
+            "label": "Отключить оптимизацию иконок у края",
+            "checked": true
+          },
+          {
+            "id": "settings-ui_optimize_mini_icons",
+            "kind": "switchRow",
+            "label": "Мини-иконки в папках: 30 FPS",
+            "checked": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "device",
+    "title": "Сведения об устройстве",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "device-2-0",
+            "kind": "basicRow",
+            "label": "Модель устройства",
+            "supporting": "@ui_device_model"
+          },
+          {
+            "id": "device-2-1",
+            "kind": "basicRow",
+            "label": "Страна / регион",
+            "supporting": "@ui_device_region"
+          },
+          {
+            "id": "device-2-2",
+            "kind": "basicRow",
+            "label": "Android / API",
+            "supporting": "@ui_device_android"
+          },
+          {
+            "id": "device-2-3",
+            "kind": "basicRow",
+            "label": "Процессор",
+            "supporting": "@ui_device_soc"
+          },
+          {
+            "id": "device-2-4",
+            "kind": "basicRow",
+            "label": "Оперативная память, доступная Android",
+            "supporting": "@ui_device_memory"
+          },
+          {
+            "id": "device-2-5",
+            "kind": "basicRow",
+            "label": "Объём раздела данных",
+            "supporting": "@ui_device_storage"
+          },
+          {
+            "id": "device-2-6",
+            "kind": "basicRow",
+            "label": "Экран",
+            "supporting": "@ui_device_display"
+          },
+          {
+            "id": "device-2-7",
+            "kind": "basicRow",
+            "label": "Патч безопасности",
+            "supporting": "@ui_device_patch"
+          }
+        ]
+      },
+      {
+        "caption": "Система",
+        "items": [
+          {
+            "id": "device-ui_device_firmware",
+            "kind": "basicRow",
+            "label": "Версия системы",
+            "supporting": "@ui_device_firmware"
+          },
+          {
+            "id": "device-ui_device_abi",
+            "kind": "basicRow",
+            "label": "Архитектура системы",
+            "supporting": "@ui_device_abi"
+          },
+          {
+            "id": "device-ui_device_fingerprint",
+            "kind": "basicRow",
+            "label": "Отпечаток системы",
+            "supporting": "@ui_device_fingerprint"
+          },
+          {
+            "id": "device-ui_device_kernel",
+            "kind": "basicRow",
+            "label": "Версия ядра",
+            "supporting": "@ui_device_kernel"
+          },
+          {
+            "id": "device-ui_device_board",
+            "kind": "basicRow",
+            "label": "Аппаратная платформа",
+            "supporting": "@ui_device_board"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "updates",
+    "title": "Обновления",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "updates-2-0",
+            "kind": "basicRow",
+            "label": "OFlow",
+            "supporting": "@ui_module_version_build"
+          },
+          {
+            "id": "updates-2-1",
+            "kind": "switchRow",
+            "label": "Уведомлять о новых сборках",
+            "checked": true
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "updates-3-0",
+            "kind": "button",
+            "label": "Проверить обновления"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "contributors",
+    "title": "Участники",
+    "sections": [
+      {
+        "caption": "Авторы",
+        "items": [
+          {
+            "id": "contributors-3-0",
+            "kind": "basicRow",
+            "label": "@immorgue"
+          },
+          {
+            "id": "contributors-3-1",
+            "kind": "basicRow",
+            "label": "@Kostubet"
+          }
+        ]
+      },
+      {
+        "caption": "Участники проекта",
+        "items": [
+          {
+            "id": "contributors-CPI Kostubet Edition",
+            "kind": "basicRow",
+            "label": "OFlow",
+            "supporting": "Kostubet Topics"
+          },
+          {
+            "id": "contributors-ui_contributor_help",
+            "kind": "basicRow",
+            "label": "Поддержали проект",
+            "supporting": "@anime_killer2009"
+          },
+          {
+            "id": "contributors-ui_contributor_sources",
+            "kind": "basicRow",
+            "label": "Исходный код и наработки",
+            "supporting": "Mahmud0808"
+          },
+          {
+            "id": "contributors-ui_contributor_beta",
+            "kind": "basicRow",
+            "label": "Бета-тестеры",
+            "supporting": "encoren, тима, Foby, Амбассадор Табуретки"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "links",
+    "title": "Репозиторий GitHub",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "links-2-0",
+            "kind": "basicRow",
+            "label": "Kostubet/CPI-Kostubet-Edition"
+          },
+          {
+            "id": "links-2-1",
+            "kind": "basicRow",
+            "label": "Kostubet Topics"
+          }
+        ]
+      },
+      {
+        "caption": "Ссылки",
+        "items": [
+          {
+            "id": "links-Сайт проекта",
+            "kind": "basicRow",
+            "label": "Сайт проекта",
+            "supporting": "github.com/Kostubet/CPI-Kostubet-Edition"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "diagnostics",
+    "title": "Экспорт диагностики",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "diagnostics-2-0",
+            "kind": "basicRow",
+            "label": "Экспорт диагностики"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "community",
+    "title": "Каталог конфигов",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "community-2-0",
+            "kind": "textField",
+            "label": "Название, описание или ник"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "community-3-0",
+            "kind": "emptyState",
+            "label": "Конфиги не найдены"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "community-4-0",
+            "kind": "arrowRow",
+            "label": "Аккаунт OFlow",
+            "to": "account"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "account",
+    "title": "Аккаунт OFlow",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "account-2-0",
+            "kind": "card",
+            "label": "Аккаунт OFlow",
+            "supporting": "Войди через GitHub, чтобы создать или открыть аккаунт CPI. В каталоге будет виден только выбранный тобой ник CPI."
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "account-3-0",
+            "kind": "button",
+            "label": "Войти через GitHub"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "presets",
+    "title": "Ваши настройки",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "presets-2-0",
+            "kind": "inputRow",
+            "label": "Название конфига"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "presets-3-0",
+            "kind": "button",
+            "label": "Сохранить текущие настройки"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "icons",
+    "title": "Иконки",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "icons-ui_section_enabled",
+            "kind": "switchRow",
+            "label": "Включить раздел",
+            "checked": true
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "icons-3-0",
+            "kind": "switchRow",
+            "label": "Блюр иконок",
+            "checked": true
+          },
+          {
+            "id": "icons-3-2",
+            "kind": "switchRow",
+            "label": "Дизайн иконок",
+            "checked": true
+          },
+          {
+            "id": "icons-3-1",
+            "kind": "sliderRow",
+            "label": "Размер иконок и папок",
+            "value": 50,
+            "end": "100%"
+          }
+        ]
+      },
+      {
+        "caption": "Меню приложений",
+        "items": [
+          {
+            "id": "icons-ui_drawer_blur",
+            "kind": "switchRow",
+            "label": "Блюр иконок в меню приложений",
+            "checked": false
+          },
+          {
+            "id": "icons-ui_drawer_folders_title",
+            "kind": "arrowRow",
+            "label": "Карточки категорий приложений",
+            "to": "drawer-folders",
+            "icon": "Folder"
+          },
+          {
+            "id": "icons-ui_app_menu_title",
+            "kind": "arrowRow",
+            "label": "Контекстное меню приложений",
+            "to": "app-menu",
+            "icon": "Tune"
+          }
+        ]
+      },
+      {
+        "caption": "Настройки раздела",
+        "items": [
+          {
+            "id": "icons-ui_icon_rounding",
+            "kind": "sliderRow",
+            "label": "Скругление иконок",
+            "value": 0,
+            "end": "-1%"
+          }
+        ]
+      },
+      {
+        "caption": "Оформление",
+        "items": [
+          {
+            "id": "icons-Режим оформления",
+            "kind": "dropdownRow",
+            "label": "Режим оформления",
+            "tabs": [
+              {
+                "label": "По умолчанию"
+              },
+              {
+                "label": "Тёмный"
+              },
+              {
+                "label": "Прозрачный"
+              },
+              {
+                "label": "Монотонный"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "icons-Стекло",
+            "kind": "dropdownRow",
+            "label": "Стекло",
+            "tabs": [
+              {
+                "label": "Авто"
+              },
+              {
+                "label": "Тёмное"
+              },
+              {
+                "label": "Светлое"
+              }
+            ],
+            "selected": 0
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "icons-4-0",
+            "kind": "arrowRow",
+            "label": "Ваши настройки",
+            "to": "presets"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "icons-ui_restart_menu",
+            "kind": "arrowRow",
+            "label": "Варианты перезапуска",
+            "to": "restarts"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 0,
+    "tabs": [
+      {
+        "label": "Общие",
+        "to": "icons"
+      },
+      {
+        "label": "Цвета",
+        "to": "icons-colors"
+      },
+      {
+        "label": "Стиль",
+        "to": "icons-style"
+      }
+    ]
+  },
+  {
+    "id": "icons-colors",
+    "title": "Иконки",
+    "sections": [
+      {
+        "caption": "Тон и цвет",
+        "items": [
+          {
+            "id": "icons-colors-4-0",
+            "kind": "sliderRow",
+            "label": "Насыщенность",
+            "value": 65,
+            "end": "65%"
+          },
+          {
+            "id": "icons-colors-4-1",
+            "kind": "sliderRow",
+            "label": "Яркость блюра",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Материал и цвет",
+        "items": [
+          {
+            "id": "icons-colors-ui_background_color",
+            "kind": "switchRow",
+            "label": "Цвет подложки",
+            "checked": false
+          },
+          {
+            "id": "icons-colors-ui_coloring_wallpaper",
+            "kind": "switchRow",
+            "label": "Цвета обоев",
+            "checked": false
+          },
+          {
+            "id": "icons-colors-ui_plate_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность подложки",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "icons-colors-ui_tint_transparency",
+            "kind": "sliderRow",
+            "label": "Прозрачность тонировки",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "icons-colors-ui_tint_lightness",
+            "kind": "sliderRow",
+            "label": "Светлота тона",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "icons-colors-ui_hue",
+            "kind": "sliderRow",
+            "label": "Цветовой тон",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Значки и элементы",
+        "items": [
+          {
+            "id": "icons-colors-ui_logo_colors",
+            "kind": "switchRow",
+            "label": "Цвет логотипов",
+            "checked": false
+          },
+          {
+            "id": "icons-colors-Насыщенность значка",
+            "kind": "sliderRow",
+            "label": "Насыщенность значка",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "icons-colors-Оттенок значка",
+            "kind": "sliderRow",
+            "label": "Оттенок значка",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "icons-colors-Яркость значка",
+            "kind": "sliderRow",
+            "label": "Яркость значка",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 1,
+    "tabs": [
+      {
+        "label": "Общие",
+        "to": "icons"
+      },
+      {
+        "label": "Цвета",
+        "to": "icons-colors"
+      },
+      {
+        "label": "Стиль",
+        "to": "icons-style"
+      }
+    ]
+  },
+  {
+    "id": "icons-style",
+    "title": "Иконки",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "icons-style-3-0",
+            "kind": "dropdownRow",
+            "label": "Тип стекла",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Жидкое стекло (Новый движок)"
+              },
+              {
+                "label": "Мягкий свет"
+              }
+            ],
+            "selected": 1
+          },
+          {
+            "id": "icons-style-3-1",
+            "kind": "sliderRow",
+            "label": "Радиус размытия",
+            "value": 52,
+            "end": "52%"
+          },
+          {
+            "id": "icons-style-3-2",
+            "kind": "sliderRow",
+            "label": "Резкость размытия",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Оптика стекла",
+        "items": [
+          {
+            "id": "icons-style-ui_glass_dispersion",
+            "kind": "sliderRow",
+            "label": "Дисперсия по краям",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "icons-style-ui_glass_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность оттенка",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "icons-style-ui_glass_glow",
+            "kind": "sliderRow",
+            "label": "Прозрачность снизу",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "icons-style-ui_liquid_distortion",
+            "kind": "sliderRow",
+            "label": "Сила преломления",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "icons-style-ui_glass_corner",
+            "kind": "sliderRow",
+            "label": "Скругление",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "icons-style-ui_glass_rim",
+            "kind": "sliderRow",
+            "label": "Стеклянная кромка",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "icons-style-ui_liquid_width",
+            "kind": "sliderRow",
+            "label": "Ширина зоны преломления",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 2,
+    "tabs": [
+      {
+        "label": "Общие",
+        "to": "icons"
+      },
+      {
+        "label": "Цвета",
+        "to": "icons-colors"
+      },
+      {
+        "label": "Стиль",
+        "to": "icons-style"
+      }
+    ]
+  },
+  {
+    "id": "folders",
+    "title": "Папки",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "folders-ui_section_enabled",
+            "kind": "switchRow",
+            "label": "Включить раздел",
+            "checked": true
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "folders-3-0",
+            "kind": "switchRow",
+            "label": "Свои настройки",
+            "checked": true
+          },
+          {
+            "id": "folders-3-1",
+            "kind": "switchRow",
+            "label": "Стекло иконок внутри папок",
+            "checked": true
+          }
+        ]
+      },
+      {
+        "caption": "Настройки раздела",
+        "items": [
+          {
+            "id": "folders-ui_large_folder_glass",
+            "kind": "switchRow",
+            "label": "Отдельное стекло для больших папок",
+            "checked": true
+          },
+          {
+            "id": "folders-ui_folder_centered",
+            "kind": "switchRow",
+            "label": "Раскрытие папки по центру",
+            "checked": false
+          },
+          {
+            "id": "folders-ui_folder_rounding",
+            "kind": "sliderRow",
+            "label": "Скругление закрытых папок",
+            "value": 0,
+            "end": "-1%"
+          },
+          {
+            "id": "folders-ui_open_folder_material",
+            "kind": "basicRow",
+            "label": "Фон папки",
+            "end": "—"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "folders-4-0",
+            "kind": "arrowRow",
+            "label": "Ваши настройки",
+            "to": "presets"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "folders-ui_restart_menu",
+            "kind": "arrowRow",
+            "label": "Варианты перезапуска",
+            "to": "restarts"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 0,
+    "tabs": [
+      {
+        "label": "Общие",
+        "to": "folders"
+      },
+      {
+        "label": "Цвета",
+        "to": "folders-colors"
+      },
+      {
+        "label": "Стиль",
+        "to": "folders-style"
+      }
+    ]
+  },
+  {
+    "id": "folders-colors",
+    "title": "Папки",
+    "sections": [
+      {
+        "caption": "Тон и цвет",
+        "items": [
+          {
+            "id": "folders-colors-4-0",
+            "kind": "sliderRow",
+            "label": "Насыщенность",
+            "value": 65,
+            "end": "65%"
+          },
+          {
+            "id": "folders-colors-4-1",
+            "kind": "sliderRow",
+            "label": "Яркость блюра",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Материал и цвет",
+        "items": [
+          {
+            "id": "folders-colors-ui_background_color",
+            "kind": "switchRow",
+            "label": "Цвет подложки",
+            "checked": false
+          },
+          {
+            "id": "folders-colors-ui_coloring_wallpaper",
+            "kind": "switchRow",
+            "label": "Цвета обоев",
+            "checked": false
+          },
+          {
+            "id": "folders-colors-ui_plate_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность подложки",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "folders-colors-ui_tint_transparency",
+            "kind": "sliderRow",
+            "label": "Прозрачность тонировки",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "folders-colors-ui_tint_lightness",
+            "kind": "sliderRow",
+            "label": "Светлота тона",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "folders-colors-ui_hue",
+            "kind": "sliderRow",
+            "label": "Цветовой тон",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 1,
+    "tabs": [
+      {
+        "label": "Общие",
+        "to": "folders"
+      },
+      {
+        "label": "Цвета",
+        "to": "folders-colors"
+      },
+      {
+        "label": "Стиль",
+        "to": "folders-style"
+      }
+    ]
+  },
+  {
+    "id": "folders-style",
+    "title": "Папки",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "folders-style-3-0",
+            "kind": "dropdownRow",
+            "label": "Тип стекла",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Жидкое стекло (Новый движок)"
+              },
+              {
+                "label": "Мягкий свет"
+              }
+            ],
+            "selected": 1
+          },
+          {
+            "id": "folders-style-3-1",
+            "kind": "sliderRow",
+            "label": "Радиус размытия",
+            "value": 52,
+            "end": "52%"
+          },
+          {
+            "id": "folders-style-3-2",
+            "kind": "sliderRow",
+            "label": "Резкость размытия",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Оптика стекла",
+        "items": [
+          {
+            "id": "folders-style-ui_glass_dispersion",
+            "kind": "sliderRow",
+            "label": "Дисперсия по краям",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "folders-style-ui_glass_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность оттенка",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "folders-style-ui_glass_glow",
+            "kind": "sliderRow",
+            "label": "Прозрачность снизу",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "folders-style-ui_liquid_distortion",
+            "kind": "sliderRow",
+            "label": "Сила преломления",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "folders-style-ui_glass_corner",
+            "kind": "sliderRow",
+            "label": "Скругление",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "folders-style-ui_glass_rim",
+            "kind": "sliderRow",
+            "label": "Стеклянная кромка",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "folders-style-ui_liquid_width",
+            "kind": "sliderRow",
+            "label": "Ширина зоны преломления",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 2,
+    "tabs": [
+      {
+        "label": "Общие",
+        "to": "folders"
+      },
+      {
+        "label": "Цвета",
+        "to": "folders-colors"
+      },
+      {
+        "label": "Стиль",
+        "to": "folders-style"
+      }
+    ]
+  },
+  {
+    "id": "widgets",
+    "title": "Виджеты",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "widgets-ui_section_enabled",
+            "kind": "switchRow",
+            "label": "Включить раздел",
+            "checked": false
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "widgets-3-0",
+            "kind": "dropdownRow",
+            "label": "Применять к",
+            "tabs": [
+              {
+                "label": "Только фото-виджетам"
+              },
+              {
+                "label": "Всем, кроме часов"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "widgets-3-1",
+            "kind": "switchRow",
+            "label": "Стекло для всех виджетов",
+            "checked": true
+          },
+          {
+            "id": "widgets-3-2",
+            "kind": "sliderRow",
+            "label": "Непрозрачность содержимого",
+            "value": 75,
+            "end": "75%"
+          }
+        ]
+      },
+      {
+        "caption": "Настройки раздела",
+        "items": [
+          {
+            "id": "widgets-ui_widget_glass",
+            "kind": "switchRow",
+            "label": "Стекло виджетов",
+            "checked": true
+          }
+        ]
+      },
+      {
+        "caption": "Оформление",
+        "items": [
+          {
+            "id": "widgets-Режим оформления",
+            "kind": "dropdownRow",
+            "label": "Режим оформления",
+            "tabs": [
+              {
+                "label": "По умолчанию"
+              },
+              {
+                "label": "Тёмный"
+              },
+              {
+                "label": "Прозрачный"
+              },
+              {
+                "label": "Монотонный"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "widgets-Стекло",
+            "kind": "dropdownRow",
+            "label": "Стекло",
+            "tabs": [
+              {
+                "label": "Авто"
+              },
+              {
+                "label": "Тёмное"
+              },
+              {
+                "label": "Светлое"
+              }
+            ],
+            "selected": 0
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "widgets-4-0",
+            "kind": "arrowRow",
+            "label": "Ваши настройки",
+            "to": "presets"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "widgets-ui_restart_menu",
+            "kind": "arrowRow",
+            "label": "Варианты перезапуска",
+            "to": "restarts"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 0,
+    "tabs": [
+      {
+        "label": "Общие",
+        "to": "widgets"
+      },
+      {
+        "label": "Цвета",
+        "to": "widgets-colors"
+      },
+      {
+        "label": "Стиль",
+        "to": "widgets-style"
+      }
+    ]
+  },
+  {
+    "id": "widgets-colors",
+    "title": "Виджеты",
+    "sections": [
+      {
+        "caption": "Тон и цвет",
+        "items": [
+          {
+            "id": "widgets-colors-4-0",
+            "kind": "sliderRow",
+            "label": "Насыщенность",
+            "value": 65,
+            "end": "65%"
+          },
+          {
+            "id": "widgets-colors-4-1",
+            "kind": "sliderRow",
+            "label": "Яркость блюра",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Материал и цвет",
+        "items": [
+          {
+            "id": "widgets-colors-ui_background_color",
+            "kind": "switchRow",
+            "label": "Цвет подложки",
+            "checked": false
+          },
+          {
+            "id": "widgets-colors-ui_coloring_wallpaper",
+            "kind": "switchRow",
+            "label": "Цвета обоев",
+            "checked": false
+          },
+          {
+            "id": "widgets-colors-ui_plate_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность подложки",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "widgets-colors-ui_tint_transparency",
+            "kind": "sliderRow",
+            "label": "Прозрачность тонировки",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "widgets-colors-ui_tint_lightness",
+            "kind": "sliderRow",
+            "label": "Светлота тона",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "widgets-colors-ui_hue",
+            "kind": "sliderRow",
+            "label": "Цветовой тон",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Дополнительно",
+        "items": [
+          {
+            "id": "widgets-colors-ui_widget_tint",
+            "kind": "switchRow",
+            "label": "Тонирование виджета",
+            "checked": true
+          }
+        ]
+      },
+      {
+        "caption": "Значки и элементы",
+        "items": [
+          {
+            "id": "widgets-colors-ui_logo_colors",
+            "kind": "switchRow",
+            "label": "Цвет логотипов",
+            "checked": false
+          },
+          {
+            "id": "widgets-colors-Насыщенность значка",
+            "kind": "sliderRow",
+            "label": "Насыщенность значка",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "widgets-colors-Оттенок значка",
+            "kind": "sliderRow",
+            "label": "Оттенок значка",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "widgets-colors-Яркость значка",
+            "kind": "sliderRow",
+            "label": "Яркость значка",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 1,
+    "tabs": [
+      {
+        "label": "Общие",
+        "to": "widgets"
+      },
+      {
+        "label": "Цвета",
+        "to": "widgets-colors"
+      },
+      {
+        "label": "Стиль",
+        "to": "widgets-style"
+      }
+    ]
+  },
+  {
+    "id": "widgets-style",
+    "title": "Виджеты",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "widgets-style-3-0",
+            "kind": "dropdownRow",
+            "label": "Тип стекла",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Жидкое стекло (Новый движок)"
+              },
+              {
+                "label": "Мягкий свет"
+              }
+            ],
+            "selected": 1
+          },
+          {
+            "id": "widgets-style-3-1",
+            "kind": "sliderRow",
+            "label": "Радиус размытия",
+            "value": 52,
+            "end": "52%"
+          },
+          {
+            "id": "widgets-style-3-2",
+            "kind": "sliderRow",
+            "label": "Резкость размытия",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Оптика стекла",
+        "items": [
+          {
+            "id": "widgets-style-ui_glass_dispersion",
+            "kind": "sliderRow",
+            "label": "Дисперсия по краям",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "widgets-style-ui_glass_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность оттенка",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "widgets-style-ui_glass_glow",
+            "kind": "sliderRow",
+            "label": "Прозрачность снизу",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "widgets-style-ui_liquid_distortion",
+            "kind": "sliderRow",
+            "label": "Сила преломления",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "widgets-style-ui_glass_corner",
+            "kind": "sliderRow",
+            "label": "Скругление",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "widgets-style-ui_glass_rim",
+            "kind": "sliderRow",
+            "label": "Стеклянная кромка",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "widgets-style-ui_liquid_width",
+            "kind": "sliderRow",
+            "label": "Ширина зоны преломления",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 2,
+    "tabs": [
+      {
+        "label": "Общие",
+        "to": "widgets"
+      },
+      {
+        "label": "Цвета",
+        "to": "widgets-colors"
+      },
+      {
+        "label": "Стиль",
+        "to": "widgets-style"
+      }
+    ]
+  },
+  {
+    "id": "dock",
+    "title": "Докбар",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "dock-ui_section_enabled",
+            "kind": "switchRow",
+            "label": "Включить раздел",
+            "checked": true
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "dock-3-0",
+            "kind": "switchRow",
+            "label": "Стеклянный докбар",
+            "checked": true
+          },
+          {
+            "id": "dock-3-2",
+            "kind": "sliderRow",
+            "label": "Скругление дока",
+            "value": 72,
+            "end": "72%"
+          },
+          {
+            "id": "dock-3-1",
+            "kind": "sliderRow",
+            "label": "Ширина дока",
+            "value": 55,
+            "end": "55%"
+          }
+        ]
+      },
+      {
+        "caption": "Настройки раздела",
+        "items": [
+          {
+            "id": "dock-ui_page_indicator_keep_visible",
+            "kind": "switchRow",
+            "label": "Всегда показывать индикатор страниц",
+            "checked": true
+          },
+          {
+            "id": "dock-ui_dock_height",
+            "kind": "sliderRow",
+            "label": "Высота дока",
+            "value": 100,
+            "end": "112%"
+          },
+          {
+            "id": "dock-ui_dock_backdrop_darkness",
+            "kind": "sliderRow",
+            "label": "Затемнение фона",
+            "value": 0,
+            "end": "0%"
+          },
+          {
+            "id": "dock-ui_dock_inset",
+            "kind": "sliderRow",
+            "label": "Отступ от иконок",
+            "value": 8,
+            "end": "8%"
+          }
+        ]
+      },
+      {
+        "caption": "Индикатор страниц",
+        "items": [
+          {
+            "id": "dock-Стиль индикатора",
+            "kind": "dropdownRow",
+            "label": "Стиль индикатора",
+            "tabs": [
+              {
+                "label": "Системный"
+              },
+              {
+                "label": "Стекло"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "dock-Не скрывать индикатор",
+            "kind": "switchRow",
+            "label": "Не скрывать индикатор",
+            "checked": true
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "dock-4-0",
+            "kind": "arrowRow",
+            "label": "Ваши настройки",
+            "to": "presets"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "dock-ui_restart_menu",
+            "kind": "arrowRow",
+            "label": "Варианты перезапуска",
+            "to": "restarts"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 0,
+    "tabs": [
+      {
+        "label": "Общие",
+        "to": "dock"
+      },
+      {
+        "label": "Цвета",
+        "to": "dock-colors"
+      },
+      {
+        "label": "Стиль",
+        "to": "dock-style"
+      }
+    ]
+  },
+  {
+    "id": "dock-colors",
+    "title": "Докбар",
+    "sections": [
+      {
+        "caption": "Тон и цвет",
+        "items": [
+          {
+            "id": "dock-colors-4-0",
+            "kind": "sliderRow",
+            "label": "Насыщенность",
+            "value": 65,
+            "end": "65%"
+          },
+          {
+            "id": "dock-colors-4-1",
+            "kind": "sliderRow",
+            "label": "Яркость блюра",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Материал и цвет",
+        "items": [
+          {
+            "id": "dock-colors-ui_background_color",
+            "kind": "switchRow",
+            "label": "Цвет подложки",
+            "checked": false
+          },
+          {
+            "id": "dock-colors-ui_coloring_wallpaper",
+            "kind": "switchRow",
+            "label": "Цвета обоев",
+            "checked": false
+          },
+          {
+            "id": "dock-colors-ui_plate_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность подложки",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "dock-colors-ui_tint_transparency",
+            "kind": "sliderRow",
+            "label": "Прозрачность тонировки",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "dock-colors-ui_tint_lightness",
+            "kind": "sliderRow",
+            "label": "Светлота тона",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "dock-colors-ui_hue",
+            "kind": "sliderRow",
+            "label": "Цветовой тон",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Дополнительно",
+        "items": [
+          {
+            "id": "dock-colors-ui_dock_backdrop_saturation",
+            "kind": "sliderRow",
+            "label": "Насыщенность фона",
+            "value": 100,
+            "end": "100%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 1,
+    "tabs": [
+      {
+        "label": "Общие",
+        "to": "dock"
+      },
+      {
+        "label": "Цвета",
+        "to": "dock-colors"
+      },
+      {
+        "label": "Стиль",
+        "to": "dock-style"
+      }
+    ]
+  },
+  {
+    "id": "dock-style",
+    "title": "Докбар",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "dock-style-3-0",
+            "kind": "dropdownRow",
+            "label": "Тип стекла",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Жидкое стекло (Новый движок)"
+              },
+              {
+                "label": "Мягкий свет"
+              }
+            ],
+            "selected": 1
+          },
+          {
+            "id": "dock-style-3-1",
+            "kind": "sliderRow",
+            "label": "Радиус размытия",
+            "value": 52,
+            "end": "52%"
+          },
+          {
+            "id": "dock-style-3-2",
+            "kind": "sliderRow",
+            "label": "Резкость размытия",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Оптика стекла",
+        "items": [
+          {
+            "id": "dock-style-ui_glass_dispersion",
+            "kind": "sliderRow",
+            "label": "Дисперсия по краям",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "dock-style-ui_glass_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность оттенка",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "dock-style-ui_glass_glow",
+            "kind": "sliderRow",
+            "label": "Прозрачность снизу",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "dock-style-ui_liquid_distortion",
+            "kind": "sliderRow",
+            "label": "Сила преломления",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "dock-style-ui_glass_corner",
+            "kind": "sliderRow",
+            "label": "Скругление",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "dock-style-ui_glass_rim",
+            "kind": "sliderRow",
+            "label": "Стеклянная кромка",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "dock-style-ui_liquid_width",
+            "kind": "sliderRow",
+            "label": "Ширина зоны преломления",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 2,
+    "tabs": [
+      {
+        "label": "Общие",
+        "to": "dock"
+      },
+      {
+        "label": "Цвета",
+        "to": "dock-colors"
+      },
+      {
+        "label": "Стиль",
+        "to": "dock-style"
+      }
+    ]
+  },
+  {
+    "id": "banners",
+    "title": "Баннеры уведомлений",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "banners-3-0",
+            "kind": "switchRow",
+            "label": "Включить раздел",
+            "checked": true
+          },
+          {
+            "id": "banners-3-1",
+            "kind": "sliderRow",
+            "label": "Радиус размытия",
+            "value": 52,
+            "end": "52%"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "banners-test-notification",
+            "kind": "button",
+            "label": "Тестовое уведомление",
+            "supporting": "Отправить пробный баннер уведомления"
+          },
+          {
+            "id": "banners-test-channel",
+            "kind": "button",
+            "label": "Настройки канала уведомлений",
+            "supporting": "Открыть системные параметры тестового канала"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "banners-4-0",
+            "kind": "arrowRow",
+            "label": "Ваши настройки",
+            "to": "presets"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "banners-ui_restart_menu",
+            "kind": "arrowRow",
+            "label": "Варианты перезапуска",
+            "to": "restarts"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 0,
+    "tabs": [
+      {
+        "label": "Общие",
+        "to": "banners"
+      },
+      {
+        "label": "Цвета",
+        "to": "banners-colors"
+      },
+      {
+        "label": "Стиль",
+        "to": "banners-style"
+      }
+    ]
+  },
+  {
+    "id": "banners-colors",
+    "title": "Баннеры уведомлений",
+    "sections": [
+      {
+        "caption": "Тон и цвет",
+        "items": [
+          {
+            "id": "banners-colors-4-0",
+            "kind": "sliderRow",
+            "label": "Насыщенность",
+            "value": 65,
+            "end": "65%"
+          },
+          {
+            "id": "banners-colors-4-1",
+            "kind": "sliderRow",
+            "label": "Яркость блюра",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Материал и цвет",
+        "items": [
+          {
+            "id": "banners-colors-ui_background_color",
+            "kind": "switchRow",
+            "label": "Цвет подложки",
+            "checked": false
+          },
+          {
+            "id": "banners-colors-ui_coloring_wallpaper",
+            "kind": "switchRow",
+            "label": "Цвета обоев",
+            "checked": false
+          },
+          {
+            "id": "banners-colors-ui_plate_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность подложки",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "banners-colors-ui_tint_transparency",
+            "kind": "sliderRow",
+            "label": "Прозрачность тонировки",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "banners-colors-ui_tint_lightness",
+            "kind": "sliderRow",
+            "label": "Светлота тона",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "banners-colors-ui_hue",
+            "kind": "sliderRow",
+            "label": "Цветовой тон",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 1,
+    "tabs": [
+      {
+        "label": "Общие",
+        "to": "banners"
+      },
+      {
+        "label": "Цвета",
+        "to": "banners-colors"
+      },
+      {
+        "label": "Стиль",
+        "to": "banners-style"
+      }
+    ]
+  },
+  {
+    "id": "banners-style",
+    "title": "Баннеры уведомлений",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "banners-style-3-0",
+            "kind": "dropdownRow",
+            "label": "Тип стекла",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Жидкое стекло (Новый движок)"
+              },
+              {
+                "label": "Мягкий свет"
+              }
+            ],
+            "selected": 1
+          },
+          {
+            "id": "banners-style-3-1",
+            "kind": "sliderRow",
+            "label": "Радиус размытия",
+            "value": 52,
+            "end": "52%"
+          },
+          {
+            "id": "banners-style-3-2",
+            "kind": "sliderRow",
+            "label": "Резкость размытия",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Оптика стекла",
+        "items": [
+          {
+            "id": "banners-style-ui_glass_dispersion",
+            "kind": "sliderRow",
+            "label": "Дисперсия по краям",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "banners-style-ui_glass_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность оттенка",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "banners-style-ui_glass_glow",
+            "kind": "sliderRow",
+            "label": "Прозрачность снизу",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "banners-style-ui_liquid_distortion",
+            "kind": "sliderRow",
+            "label": "Сила преломления",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "banners-style-ui_glass_corner",
+            "kind": "sliderRow",
+            "label": "Скругление",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "banners-style-ui_glass_rim",
+            "kind": "sliderRow",
+            "label": "Стеклянная кромка",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "banners-style-ui_liquid_width",
+            "kind": "sliderRow",
+            "label": "Ширина зоны преломления",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 2,
+    "tabs": [
+      {
+        "label": "Общие",
+        "to": "banners"
+      },
+      {
+        "label": "Цвета",
+        "to": "banners-colors"
+      },
+      {
+        "label": "Стиль",
+        "to": "banners-style"
+      }
+    ]
+  },
+  {
+    "id": "live",
+    "title": "Живые оповещения",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "live-3-0",
+            "kind": "switchRow",
+            "label": "Включить раздел",
+            "checked": true
+          },
+          {
+            "id": "live-3-1",
+            "kind": "sliderRow",
+            "label": "Радиус размытия",
+            "value": 52,
+            "end": "52%"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "live-4-0",
+            "kind": "arrowRow",
+            "label": "Ваши настройки",
+            "to": "presets"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "live-ui_restart_menu",
+            "kind": "arrowRow",
+            "label": "Варианты перезапуска",
+            "to": "restarts"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 0,
+    "tabs": [
+      {
+        "label": "Общие",
+        "to": "live"
+      },
+      {
+        "label": "Цвета",
+        "to": "live-colors"
+      },
+      {
+        "label": "Стиль",
+        "to": "live-style"
+      }
+    ]
+  },
+  {
+    "id": "live-colors",
+    "title": "Живые оповещения",
+    "sections": [
+      {
+        "caption": "Тон и цвет",
+        "items": [
+          {
+            "id": "live-colors-4-0",
+            "kind": "sliderRow",
+            "label": "Насыщенность",
+            "value": 65,
+            "end": "65%"
+          },
+          {
+            "id": "live-colors-4-1",
+            "kind": "sliderRow",
+            "label": "Яркость блюра",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Материал и цвет",
+        "items": [
+          {
+            "id": "live-colors-ui_background_color",
+            "kind": "switchRow",
+            "label": "Цвет подложки",
+            "checked": false
+          },
+          {
+            "id": "live-colors-ui_coloring_wallpaper",
+            "kind": "switchRow",
+            "label": "Цвета обоев",
+            "checked": false
+          },
+          {
+            "id": "live-colors-ui_plate_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность подложки",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "live-colors-ui_tint_transparency",
+            "kind": "sliderRow",
+            "label": "Прозрачность тонировки",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "live-colors-ui_tint_lightness",
+            "kind": "sliderRow",
+            "label": "Светлота тона",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "live-colors-ui_hue",
+            "kind": "sliderRow",
+            "label": "Цветовой тон",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 1,
+    "tabs": [
+      {
+        "label": "Общие",
+        "to": "live"
+      },
+      {
+        "label": "Цвета",
+        "to": "live-colors"
+      },
+      {
+        "label": "Стиль",
+        "to": "live-style"
+      }
+    ]
+  },
+  {
+    "id": "live-style",
+    "title": "Живые оповещения",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "live-style-3-0",
+            "kind": "dropdownRow",
+            "label": "Тип стекла",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Жидкое стекло (Новый движок)"
+              },
+              {
+                "label": "Мягкий свет"
+              }
+            ],
+            "selected": 1
+          },
+          {
+            "id": "live-style-3-1",
+            "kind": "sliderRow",
+            "label": "Радиус размытия",
+            "value": 52,
+            "end": "52%"
+          },
+          {
+            "id": "live-style-3-2",
+            "kind": "sliderRow",
+            "label": "Резкость размытия",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Оптика стекла",
+        "items": [
+          {
+            "id": "live-style-ui_glass_dispersion",
+            "kind": "sliderRow",
+            "label": "Дисперсия по краям",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "live-style-ui_glass_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность оттенка",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "live-style-ui_glass_glow",
+            "kind": "sliderRow",
+            "label": "Прозрачность снизу",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "live-style-ui_liquid_distortion",
+            "kind": "sliderRow",
+            "label": "Сила преломления",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "live-style-ui_glass_corner",
+            "kind": "sliderRow",
+            "label": "Скругление",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "live-style-ui_glass_rim",
+            "kind": "sliderRow",
+            "label": "Стеклянная кромка",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "live-style-ui_liquid_width",
+            "kind": "sliderRow",
+            "label": "Ширина зоны преломления",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 2,
+    "tabs": [
+      {
+        "label": "Общие",
+        "to": "live"
+      },
+      {
+        "label": "Цвета",
+        "to": "live-colors"
+      },
+      {
+        "label": "Стиль",
+        "to": "live-style"
+      }
+    ]
+  },
+  {
+    "id": "volume",
+    "title": "Стекло панели громкости",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "volume-3-0",
+            "kind": "switchRow",
+            "label": "Включить раздел",
+            "checked": true
+          },
+          {
+            "id": "volume-3-1",
+            "kind": "switchRow",
+            "label": "Блик по краю",
+            "checked": true
+          }
+        ]
+      },
+      {
+        "caption": "Настройки раздела",
+        "items": [
+          {
+            "id": "volume-ui_volume_glass",
+            "kind": "switchRow",
+            "label": "Панель громкости",
+            "checked": true
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "volume-4-0",
+            "kind": "arrowRow",
+            "label": "Ваши настройки",
+            "to": "presets"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "volume-ui_restart_menu",
+            "kind": "arrowRow",
+            "label": "Варианты перезапуска",
+            "to": "restarts"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 0,
+    "tabs": [
+      {
+        "label": "Общие",
+        "to": "volume"
+      },
+      {
+        "label": "Цвета",
+        "to": "volume-colors"
+      },
+      {
+        "label": "Стиль",
+        "to": "volume-style"
+      }
+    ]
+  },
+  {
+    "id": "volume-colors",
+    "title": "Стекло панели громкости",
+    "sections": [
+      {
+        "caption": "Тон и цвет",
+        "items": [
+          {
+            "id": "volume-colors-4-0",
+            "kind": "sliderRow",
+            "label": "Насыщенность",
+            "value": 65,
+            "end": "65%"
+          },
+          {
+            "id": "volume-colors-4-1",
+            "kind": "sliderRow",
+            "label": "Яркость блюра",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Материал и цвет",
+        "items": [
+          {
+            "id": "volume-colors-ui_background_color",
+            "kind": "switchRow",
+            "label": "Цвет подложки",
+            "checked": false
+          },
+          {
+            "id": "volume-colors-ui_coloring_wallpaper",
+            "kind": "switchRow",
+            "label": "Цвета обоев",
+            "checked": false
+          },
+          {
+            "id": "volume-colors-ui_plate_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность подложки",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "volume-colors-ui_tint_transparency",
+            "kind": "sliderRow",
+            "label": "Прозрачность тонировки",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "volume-colors-ui_tint_lightness",
+            "kind": "sliderRow",
+            "label": "Светлота тона",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "volume-colors-ui_hue",
+            "kind": "sliderRow",
+            "label": "Цветовой тон",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 1,
+    "tabs": [
+      {
+        "label": "Общие",
+        "to": "volume"
+      },
+      {
+        "label": "Цвета",
+        "to": "volume-colors"
+      },
+      {
+        "label": "Стиль",
+        "to": "volume-style"
+      }
+    ]
+  },
+  {
+    "id": "volume-style",
+    "title": "Стекло панели громкости",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "volume-style-3-0",
+            "kind": "dropdownRow",
+            "label": "Тип стекла",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Жидкое стекло (Новый движок)"
+              },
+              {
+                "label": "Мягкий свет"
+              }
+            ],
+            "selected": 1
+          },
+          {
+            "id": "volume-style-3-1",
+            "kind": "sliderRow",
+            "label": "Радиус размытия",
+            "value": 52,
+            "end": "52%"
+          },
+          {
+            "id": "volume-style-3-2",
+            "kind": "sliderRow",
+            "label": "Резкость размытия",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Оптика стекла",
+        "items": [
+          {
+            "id": "volume-style-ui_glass_dispersion",
+            "kind": "sliderRow",
+            "label": "Дисперсия по краям",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "volume-style-ui_glass_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность оттенка",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "volume-style-ui_glass_glow",
+            "kind": "sliderRow",
+            "label": "Прозрачность снизу",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "volume-style-ui_liquid_distortion",
+            "kind": "sliderRow",
+            "label": "Сила преломления",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "volume-style-ui_glass_corner",
+            "kind": "sliderRow",
+            "label": "Скругление",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "volume-style-ui_glass_rim",
+            "kind": "sliderRow",
+            "label": "Стеклянная кромка",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "volume-style-ui_liquid_width",
+            "kind": "sliderRow",
+            "label": "Ширина зоны преломления",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 2,
+    "tabs": [
+      {
+        "label": "Общие",
+        "to": "volume"
+      },
+      {
+        "label": "Цвета",
+        "to": "volume-colors"
+      },
+      {
+        "label": "Стиль",
+        "to": "volume-style"
+      }
+    ]
+  },
+  {
+    "id": "lock",
+    "title": "Экран блокировки",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "lock-3-0",
+            "kind": "switchRow",
+            "label": "Включить раздел",
+            "checked": true
+          },
+          {
+            "id": "lock-3-1",
+            "kind": "switchRow",
+            "label": "Стекло «Мягкий свет» для уведомлений",
+            "checked": true
+          }
+        ]
+      },
+      {
+        "caption": "Настройки раздела",
+        "items": [
+          {
+            "id": "lock-lock_unlock_animation",
+            "kind": "switchRow",
+            "label": "Анимация разблокировки",
+            "checked": false
+          },
+          {
+            "id": "lock-lock_aod_blur",
+            "kind": "switchRow",
+            "label": "Размытие обоев полноэкранного AOD",
+            "checked": true
+          },
+          {
+            "id": "lock-lock_glass_clear_bouncer",
+            "kind": "switchRow",
+            "label": "Убирать размытие обоев при вводе пароля",
+            "checked": true
+          },
+          {
+            "id": "lock-ui_lock_setup",
+            "kind": "basicRow",
+            "label": "System UI",
+            "end": "—"
+          }
+        ]
+      },
+      {
+        "caption": "Цифры часов",
+        "items": [
+          {
+            "id": "lock-Стекло · Цифры часов",
+            "kind": "switchRow",
+            "label": "Стекло · Цифры часов",
+            "checked": false
+          },
+          {
+            "id": "lock-Непрозрачность · Цифры часов",
+            "kind": "sliderRow",
+            "label": "Непрозрачность · Цифры часов",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Уведомления на экране блокировки",
+        "items": [
+          {
+            "id": "lock-Стекло · Уведомления на экране блокировки",
+            "kind": "switchRow",
+            "label": "Стекло · Уведомления на экране блокировки",
+            "checked": false
+          },
+          {
+            "id": "lock-Непрозрачность · Уведомления на экране блокировки",
+            "kind": "sliderRow",
+            "label": "Непрозрачность · Уведомления на экране блокировки",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Капсула счётчика уведомлений",
+        "items": [
+          {
+            "id": "lock-Стекло · Капсула счётчика уведомлений",
+            "kind": "switchRow",
+            "label": "Стекло · Капсула счётчика уведомлений",
+            "checked": false
+          },
+          {
+            "id": "lock-Непрозрачность · Капсула счётчика уведомлений",
+            "kind": "sliderRow",
+            "label": "Непрозрачность · Капсула счётчика уведомлений",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Кнопки ввода PIN",
+        "items": [
+          {
+            "id": "lock-Стекло · Кнопки ввода PIN",
+            "kind": "switchRow",
+            "label": "Стекло · Кнопки ввода PIN",
+            "checked": false
+          },
+          {
+            "id": "lock-Непрозрачность · Кнопки ввода PIN",
+            "kind": "sliderRow",
+            "label": "Непрозрачность · Кнопки ввода PIN",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Нижние ярлыки",
+        "items": [
+          {
+            "id": "lock-Стекло · Нижние ярлыки",
+            "kind": "switchRow",
+            "label": "Стекло · Нижние ярлыки",
+            "checked": false
+          },
+          {
+            "id": "lock-Непрозрачность · Нижние ярлыки",
+            "kind": "sliderRow",
+            "label": "Непрозрачность · Нижние ярлыки",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Виджеты экрана блокировки",
+        "items": [
+          {
+            "id": "lock-Стекло · Виджеты экрана блокировки",
+            "kind": "switchRow",
+            "label": "Стекло · Виджеты экрана блокировки",
+            "checked": false
+          },
+          {
+            "id": "lock-Непрозрачность · Виджеты экрана блокировки",
+            "kind": "sliderRow",
+            "label": "Непрозрачность · Виджеты экрана блокировки",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Мягкий свет",
+        "items": [
+          {
+            "id": "lock-soft_glass_blur",
+            "kind": "sliderRow",
+            "label": "Размытие стекла",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-soft_glass_strength",
+            "kind": "sliderRow",
+            "label": "Сила эффекта",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-soft_glass_response",
+            "kind": "sliderRow",
+            "label": "Чувствительность к наклону",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-soft_glass_width",
+            "kind": "sliderRow",
+            "label": "Ширина зоны преломления",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "lock-4-0",
+            "kind": "arrowRow",
+            "label": "Ваши настройки",
+            "to": "presets"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "lock-ui_restart_menu",
+            "kind": "arrowRow",
+            "label": "Варианты перезапуска",
+            "to": "restarts"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 0,
+    "tabs": [
+      {
+        "label": "Общие",
+        "to": "lock"
+      },
+      {
+        "label": "Цвета",
+        "to": "lock-colors"
+      },
+      {
+        "label": "Стиль",
+        "to": "lock-style"
+      }
+    ]
+  },
+  {
+    "id": "lock-colors",
+    "title": "Экран блокировки",
+    "sections": [
+      {
+        "caption": "Тон и цвет",
+        "items": [
+          {
+            "id": "lock-colors-4-0",
+            "kind": "sliderRow",
+            "label": "Насыщенность",
+            "value": 65,
+            "end": "65%"
+          },
+          {
+            "id": "lock-colors-4-1",
+            "kind": "sliderRow",
+            "label": "Яркость блюра",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Материал и цвет",
+        "items": [
+          {
+            "id": "lock-colors-ui_background_color",
+            "kind": "switchRow",
+            "label": "Цвет подложки",
+            "checked": false
+          },
+          {
+            "id": "lock-colors-ui_coloring_wallpaper",
+            "kind": "switchRow",
+            "label": "Цвета обоев",
+            "checked": false
+          },
+          {
+            "id": "lock-colors-ui_plate_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность подложки",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-colors-ui_tint_transparency",
+            "kind": "sliderRow",
+            "label": "Прозрачность тонировки",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-colors-ui_tint_lightness",
+            "kind": "sliderRow",
+            "label": "Светлота тона",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-colors-ui_hue",
+            "kind": "sliderRow",
+            "label": "Цветовой тон",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Цифры часов",
+        "items": [
+          {
+            "id": "lock-colors-Насыщенность · Цифры часов",
+            "kind": "sliderRow",
+            "label": "Насыщенность · Цифры часов",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-colors-Цвет · Цифры часов",
+            "kind": "sliderRow",
+            "label": "Цвет · Цифры часов",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Уведомления на экране блокировки",
+        "items": [
+          {
+            "id": "lock-colors-Насыщенность · Уведомления на экране блокировки",
+            "kind": "sliderRow",
+            "label": "Насыщенность · Уведомления на экране блокировки",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-colors-Цвет · Уведомления на экране блокировки",
+            "kind": "sliderRow",
+            "label": "Цвет · Уведомления на экране блокировки",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Капсула счётчика уведомлений",
+        "items": [
+          {
+            "id": "lock-colors-Насыщенность · Капсула счётчика уведомлений",
+            "kind": "sliderRow",
+            "label": "Насыщенность · Капсула счётчика уведомлений",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-colors-Цвет · Капсула счётчика уведомлений",
+            "kind": "sliderRow",
+            "label": "Цвет · Капсула счётчика уведомлений",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Кнопки ввода PIN",
+        "items": [
+          {
+            "id": "lock-colors-Насыщенность · Кнопки ввода PIN",
+            "kind": "sliderRow",
+            "label": "Насыщенность · Кнопки ввода PIN",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-colors-Цвет · Кнопки ввода PIN",
+            "kind": "sliderRow",
+            "label": "Цвет · Кнопки ввода PIN",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Нижние ярлыки",
+        "items": [
+          {
+            "id": "lock-colors-Насыщенность · Нижние ярлыки",
+            "kind": "sliderRow",
+            "label": "Насыщенность · Нижние ярлыки",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-colors-Цвет · Нижние ярлыки",
+            "kind": "sliderRow",
+            "label": "Цвет · Нижние ярлыки",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Виджеты экрана блокировки",
+        "items": [
+          {
+            "id": "lock-colors-Насыщенность · Виджеты экрана блокировки",
+            "kind": "sliderRow",
+            "label": "Насыщенность · Виджеты экрана блокировки",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-colors-Цвет · Виджеты экрана блокировки",
+            "kind": "sliderRow",
+            "label": "Цвет · Виджеты экрана блокировки",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 1,
+    "tabs": [
+      {
+        "label": "Общие",
+        "to": "lock"
+      },
+      {
+        "label": "Цвета",
+        "to": "lock-colors"
+      },
+      {
+        "label": "Стиль",
+        "to": "lock-style"
+      }
+    ]
+  },
+  {
+    "id": "lock-style",
+    "title": "Экран блокировки",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "lock-style-3-0",
+            "kind": "dropdownRow",
+            "label": "Тип стекла",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Жидкое стекло (Новый движок)"
+              },
+              {
+                "label": "Мягкий свет"
+              }
+            ],
+            "selected": 1
+          },
+          {
+            "id": "lock-style-3-1",
+            "kind": "sliderRow",
+            "label": "Радиус размытия",
+            "value": 52,
+            "end": "52%"
+          },
+          {
+            "id": "lock-style-3-2",
+            "kind": "sliderRow",
+            "label": "Резкость размытия",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Оптика стекла",
+        "items": [
+          {
+            "id": "lock-style-ui_glass_dispersion",
+            "kind": "sliderRow",
+            "label": "Дисперсия по краям",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-style-ui_glass_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность оттенка",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-style-ui_glass_glow",
+            "kind": "sliderRow",
+            "label": "Прозрачность снизу",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-style-ui_liquid_distortion",
+            "kind": "sliderRow",
+            "label": "Сила преломления",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-style-ui_glass_corner",
+            "kind": "sliderRow",
+            "label": "Скругление",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-style-ui_glass_rim",
+            "kind": "sliderRow",
+            "label": "Стеклянная кромка",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "lock-style-ui_liquid_width",
+            "kind": "sliderRow",
+            "label": "Ширина зоны преломления",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Цифры часов",
+        "items": [
+          {
+            "id": "lock-style-Материал · Цифры часов",
+            "kind": "dropdownRow",
+            "label": "Материал · Цифры часов",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Жидкое стекло (Новый движок)"
+              },
+              {
+                "label": "Мягкий свет"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "lock-style-Размытие · Цифры часов",
+            "kind": "sliderRow",
+            "label": "Размытие · Цифры часов",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Уведомления на экране блокировки",
+        "items": [
+          {
+            "id": "lock-style-Материал · Уведомления на экране блокировки",
+            "kind": "dropdownRow",
+            "label": "Материал · Уведомления на экране блокировки",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Жидкое стекло (Новый движок)"
+              },
+              {
+                "label": "Мягкий свет"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "lock-style-Размытие · Уведомления на экране блокировки",
+            "kind": "sliderRow",
+            "label": "Размытие · Уведомления на экране блокировки",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Капсула счётчика уведомлений",
+        "items": [
+          {
+            "id": "lock-style-Материал · Капсула счётчика уведомлений",
+            "kind": "dropdownRow",
+            "label": "Материал · Капсула счётчика уведомлений",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Жидкое стекло (Новый движок)"
+              },
+              {
+                "label": "Мягкий свет"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "lock-style-Размытие · Капсула счётчика уведомлений",
+            "kind": "sliderRow",
+            "label": "Размытие · Капсула счётчика уведомлений",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Кнопки ввода PIN",
+        "items": [
+          {
+            "id": "lock-style-Материал · Кнопки ввода PIN",
+            "kind": "dropdownRow",
+            "label": "Материал · Кнопки ввода PIN",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Жидкое стекло (Новый движок)"
+              },
+              {
+                "label": "Мягкий свет"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "lock-style-Размытие · Кнопки ввода PIN",
+            "kind": "sliderRow",
+            "label": "Размытие · Кнопки ввода PIN",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Нижние ярлыки",
+        "items": [
+          {
+            "id": "lock-style-Материал · Нижние ярлыки",
+            "kind": "dropdownRow",
+            "label": "Материал · Нижние ярлыки",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Жидкое стекло (Новый движок)"
+              },
+              {
+                "label": "Мягкий свет"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "lock-style-Размытие · Нижние ярлыки",
+            "kind": "sliderRow",
+            "label": "Размытие · Нижние ярлыки",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Виджеты экрана блокировки",
+        "items": [
+          {
+            "id": "lock-style-Материал · Виджеты экрана блокировки",
+            "kind": "dropdownRow",
+            "label": "Материал · Виджеты экрана блокировки",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Жидкое стекло (Новый движок)"
+              },
+              {
+                "label": "Мягкий свет"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "lock-style-Размытие · Виджеты экрана блокировки",
+            "kind": "sliderRow",
+            "label": "Размытие · Виджеты экрана блокировки",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 2,
+    "tabs": [
+      {
+        "label": "Общие",
+        "to": "lock"
+      },
+      {
+        "label": "Цвета",
+        "to": "lock-colors"
+      },
+      {
+        "label": "Стиль",
+        "to": "lock-style"
+      }
+    ]
+  },
+  {
+    "id": "glass",
+    "title": "Общее стекло",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "glass-ui_section_enabled",
+            "kind": "switchRow",
+            "label": "Включить раздел",
+            "checked": false
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "glass-3-1",
+            "kind": "dropdownRow",
+            "label": "Тип стекла",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Жидкое стекло (Новый движок)"
+              },
+              {
+                "label": "Мягкий свет"
+              }
+            ],
+            "selected": 1
+          },
+          {
+            "id": "glass-3-0",
+            "kind": "switchRow",
+            "label": "Общие настройки стекла",
+            "checked": true
+          }
+        ]
+      },
+      {
+        "caption": "Настройки раздела",
+        "items": [
+          {
+            "id": "glass-soft_glass_width",
+            "kind": "sliderRow",
+            "label": "Ширина зоны преломления",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "glass-4-0",
+            "kind": "arrowRow",
+            "label": "Ваши настройки",
+            "to": "presets"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "glass-ui_restart_menu",
+            "kind": "arrowRow",
+            "label": "Варианты перезапуска",
+            "to": "restarts"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 0,
+    "tabs": [
+      {
+        "label": "Общие",
+        "to": "glass"
+      },
+      {
+        "label": "Цвета",
+        "to": "glass-colors"
+      },
+      {
+        "label": "Стиль",
+        "to": "glass-style"
+      }
+    ]
+  },
+  {
+    "id": "glass-colors",
+    "title": "Общее стекло",
+    "sections": [
+      {
+        "caption": "Тон и цвет",
+        "items": [
+          {
+            "id": "glass-colors-4-0",
+            "kind": "sliderRow",
+            "label": "Насыщенность",
+            "value": 65,
+            "end": "65%"
+          },
+          {
+            "id": "glass-colors-4-1",
+            "kind": "sliderRow",
+            "label": "Яркость блюра",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Материал и цвет",
+        "items": [
+          {
+            "id": "glass-colors-ui_background_color",
+            "kind": "switchRow",
+            "label": "Цвет подложки",
+            "checked": false
+          },
+          {
+            "id": "glass-colors-ui_coloring_wallpaper",
+            "kind": "switchRow",
+            "label": "Цвета обоев",
+            "checked": false
+          },
+          {
+            "id": "glass-colors-ui_plate_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность подложки",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "glass-colors-ui_tint_transparency",
+            "kind": "sliderRow",
+            "label": "Прозрачность тонировки",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "glass-colors-ui_tint_lightness",
+            "kind": "sliderRow",
+            "label": "Светлота тона",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "glass-colors-ui_hue",
+            "kind": "sliderRow",
+            "label": "Цветовой тон",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 1,
+    "tabs": [
+      {
+        "label": "Общие",
+        "to": "glass"
+      },
+      {
+        "label": "Цвета",
+        "to": "glass-colors"
+      },
+      {
+        "label": "Стиль",
+        "to": "glass-style"
+      }
+    ]
+  },
+  {
+    "id": "glass-style",
+    "title": "Общее стекло",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "glass-style-3-0",
+            "kind": "dropdownRow",
+            "label": "Тип стекла",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Жидкое стекло (Новый движок)"
+              },
+              {
+                "label": "Мягкий свет"
+              }
+            ],
+            "selected": 1
+          },
+          {
+            "id": "glass-style-3-1",
+            "kind": "sliderRow",
+            "label": "Радиус размытия",
+            "value": 52,
+            "end": "52%"
+          },
+          {
+            "id": "glass-style-3-2",
+            "kind": "sliderRow",
+            "label": "Резкость размытия",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Оптика стекла",
+        "items": [
+          {
+            "id": "glass-style-ui_glass_dispersion",
+            "kind": "sliderRow",
+            "label": "Дисперсия по краям",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "glass-style-ui_glass_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность оттенка",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "glass-style-ui_glass_glow",
+            "kind": "sliderRow",
+            "label": "Прозрачность снизу",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "glass-style-ui_liquid_distortion",
+            "kind": "sliderRow",
+            "label": "Сила преломления",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "glass-style-ui_glass_corner",
+            "kind": "sliderRow",
+            "label": "Скругление",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "glass-style-ui_glass_rim",
+            "kind": "sliderRow",
+            "label": "Стеклянная кромка",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "glass-style-ui_liquid_width",
+            "kind": "sliderRow",
+            "label": "Ширина зоны преломления",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 2,
+    "tabs": [
+      {
+        "label": "Общие",
+        "to": "glass"
+      },
+      {
+        "label": "Цвета",
+        "to": "glass-colors"
+      },
+      {
+        "label": "Стиль",
+        "to": "glass-style"
+      }
+    ]
+  },
+  {
+    "id": "shade",
+    "title": "Центр управления",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "shade-3-0",
+            "kind": "switchRow",
+            "label": "Включить стекло",
+            "checked": true
+          },
+          {
+            "id": "shade-3-1",
+            "kind": "dropdownRow",
+            "label": "Тип стекла",
+            "end": "Мягкий свет",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Жидкое стекло (Новый движок)"
+              },
+              {
+                "label": "Мягкий свет"
+              }
+            ],
+            "selected": 3
+          }
+        ]
+      },
+      {
+        "caption": "Стекло «Мягкий свет»",
+        "items": [
+          {
+            "id": "shade-5-2",
+            "kind": "switchRow",
+            "label": "Блик реагирует на наклон",
+            "checked": false
+          },
+          {
+            "id": "shade-5-1",
+            "kind": "sliderRow",
+            "label": "Размытие стекла",
+            "value": 62,
+            "end": "62%"
+          },
+          {
+            "id": "shade-5-0",
+            "kind": "sliderRow",
+            "label": "Сила эффекта",
+            "value": 55,
+            "end": "55%"
+          }
+        ]
+      },
+      {
+        "caption": "Размытие фона центра управления",
+        "items": [
+          {
+            "id": "shade-7-0",
+            "kind": "switchRow",
+            "label": "Настраивать размытие ColorOS",
+            "checked": true
+          },
+          {
+            "id": "shade-7-1",
+            "kind": "sliderRow",
+            "label": "Затемнение фона",
+            "value": 30,
+            "end": "30%"
+          }
+        ]
+      },
+      {
+        "caption": "Мягкий свет",
+        "items": [
+          {
+            "id": "shade-soft_glass_response",
+            "kind": "sliderRow",
+            "label": "Чувствительность к наклону",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-soft_glass_width",
+            "kind": "sliderRow",
+            "label": "Ширина зоны преломления",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Плитки",
+        "items": [
+          {
+            "id": "shade-shade_glass_component",
+            "kind": "dropdownRow",
+            "label": "Компонент",
+            "tabs": [
+              {
+                "label": "Большие плитки"
+              },
+              {
+                "label": "Круглые переключатели"
+              },
+              {
+                "label": "Остальные плитки"
+              },
+              {
+                "label": "Музыкальный плеер"
+              },
+              {
+                "label": "Ползунок яркости"
+              },
+              {
+                "label": "Ползунок громкости"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "shade-shade_glass_native_tile_blur",
+            "kind": "switchRow",
+            "label": "Штатное размытие плиток",
+            "checked": false
+          },
+          {
+            "id": "shade-flexible_grid_title",
+            "kind": "arrowRow",
+            "label": "Гибкая сетка",
+            "to": "flex-grid",
+            "icon": "Tune"
+          }
+        ]
+      },
+      {
+        "caption": "Материал",
+        "items": [
+          {
+            "id": "shade-shade_glass_mode",
+            "kind": "dropdownRow",
+            "label": "Материал компонента",
+            "tabs": [
+              {
+                "label": "Как у панели"
+              },
+              {
+                "label": "Системный вид"
+              },
+              {
+                "label": "Свои параметры"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "shade-shade_glass_live",
+            "kind": "switchRow",
+            "label": "Обновлять фон в реальном времени",
+            "checked": false
+          },
+          {
+            "id": "shade-shade_glass_economy",
+            "kind": "switchRow",
+            "label": "Снизить частоту захвата и разрешение",
+            "checked": false
+          },
+          {
+            "id": "shade-shade_glass_120fps",
+            "kind": "switchRow",
+            "label": "Стекло до 120 к/с",
+            "checked": false
+          },
+          {
+            "id": "shade-shade_glass_auto_theme",
+            "kind": "switchRow",
+            "label": "Цвет по системной теме",
+            "checked": false
+          },
+          {
+            "id": "shade-shade_glass_outer_shadow",
+            "kind": "sliderRow",
+            "label": "Внешняя тень",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_reflection",
+            "kind": "sliderRow",
+            "label": "Внутренние отражения",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_inner_shadow",
+            "kind": "sliderRow",
+            "label": "Внутренняя тень",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_depth",
+            "kind": "sliderRow",
+            "label": "Глубина поверхности",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_dispersion_strength",
+            "kind": "sliderRow",
+            "label": "Интенсивность аберрации",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_edge",
+            "kind": "sliderRow",
+            "label": "Искажение краёв",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_contrast",
+            "kind": "sliderRow",
+            "label": "Контрастность",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_saturation",
+            "kind": "sliderRow",
+            "label": "Насыщенность",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_highlight_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность блика",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность стекла",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_rim",
+            "kind": "sliderRow",
+            "label": "Подсветка краёв",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_blur_opacity",
+            "kind": "sliderRow",
+            "label": "Прозрачность размытия",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_radius",
+            "kind": "sliderRow",
+            "label": "Радиус размытия",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_corner",
+            "kind": "sliderRow",
+            "label": "Радиус скругления",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_strength",
+            "kind": "sliderRow",
+            "label": "Сила преломления",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_highlight_width",
+            "kind": "sliderRow",
+            "label": "Ширина блика",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_outline_width",
+            "kind": "sliderRow",
+            "label": "Ширина контура",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_highlight_brightness",
+            "kind": "sliderRow",
+            "label": "Яркость блика",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "shade-shade_glass_brightness",
+            "kind": "sliderRow",
+            "label": "Яркость фона стекла",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "shade-ui_restart_menu",
+            "kind": "arrowRow",
+            "label": "Варианты перезапуска",
+            "to": "restarts"
+          },
+          {
+            "id": "shade-shade_glass_reset",
+            "kind": "button",
+            "label": "Сбросить настройки панели"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 0,
+    "tabs": [
+      {
+        "label": "Центр управления",
+        "to": "shade"
+      },
+      {
+        "label": "Центр уведомлений",
+        "to": "notifications"
+      }
+    ]
+  },
+  {
+    "id": "notifications",
+    "title": "Центр уведомлений",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "notifications-3-0",
+            "kind": "switchRow",
+            "label": "Включить стекло",
+            "checked": true
+          },
+          {
+            "id": "notifications-3-1",
+            "kind": "dropdownRow",
+            "label": "Тип стекла",
+            "end": "Мягкий свет",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Жидкое стекло (Новый движок)"
+              },
+              {
+                "label": "Мягкий свет"
+              }
+            ],
+            "selected": 3
+          }
+        ]
+      },
+      {
+        "caption": "Стекло «Мягкий свет»",
+        "items": [
+          {
+            "id": "notifications-5-2",
+            "kind": "switchRow",
+            "label": "Блик реагирует на наклон",
+            "checked": false
+          },
+          {
+            "id": "notifications-5-1",
+            "kind": "sliderRow",
+            "label": "Размытие стекла",
+            "value": 62,
+            "end": "62%"
+          },
+          {
+            "id": "notifications-5-0",
+            "kind": "sliderRow",
+            "label": "Сила эффекта",
+            "value": 55,
+            "end": "55%"
+          }
+        ]
+      },
+      {
+        "caption": "Мягкий свет",
+        "items": [
+          {
+            "id": "notifications-soft_glass_response",
+            "kind": "sliderRow",
+            "label": "Чувствительность к наклону",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-soft_glass_width",
+            "kind": "sliderRow",
+            "label": "Ширина зоны преломления",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Уведомления",
+        "items": [
+          {
+            "id": "notifications-shade_glass_component",
+            "kind": "dropdownRow",
+            "label": "Компонент",
+            "tabs": [
+              {
+                "label": "Обычные уведомления"
+              },
+              {
+                "label": "Развёрнутые уведомления"
+              },
+              {
+                "label": "Групповые уведомления"
+              },
+              {
+                "label": "Кнопки действий"
+              },
+              {
+                "label": "Кнопка очистки"
+              }
+            ],
+            "selected": 0
+          }
+        ]
+      },
+      {
+        "caption": "Материал",
+        "items": [
+          {
+            "id": "notifications-shade_glass_mode",
+            "kind": "dropdownRow",
+            "label": "Материал компонента",
+            "tabs": [
+              {
+                "label": "Как у панели"
+              },
+              {
+                "label": "Системный вид"
+              },
+              {
+                "label": "Свои параметры"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "notifications-shade_glass_live",
+            "kind": "switchRow",
+            "label": "Обновлять фон в реальном времени",
+            "checked": false
+          },
+          {
+            "id": "notifications-shade_glass_economy",
+            "kind": "switchRow",
+            "label": "Снизить частоту захвата и разрешение",
+            "checked": false
+          },
+          {
+            "id": "notifications-shade_glass_120fps",
+            "kind": "switchRow",
+            "label": "Стекло до 120 к/с",
+            "checked": false
+          },
+          {
+            "id": "notifications-shade_glass_auto_theme",
+            "kind": "switchRow",
+            "label": "Цвет по системной теме",
+            "checked": false
+          },
+          {
+            "id": "notifications-shade_glass_outer_shadow",
+            "kind": "sliderRow",
+            "label": "Внешняя тень",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_reflection",
+            "kind": "sliderRow",
+            "label": "Внутренние отражения",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_inner_shadow",
+            "kind": "sliderRow",
+            "label": "Внутренняя тень",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_depth",
+            "kind": "sliderRow",
+            "label": "Глубина поверхности",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_dispersion_strength",
+            "kind": "sliderRow",
+            "label": "Интенсивность аберрации",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_edge",
+            "kind": "sliderRow",
+            "label": "Искажение краёв",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_contrast",
+            "kind": "sliderRow",
+            "label": "Контрастность",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_saturation",
+            "kind": "sliderRow",
+            "label": "Насыщенность",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_highlight_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность блика",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность стекла",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_rim",
+            "kind": "sliderRow",
+            "label": "Подсветка краёв",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_blur_opacity",
+            "kind": "sliderRow",
+            "label": "Прозрачность размытия",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_radius",
+            "kind": "sliderRow",
+            "label": "Радиус размытия",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_corner",
+            "kind": "sliderRow",
+            "label": "Радиус скругления",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_strength",
+            "kind": "sliderRow",
+            "label": "Сила преломления",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_highlight_width",
+            "kind": "sliderRow",
+            "label": "Ширина блика",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_outline_width",
+            "kind": "sliderRow",
+            "label": "Ширина контура",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_highlight_brightness",
+            "kind": "sliderRow",
+            "label": "Яркость блика",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "notifications-shade_glass_brightness",
+            "kind": "sliderRow",
+            "label": "Яркость фона стекла",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "notifications-ui_restart_menu",
+            "kind": "arrowRow",
+            "label": "Варианты перезапуска",
+            "to": "restarts"
+          },
+          {
+            "id": "notifications-shade_glass_reset",
+            "kind": "button",
+            "label": "Сбросить настройки панели"
+          }
+        ]
+      }
+    ],
+    "selectedTab": 1,
+    "tabs": [
+      {
+        "label": "Центр управления",
+        "to": "shade"
+      },
+      {
+        "label": "Центр уведомлений",
+        "to": "notifications"
+      }
+    ]
+  },
+  {
+    "id": "sidebar",
+    "title": "Умная боковая панель",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "sidebar-2-0",
+            "kind": "switchRow",
+            "label": "Включить стекло",
+            "checked": true
+          },
+          {
+            "id": "sidebar-2-2",
+            "kind": "sliderRow",
+            "label": "Размытие стекла",
+            "value": 62,
+            "end": "62%"
+          },
+          {
+            "id": "sidebar-2-1",
+            "kind": "sliderRow",
+            "label": "Сила эффекта",
+            "value": 55,
+            "end": "55%"
+          },
+          {
+            "id": "sidebar-2-3",
+            "kind": "arrowRow",
+            "label": "Перезапустить умную боковую панель"
+          }
+        ]
+      },
+      {
+        "caption": "Мягкий свет",
+        "items": [
+          {
+            "id": "sidebar-soft_glass_response",
+            "kind": "sliderRow",
+            "label": "Чувствительность к наклону",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "sidebar-soft_glass_width",
+            "kind": "sliderRow",
+            "label": "Ширина зоны преломления",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "light",
+    "title": "Свет и оптика",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "light-2-2",
+            "kind": "sliderRow",
+            "label": "Длина блика",
+            "value": 44,
+            "end": "44%"
+          },
+          {
+            "id": "light-2-1",
+            "kind": "sliderRow",
+            "label": "Мягкость кромки",
+            "value": 55,
+            "end": "55%"
+          },
+          {
+            "id": "light-2-0",
+            "kind": "sliderRow",
+            "label": "Направление света",
+            "value": 25,
+            "end": "90°"
+          }
+        ]
+      },
+      {
+        "caption": "Подсветка и контур",
+        "items": [
+          {
+            "id": "light-ui_dark_contour_strength",
+            "kind": "switchRow",
+            "label": "Непрозрачность контура",
+            "checked": false
+          },
+          {
+            "id": "light-ui_logo_outline",
+            "kind": "switchRow",
+            "label": "Окантовка логотипов",
+            "checked": true
+          },
+          {
+            "id": "light-edge_strength",
+            "kind": "switchRow",
+            "label": "Сила блика",
+            "checked": true
+          },
+          {
+            "id": "light-ui_logo_outline_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность окантовки",
+            "value": 100,
+            "end": "100%"
+          },
+          {
+            "id": "light-ui_logo_outline_width",
+            "kind": "sliderRow",
+            "label": "Толщина окантовки",
+            "value": 16,
+            "end": "16%"
+          },
+          {
+            "id": "light-ui_logo_outline_brightness",
+            "kind": "sliderRow",
+            "label": "Яркость окантовки",
+            "value": 90,
+            "end": "90%"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "performance",
+    "title": "Производительность",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "performance-2-0",
+            "kind": "dropdownRow",
+            "label": "Производительность",
+            "tabs": [
+              {
+                "label": "Авто"
+              },
+              {
+                "label": "Баланс"
+              },
+              {
+                "label": "Экономия"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "performance-2-2",
+            "kind": "switchRow",
+            "label": "Облегчённое стекло в меню приложений",
+            "checked": false
+          },
+          {
+            "id": "performance-2-1",
+            "kind": "sliderRow",
+            "label": "Разрешение фона",
+            "value": 60,
+            "end": "60%"
+          }
+        ]
+      },
+      {
+        "caption": "Настройки производительности",
+        "items": [
+          {
+            "id": "performance-ui_transition_live_glass",
+            "kind": "switchRow",
+            "label": "Живое стекло на иконке в переходах",
+            "checked": false
+          },
+          {
+            "id": "performance-ui_ltpo_idle",
+            "kind": "switchRow",
+            "label": "Оптимизация LTPO",
+            "checked": true
+          },
+          {
+            "id": "performance-ui_165hz_pacing",
+            "kind": "switchRow",
+            "label": "Синхронизация стекла для 165 Гц",
+            "checked": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "motion",
+    "title": "Анимации iOS",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "motion-2-0",
+            "kind": "switchRow",
+            "label": "Переходы приложений",
+            "checked": true
+          },
+          {
+            "id": "motion-2-2",
+            "kind": "switchRow",
+            "label": "Размытие рабочего стола при переходах",
+            "checked": true
+          },
+          {
+            "id": "motion-2-1",
+            "kind": "switchRow",
+            "label": "Эффект джина",
+            "checked": false
+          }
+        ]
+      },
+      {
+        "caption": "Физика пружины",
+        "items": [
+          {
+            "id": "motion-4-0",
+            "kind": "sliderRow",
+            "label": "Жёсткость пружины наклона",
+            "value": 60
+          },
+          {
+            "id": "motion-4-1",
+            "kind": "sliderRow",
+            "label": "Затухание наклона",
+            "value": 42
+          }
+        ]
+      },
+      {
+        "caption": "Открытие и закрытие",
+        "items": [
+          {
+            "id": "motion-ui_ba31k_title",
+            "kind": "switchRow",
+            "label": "Анимации iOS",
+            "checked": true
+          },
+          {
+            "id": "motion-app_tilt_close",
+            "kind": "switchRow",
+            "label": "Закрытие приложений",
+            "checked": true
+          },
+          {
+            "id": "motion-app_tilt_open",
+            "kind": "switchRow",
+            "label": "Открытие приложений",
+            "checked": true
+          },
+          {
+            "id": "motion-ui_genie_droplet",
+            "kind": "switchRow",
+            "label": "Скругление «каплей»",
+            "checked": true
+          },
+          {
+            "id": "motion-ui_genie_trajectory",
+            "kind": "switchRow",
+            "label": "Траектория окна iOS",
+            "checked": true
+          },
+          {
+            "id": "motion-ui_ba31k_duration",
+            "kind": "sliderRow",
+            "label": "Длительность перехода",
+            "value": 90,
+            "end": "90%"
+          },
+          {
+            "id": "motion-ui_ba31k_velocity",
+            "kind": "sliderRow",
+            "label": "Начальная скорость наклона",
+            "value": 82,
+            "end": "82%"
+          },
+          {
+            "id": "motion-ui_ba31k_speed",
+            "kind": "sliderRow",
+            "label": "Общая скорость этого движка",
+            "value": 70,
+            "end": "70%"
+          },
+          {
+            "id": "motion-ui_ba31k_bounce",
+            "kind": "sliderRow",
+            "label": "Отскок при жесте «Домой»",
+            "value": 100,
+            "end": "100%"
+          },
+          {
+            "id": "motion-ui_ios_deformation_strength",
+            "kind": "sliderRow",
+            "label": "Сила деформации",
+            "value": 100,
+            "end": "200%"
+          },
+          {
+            "id": "motion-ui_ios_tilt_strength",
+            "kind": "sliderRow",
+            "label": "Сила наклона",
+            "value": 11,
+            "end": "11%"
+          },
+          {
+            "id": "motion-app_tilt_strength",
+            "kind": "sliderRow",
+            "label": "Сила эффекта",
+            "value": 11,
+            "end": "11%"
+          },
+          {
+            "id": "motion-ui_ba31k_droplet_strength",
+            "kind": "sliderRow",
+            "label": "Сила эффекта капли",
+            "value": 100,
+            "end": "100%"
+          },
+          {
+            "id": "motion-ui_genie_close_speed",
+            "kind": "sliderRow",
+            "label": "Скорость закрытия",
+            "value": 100,
+            "end": "120%"
+          },
+          {
+            "id": "motion-ui_genie_open_speed",
+            "kind": "sliderRow",
+            "label": "Скорость открытия",
+            "value": 100,
+            "end": "120%"
+          },
+          {
+            "id": "motion-ui_reset_section",
+            "kind": "button",
+            "label": "Сбросить настройки раздела"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "camera",
+    "title": "iOS Smooth Video Zoom",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "camera-2-0",
+            "kind": "switchRow",
+            "label": "Включить плавный зум",
+            "checked": true
+          },
+          {
+            "id": "camera-photo-anim",
+            "kind": "switchRow",
+            "label": "Анимация зума как в фото",
+            "supporting": "Стоковая физика и кривая зума из фоторежима при переключении кратности в видео",
+            "checked": false
+          },
+          {
+            "id": "camera-lens-crop",
+            "kind": "switchRow",
+            "label": "Бесшовная смена камер (кадрирование)",
+            "supporting": "Скрывает подёргивания при смене модулей (0.6x / 1x / 3x) кадрированием и предпрогревом сенсора как в фото",
+            "checked": false
+          },
+          {
+            "id": "camera-2-2",
+            "kind": "sliderRow",
+            "label": "Скорость отдаления",
+            "value": 47
+          },
+          {
+            "id": "camera-2-1",
+            "kind": "sliderRow",
+            "label": "Скорость приближения",
+            "value": 55
+          }
+        ]
+      },
+      {
+        "caption": "Управление",
+        "items": [
+          {
+            "id": "camera-4-2",
+            "kind": "switchRow",
+            "label": "Сглаживать кнопки фиксированного зума",
+            "checked": false
+          },
+          {
+            "id": "camera-4-0",
+            "kind": "switchRow",
+            "label": "Сглаживать масштабирование двумя пальцами",
+            "checked": true
+          },
+          {
+            "id": "camera-4-1",
+            "kind": "switchRow",
+            "label": "Сглаживать ползунок зума",
+            "checked": true
+          }
+        ]
+      },
+      {
+        "caption": "Кривая зума",
+        "items": [
+          {
+            "id": "camera-camera_zoom_mode",
+            "kind": "dropdownRow",
+            "label": "Режим плавности",
+            "tabs": [
+              {
+                "label": "Инерция"
+              },
+              {
+                "label": "Тонкая настройка зума"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "camera-camera_zoom_collect",
+            "kind": "switchRow",
+            "label": "Собирать метрики зума",
+            "checked": false
+          },
+          {
+            "id": "camera-camera_zoom_response",
+            "kind": "sliderRow",
+            "label": "Время реакции на жест",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "camera-camera_zoom_bezier_second",
+            "kind": "sliderRow",
+            "label": "Второй параметр Безье",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "camera-camera_zoom_braking",
+            "kind": "sliderRow",
+            "label": "Замедление",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "camera-camera_zoom_speed_max",
+            "kind": "sliderRow",
+            "label": "Максимальная скорость",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "camera-camera_zoom_jerk",
+            "kind": "sliderRow",
+            "label": "Ограничение рывков",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "camera-camera_zoom_bezier_first",
+            "kind": "sliderRow",
+            "label": "Первый параметр Безье",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "camera-camera_zoom_damping",
+            "kind": "sliderRow",
+            "label": "Сглаживание",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "camera-camera_zoom_acceleration",
+            "kind": "sliderRow",
+            "label": "Ускорение",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "camera-camera_zoom_sensitivity",
+            "kind": "sliderRow",
+            "label": "Чувствительность жестов",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "camera-camera_zoom_curve",
+            "kind": "basicRow",
+            "label": "Кривая движения",
+            "end": "—"
+          },
+          {
+            "id": "camera-camera_zoom_preview",
+            "kind": "basicRow",
+            "label": "Расчётная траектория зума",
+            "end": "—"
+          },
+          {
+            "id": "camera-camera_zoom_refresh",
+            "kind": "button",
+            "label": "Обновить диагностику"
+          },
+          {
+            "id": "camera-restart",
+            "kind": "button",
+            "label": "Перезапустить камеру"
+          }
+        ]
+      },
+      {
+        "caption": "Диагностика",
+        "items": [
+          {
+            "id": "camera-camera_zoom_state",
+            "kind": "basicRow",
+            "label": "Состояние перехвата",
+            "end": "Проверка…"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "haptic",
+    "title": "Haptic Studio",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "haptic-2-0",
+            "kind": "card",
+            "label": "Haptic Studio"
+          }
+        ]
+      },
+      {
+        "caption": "Паттерн",
+        "items": [
+          {
+            "id": "haptic-Режим",
+            "kind": "dropdownRow",
+            "label": "Режим",
+            "tabs": [
+              {
+                "label": "Вручную"
+              },
+              {
+                "label": "Из мелодии"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "haptic-Тип вибрации",
+            "kind": "dropdownRow",
+            "label": "Тип вибрации",
+            "tabs": [
+              {
+                "label": "Импульс"
+              },
+              {
+                "label": "Плавный переход"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "haptic-Длительность",
+            "kind": "sliderRow",
+            "label": "Длительность",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "haptic-Интенсивность",
+            "kind": "sliderRow",
+            "label": "Интенсивность",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "haptic-Тональность",
+            "kind": "sliderRow",
+            "label": "Тональность",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "haptic-Название паттерна",
+            "kind": "inputRow",
+            "label": "Название паттерна"
+          },
+          {
+            "id": "haptic-Добавить точку",
+            "kind": "button",
+            "label": "Добавить точку"
+          },
+          {
+            "id": "haptic-Предпросмотр вибрации",
+            "kind": "button",
+            "label": "Предпросмотр вибрации"
+          }
+        ]
+      },
+      {
+        "caption": "Генератор по мелодии",
+        "items": [
+          {
+            "id": "haptic-Плотность импульсов",
+            "kind": "sliderRow",
+            "label": "Плотность импульсов",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "haptic-Чувствительность к мелодии",
+            "kind": "sliderRow",
+            "label": "Чувствительность к мелодии",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "haptic-Выбрать мелодию",
+            "kind": "button",
+            "label": "Выбрать мелодию"
+          },
+          {
+            "id": "haptic-Сгенерировать паттерн",
+            "kind": "button",
+            "label": "Сгенерировать паттерн"
+          },
+          {
+            "id": "haptic-Сохранить паттерн",
+            "kind": "button",
+            "label": "Сохранить паттерн"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "restarts",
+    "title": "Варианты перезапуска",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "restarts-ui_restart_launcher",
+            "kind": "button",
+            "label": "Перезапустить лаунчер"
+          },
+          {
+            "id": "restarts-ui_restart_systemui",
+            "kind": "button",
+            "label": "Перезапустить System UI"
+          },
+          {
+            "id": "restarts-soft_glass_sidebar_restart",
+            "kind": "button",
+            "label": "Перезапустить умную боковую панель"
+          },
+          {
+            "id": "restarts-camera",
+            "kind": "button",
+            "label": "Перезапустить камеру"
+          },
+          {
+            "id": "restarts-ui_soft_restart",
+            "kind": "button",
+            "label": "Мягкая перезагрузка"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "flex-grid",
+    "title": "Гибкая сетка",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "flex-grid-beta_notice",
+            "kind": "basicRow",
+            "label": "Бета-функция",
+            "end": "Beta"
+          }
+        ]
+      },
+      {
+        "caption": "Размеры плиток",
+        "items": [
+          {
+            "id": "flex-grid-flexible_grid_animate",
+            "kind": "switchRow",
+            "label": "Анимированное изменение размеров",
+            "checked": false
+          },
+          {
+            "id": "flex-grid-flexible_grid_split_sliders",
+            "kind": "switchRow",
+            "label": "Раздельные ползунки яркости и громкости",
+            "checked": false
+          },
+          {
+            "id": "flex-grid-flexible_grid_blur",
+            "kind": "switchRow",
+            "label": "Размытие при растягивании",
+            "checked": false
+          },
+          {
+            "id": "flex-grid-flexible_grid_resize",
+            "kind": "switchRow",
+            "label": "Свободное изменение размеров плиток",
+            "checked": false
+          },
+          {
+            "id": "flex-grid-flexible_grid_haptics",
+            "kind": "switchRow",
+            "label": "Тактильная отдача при изменении размера",
+            "checked": false
+          },
+          {
+            "id": "flex-grid-flexible_grid_blur_strength",
+            "kind": "sliderRow",
+            "label": "Интенсивность размытия",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Музыкальный плеер",
+        "items": [
+          {
+            "id": "flex-grid-flexible_grid_player_layout",
+            "kind": "dropdownRow",
+            "label": "Оформление большого плеера",
+            "tabs": [
+              {
+                "label": "Стандартное"
+              },
+              {
+                "label": "Обложка слева"
+              },
+              {
+                "label": "Название по центру"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "flex-grid-flexible_grid_player_seek",
+            "kind": "switchRow",
+            "label": "Позиция воспроизведения",
+            "checked": false
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "flex-grid-flexible_grid_apply",
+            "kind": "button",
+            "label": "Применить изменения сетки"
+          },
+          {
+            "id": "flex-grid-flexible_grid_reset",
+            "kind": "button",
+            "label": "Сброс расположения и размеров плиток"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "app-menu",
+    "title": "Контекстное меню приложений",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "app-menu-ui_section_enabled",
+            "kind": "switchRow",
+            "label": "Включить раздел",
+            "checked": false
+          },
+          {
+            "id": "app-menu-ui_app_menu_material",
+            "kind": "dropdownRow",
+            "label": "Стекло меню",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Жидкое стекло (Новый движок)"
+              },
+              {
+                "label": "Мягкий свет"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "app-menu-ui_glass_dispersion",
+            "kind": "sliderRow",
+            "label": "Дисперсия по краям",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "app-menu-ui_glass_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность оттенка",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "app-menu-ui_blur_radius",
+            "kind": "sliderRow",
+            "label": "Радиус размытия",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "app-menu-ui_liquid_distortion",
+            "kind": "sliderRow",
+            "label": "Сила преломления",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "app-menu-ui_glass_corner",
+            "kind": "sliderRow",
+            "label": "Скругление",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "app-menu-ui_glass_rim",
+            "kind": "sliderRow",
+            "label": "Стеклянная кромка",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "app-menu-ui_liquid_width",
+            "kind": "sliderRow",
+            "label": "Ширина зоны преломления",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Цвет материала",
+        "items": [
+          {
+            "id": "app-menu-ui_coloring_wallpaper",
+            "kind": "switchRow",
+            "label": "Цвета обоев",
+            "checked": false
+          },
+          {
+            "id": "app-menu-ui_saturation",
+            "kind": "sliderRow",
+            "label": "Насыщенность",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "app-menu-ui_hue",
+            "kind": "sliderRow",
+            "label": "Цветовой тон",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "app-menu-ui_brightness",
+            "kind": "sliderRow",
+            "label": "Яркость",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Фон",
+        "items": [
+          {
+            "id": "app-menu-ui_app_menu_background_blur",
+            "kind": "dropdownRow",
+            "label": "Размытие за меню",
+            "tabs": [
+              {
+                "label": "Системное"
+              },
+              {
+                "label": "Включено"
+              },
+              {
+                "label": "Выключено"
+              }
+            ],
+            "selected": 0
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "app-menu-ui_restart_menu",
+            "kind": "arrowRow",
+            "label": "Варианты перезапуска",
+            "to": "restarts"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "drawer-folders",
+    "title": "Карточки категорий приложений",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "drawer-folders-ui_section_enabled",
+            "kind": "switchRow",
+            "label": "Включить раздел",
+            "checked": false
+          },
+          {
+            "id": "drawer-folders-ui_drawer_folders_material",
+            "kind": "dropdownRow",
+            "label": "Стекло карточек категорий",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Жидкое стекло (Новый движок)"
+              },
+              {
+                "label": "Мягкий свет"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "drawer-folders-ui_glass_dispersion",
+            "kind": "sliderRow",
+            "label": "Дисперсия по краям",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "drawer-folders-ui_glass_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность оттенка",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "drawer-folders-ui_blur_radius",
+            "kind": "sliderRow",
+            "label": "Радиус размытия",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "drawer-folders-ui_liquid_distortion",
+            "kind": "sliderRow",
+            "label": "Сила преломления",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "drawer-folders-ui_glass_corner",
+            "kind": "sliderRow",
+            "label": "Скругление",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "drawer-folders-ui_glass_rim",
+            "kind": "sliderRow",
+            "label": "Стеклянная кромка",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "drawer-folders-ui_liquid_width",
+            "kind": "sliderRow",
+            "label": "Ширина зоны преломления",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Цвет материала",
+        "items": [
+          {
+            "id": "drawer-folders-ui_coloring_wallpaper",
+            "kind": "switchRow",
+            "label": "Цвета обоев",
+            "checked": false
+          },
+          {
+            "id": "drawer-folders-ui_saturation",
+            "kind": "sliderRow",
+            "label": "Насыщенность",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "drawer-folders-ui_hue",
+            "kind": "sliderRow",
+            "label": "Цветовой тон",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "drawer-folders-ui_brightness",
+            "kind": "sliderRow",
+            "label": "Яркость",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "drawer-folders-ui_restart_menu",
+            "kind": "arrowRow",
+            "label": "Варианты перезапуска",
+            "to": "restarts"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "import-config",
+    "title": "Импорт конфигурации",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "import-config-Формат файла",
+            "kind": "basicRow",
+            "label": "Формат файла",
+            "end": "JSON"
+          },
+          {
+            "id": "import-config-Выбрать файл",
+            "kind": "button",
+            "label": "Выбрать файл"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "export-config",
+    "title": "Экспорт конфигурации",
+    "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "export-config-Название конфига",
+            "kind": "inputRow",
+            "label": "Название конфига"
+          },
+          {
+            "id": "export-config-Описание",
+            "kind": "inputRow",
+            "label": "Описание"
+          },
+          {
+            "id": "export-config-Экспорт конфигурации",
+            "kind": "button",
+            "label": "Экспорт конфигурации"
+          }
+        ]
+      }
+    ]
+  }
+]

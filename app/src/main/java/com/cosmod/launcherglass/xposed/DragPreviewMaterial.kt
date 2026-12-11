@@ -40,6 +40,13 @@ internal object DragPreviewMaterial {
     private val previews=WeakHashMap<Drawable,Capture>()
     private val punch=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {xfermode=PorterDuffXfermode(PorterDuff.Mode.DST_OUT)}
     private val failures=HashSet<String>()
+    private val scratchSrc=ThreadLocal.withInitial {Rect()}
+    private val scratchOldBounds=ThreadLocal.withInitial {Rect()}
+    private val scratchRectF=ThreadLocal.withInitial {RectF()}
+    private val replayLocalRectF=ThreadLocal.withInitial {RectF()}
+    private val replayMatrix=ThreadLocal.withInitial {Matrix()}
+    private val nativeSurfaceRectF=ThreadLocal.withInitial {RectF()}
+    private val nativeSurfaceOld=ThreadLocal.withInitial {Rect()}
     private var logs=0
     private val main get()=Looper.myLooper()===Looper.getMainLooper()
 
@@ -158,15 +165,21 @@ internal object DragPreviewMaterial {
             when {
                 mask!=null -> {
                     val bitmap=WallpaperHelper.forCanvas(mask,canvas)
-                    canvas.drawBitmap(bitmap,Rect(1,1,bitmap.width-1,bitmap.height-1),RectF(bounds),punch)
+                    val src=scratchSrc.get()!!.apply {set(1,1,bitmap.width-1,bitmap.height-1)}
+                    val dst=scratchRectF.get()!!.apply {set(bounds)}
+                    canvas.drawBitmap(bitmap,src,dst,punch)
                 }
                 path!=null && !path.isEmpty -> canvas.drawPath(path,punch)
                 shape!=null -> {
-                    val save=canvas.saveLayer(RectF(bounds),punch)
-                    val old=Rect(shape.bounds)
+                    val dst=scratchRectF.get()!!.apply {set(bounds)}
+                    val save=canvas.saveLayer(dst,punch)
+                    val old=scratchOldBounds.get()!!.apply {set(shape.bounds)}
                     try {shape.bounds=bounds;shape.draw(canvas)}finally{shape.bounds=old;canvas.restoreToCount(save)}
                 }
-                else -> canvas.drawRoundRect(RectF(bounds),surface.radius,surface.radius,punch)
+                else -> {
+                    val dst=scratchRectF.get()!!.apply {set(bounds)}
+                    canvas.drawRoundRect(dst,surface.radius,surface.radius,punch)
+                }
             }
         }finally{punch.alpha=255}
         return true
@@ -200,7 +213,10 @@ internal object DragPreviewMaterial {
                 }else if(surface!=null){
                     val surfaceAlpha=(surface.alpha*alpha).roundToInt().coerceIn(0,255)
                     @Suppress("DEPRECATION")
-                    val local=RectF(surface.bounds).also {Matrix().apply {canvas.getMatrix(this)}.mapRect(it)}
+                    val local=replayLocalRectF.get()!!.also {
+                        it.set(surface.bounds)
+                        replayMatrix.get()!!.apply {canvas.getMatrix(this);mapRect(it)}
+                    }
                     if(!live || !SurfaceMaterial.draw(canvas,surface.bounds,owner!!,surface.identity,surface.radius,surface.path,surface.decorate,
                             surfaceAlpha,surface.style,surface.nativeShape,surface.nativeMask,surface.pathFingerprint,local=local))
                         drawNativeSurface(surface,canvas,surfaceAlpha)
@@ -213,8 +229,11 @@ internal object DragPreviewMaterial {
 
     private fun drawNativeSurface(surface:Surface,canvas:Canvas,alpha:Int){
         val fallback=surface.fallback ?: return
-        val save=if(alpha<255)canvas.saveLayerAlpha(RectF(surface.bounds),alpha)else canvas.save()
-        val old=Rect(fallback.bounds)
+        val save=if(alpha<255){
+            val r=nativeSurfaceRectF.get()!!.apply {set(surface.bounds)}
+            canvas.saveLayerAlpha(r,alpha)
+        }else canvas.save()
+        val old=nativeSurfaceOld.get()!!.apply {set(fallback.bounds)}
         try {fallback.bounds=surface.bounds;fallback.draw(canvas)}finally{fallback.bounds=old;canvas.restoreToCount(save)}
     }
 }

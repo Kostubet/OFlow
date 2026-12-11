@@ -262,12 +262,15 @@ internal object LiveAlertGlass {
         SurfaceTints.update(prefs,com.cosmod.launcherglass.util.IconPalette.wallpaperTone(c))
         WallpaperGlow.update(prefs)
         val master=prefs.getBoolean(SettingsProvider.KEY_ENABLED,false)
-        runCatching { ProgressiveStatusBarBlur.configure(prefs,master) }.onFailure {
+        runCatching { ProgressiveStatusBarBlur.configure(prefs,master,hostLoader) }.onFailure {
             GlassLogger.e("ProgressiveStatusBarBlur","Could not apply status bar preferences",it)
         }
         SoftGlassNative.updateSystemUi(prefs)
         runCatching { ShadeGlass.configure(c,hostLoader,prefs,master) }.onFailure {
             GlassLogger.e("ShadeGlass","Could not apply shade preferences",it)
+        }
+        runCatching { hostLoader?.let { FlexibleGrid.configure(c, it, prefs, master) } }.onFailure {
+            GlassLogger.e(FlexibleGrid.TAG, "Could not apply grid preferences", it)
         }
         val wantIsland=master && prefs.getBoolean("island_glass_enabled",false)
         val wantBanners=master && prefs.getBoolean("banner_glass_enabled",false)
@@ -305,7 +308,6 @@ internal object LiveAlertGlass {
     }
     fun install(loader:ClassLoader){
         hostLoader=loader
-        ProgressiveStatusBarBlur.install(loader)
         XposedHelpers.findAndHookMethod(Application::class.java,"attach",Context::class.java,object:XC_MethodHook(){
             override fun afterHookedMethod(p:MethodHookParam){
                 if(context!=null)return
@@ -314,6 +316,7 @@ internal object LiveAlertGlass {
                     context=c
                     // The native controls can construct their shader before the provider returns settings.
                     SoftGlassNative.prepareSystemUi(c,loader)
+                    ShadeGlass.prepareTileBlur(loader)
                     RuntimeReport.loaded(c,"systemui")
                     runCatching {LockscreenGlass.bind(c,loader)}.onFailure {
                         GlassLogger.e("LockscreenGlass","Lockscreen setup unavailable",it)
@@ -325,7 +328,7 @@ internal object LiveAlertGlass {
                     }, apply = { snapshot ->
                         try { load(snapshot) } catch (t: Throwable) { disable(t) }
                     })
-                    HostControl.install(c,"systemui",{diagnostics()+"\n"+LockscreenGlass.diagnostics()+"\n"+ShadeGlass.diagnostics()+"\n"+ProgressiveStatusBarBlur.diagnostics()},retry@{
+                    HostControl.install(c,"systemui",{diagnostics()+"\n"+LockscreenGlass.diagnostics()+"\n"+ShadeGlass.diagnostics()+"\n"+ProgressiveStatusBarBlur.diagnostics()+"\n"+FlexibleGrid.diagnostics()},retry@{
                         AlertBackdrop.configure(false)
                         if(!AlertStartupGuard.clear(store))return@retry
                         guardEvaluated=false
@@ -337,6 +340,7 @@ internal object LiveAlertGlass {
                         override fun onReceive(context:Context?,intent:android.content.Intent?){
                             if(intent?.action!=SystemUiControl.ACTION)return
                             if(!AlertStartupGuard.clear(store))return
+                            FlexibleGrid.clearStartupForRestart(c)
                             resultCode=SystemUiControl.ACCEPTED
                             // A normal process exit, after the ordered reply reaches the app.
                             main.postDelayed({android.os.Process.killProcess(android.os.Process.myPid())},400L)

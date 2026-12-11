@@ -4,6 +4,14 @@
     <string name="shade_glass_release_035">Glass from release 0.3.5</string>
     <string name="shade_glass_release_035_hint">Switch to the Soft Light optics and fills from the GitHub release. Your current material settings are saved.</string>
     <string name="shade_glass_tile_blur">Tile blur</string>
+    <string name="shade_glass_native_tile_blur">Native tile blur</string>
+    <string name="shade_glass_native_tile_blur_hint">100% is the original ColorOS blur level.</string>
+    <string name="shade_glass_disable_backdrop_zoom">Disable shade background zoom</string>
+    <string name="shade_glass_tile_background">Tile background</string>
+    <string name="shade_glass_tile_tint_opacity">Color overlay transparency</string>
+    <string name="shade_glass_black_outline">Black outline</string>
+    <string name="shade_glass_outline_width">Outline width</string>
+    <string name="shade_glass_outline_transparency">Outline transparency</string>
     <string name="shade_glass_tile_blur_hint">Applies to round and large tiles independently of the Control Center backdrop.</string>
     <string name="shade_glass_title">Liquid Glass — Control &amp; Notification Centers</string>
     <string name="shade_glass_keywords">shade quick settings control center notifications refraction blur lens color performance compact expanded grouped actions</string>
@@ -94,4 +102,21 @@
     <string name="shade_glass_preview_group">3 notifications</string>
     <string name="shade_glass_preview_reply">Reply</string>
     <string name="shade_glass_preview_read">Mark as read</string>
+    <string name="flexible_grid_title">Flexible grid</string>
+    <string name="flexible_grid_resize">Resize tiles</string>
+    <string name="flexible_grid_split_sliders">Separate brightness and volume sliders</string>
+    <string name="flexible_grid_animate">Animate resizing</string>
+    <string name="flexible_grid_blur">Blur while resizing</string>
+    <string name="flexible_grid_blur_strength">Resize blur intensity</string>
+    <string name="flexible_grid_haptics">Haptic feedback when resizing</string>
+    <string name="flexible_grid_player_layout">Expanded player layout</string>
+    <string name="flexible_grid_player_stock">Standard</string>
+    <string name="flexible_grid_player_cover">Cover on the left</string>
+    <string name="flexible_grid_player_centered">Centered title</string>
+    <string name="flexible_grid_player_seek">Playback position</string>
+    <string name="flexible_grid_apply">Apply grid changes</string>
+    <string name="flexible_grid_apply_hint">Restart System UI after enabling or disabling tile resizing or split sliders.</string>
+    <string name="flexible_grid_reset">Reset tile positions and sizes</string>
+    <string name="flexible_grid_reset_confirm">Restore the original tile layout and restart System UI?</string>
+    <string name="flexible_grid_reset_action">Reset</string>
 </resources>

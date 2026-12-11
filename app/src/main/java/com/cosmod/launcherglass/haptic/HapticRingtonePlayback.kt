@@ -138,20 +138,25 @@ internal class HapticRingtonePlayback(
     private val end: Int,
     private val onFailure: () -> Unit,
 ) {
+    private val trackLock = Any()
     @Volatile private var output: AudioTrack? = null
     @Volatile private var stopped = false
     @Volatile private var lastPosition = start
-    val position get() = output?.let { track ->
-        runCatching { (start + track.playbackHeadPosition * 1000L / pcm.rate).toInt().coerceIn(start, end) }
-            .getOrDefault(lastPosition)
-    } ?: lastPosition
+    val position get() = synchronized(trackLock) {
+        output?.let { track ->
+            runCatching { (start + track.playbackHeadPosition * 1000L / pcm.rate).toInt().coerceIn(start, end) }
+                .getOrDefault(lastPosition)
+        } ?: lastPosition
+    }
     private val worker = Thread(::stream, "CPI ringtone carrier")
 
     fun start() = worker.start()
 
     fun close() {
         stopped = true
-        runCatching { output?.pause() }
+        synchronized(trackLock) {
+            runCatching { output?.pause() }
+        }
         worker.interrupt()
     }
 
@@ -161,26 +166,35 @@ internal class HapticRingtonePlayback(
             if (stopped) return
             val audioMask = if (pcm.audibleChannels == 1) AudioFormat.CHANNEL_OUT_MONO else AudioFormat.CHANNEL_OUT_STEREO
             val hapticMask = if (pcm.hapticChannels == 1) HAPTIC_A else HAPTIC_A or HAPTIC_B
+            val channelMask = audioMask or hapticMask
+            val minBuffer = AudioTrack.getMinBufferSize(pcm.rate, channelMask, AudioFormat.ENCODING_PCM_16BIT)
+                .coerceAtLeast(pcm.channels * 2)
+            val bufferBytes = maxOf(pcm.rate * pcm.channels * 2 / 5, minBuffer)
             track = AudioTrack.Builder().setAudioAttributes(ringtoneAudioAttributes(nativeHaptics = true))
                 .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                    .setSampleRate(pcm.rate).setChannelMask(audioMask or hapticMask).build())
+                    .setSampleRate(pcm.rate).setChannelMask(channelMask).build())
                 .setTransferMode(AudioTrack.MODE_STREAM)
-                .setBufferSizeInBytes(pcm.rate * pcm.channels * 2 / 5)
+                .setBufferSizeInBytes(bufferBytes)
                 .build()
             check(track.state == AudioTrack.STATE_INITIALIZED)
-            output = track
+            synchronized(trackLock) {
+                output = track
+            }
             if (stopped) return
             track.play()
             write(track)
-            while (!stopped && position < end - 1) Thread.sleep(8)
+            val deadlineNs = System.nanoTime() + ((end - start).coerceAtLeast(0) + 1500L) * 1_000_000L
+            while (!stopped && position < end - 1 && System.nanoTime() < deadlineNs) Thread.sleep(8)
             if (!stopped) lastPosition = end
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
         } catch (_: Exception) {
             if (!stopped) onFailure()
         } finally {
-            output = null
-            track?.release()
+            synchronized(trackLock) {
+                output = null
+                runCatching { track?.release() }
+            }
         }
     }
 

@@ -4,6 +4,10 @@
     <string name="camera_zoom_keywords">камера видео зум увеличение приближение отдаление объектив запись</string>
     <string name="camera_zoom_description">Плавное приближение и отдаление при видеозаписи с настройкой скорости и ускорения.</string>
     <string name="camera_zoom_enable">Включить плавный зум</string>
+    <string name="camera_zoom_photo_anim">Анимация зума как в фото</string>
+    <string name="camera_zoom_photo_anim_desc">Стоковая физика и кривая зума из фоторежима при переключении кратности в видео</string>
+    <string name="camera_zoom_lens_crop">Бесшовная смена камер (кадрирование)</string>
+    <string name="camera_zoom_lens_crop_desc">Скрывает подёргивания при смене модулей (0.6x / 1x / 3x) кадрированием и предпрогревом сенсора как в фото</string>
     <string name="camera_zoom_verify_hint">Экспериментальная функция. CPI меняет зум в записи только после проверки контроллера штатной камеры.</string>
     <string name="camera_zoom_scope_hint">Добавь штатную «Камеру» в область действия CPI в LSPosed, затем закрой и снова открой её.</string>
     <string name="camera_zoom_mode">Режим плавности</string>

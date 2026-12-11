@@ -134,8 +134,10 @@ internal object ProgressiveStatusBarBlur {
         }
     }
 
-    fun configure(prefs: Bundle, enabled: Boolean) {
-        val next = if (installed && enabled && prefs.getBoolean(StatusBarBlurSettings.ENABLED)) {
+    fun configure(prefs: Bundle, enabled: Boolean, loader: ClassLoader? = null) {
+        val active = enabled && prefs.getBoolean(StatusBarBlurSettings.ENABLED)
+        if (active && !installed && loader != null) install(loader)
+        val next = if (installed && active) {
             StatusBarBlurProfile(
                 intensity = StatusBarBlurSettings.read(prefs, Control.INTENSITY),
                 height = StatusBarBlurSettings.read(prefs, Control.HEIGHT),

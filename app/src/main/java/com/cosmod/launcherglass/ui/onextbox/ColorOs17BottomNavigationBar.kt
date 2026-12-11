@@ -93,6 +93,7 @@ internal fun ColorOs17BottomNavigationBar(
     if (items.isEmpty()) return
 
     val contentOpacity = LocalBottomBarContentOpacity.current
+    val nativeBlurEnabled = LocalChromeNativeBlurEnabled.current
     val colors = COUITheme.colorScheme
     val darkTheme = colors.background.luminance() < 0.5f
     val fallbackColor = if (darkTheme) Color(0xFF333333) else Color(0xFFF0F0F0)
@@ -348,10 +349,11 @@ internal fun ColorOs17BottomNavigationBar(
                         darkTheme = darkTheme,
                         fallbackColor = fallbackColor.toArgb(),
                         edgeOpacity = .72f,
+                        nativeBlurEnabled = nativeBlurEnabled,
                     )
                 },
                 update = { view ->
-                    view.updateAppearance(darkTheme, fallbackColor.toArgb())
+                    view.updateAppearance(darkTheme, fallbackColor.toArgb(), nativeBlurEnabled)
                 },
                 modifier = Modifier.fillMaxSize().bottomBarStartupMaterialWidth(startupRevealProgress),
             )

@@ -4,6 +4,14 @@
     <string name="shade_glass_release_035">Стекло из релиза 0.3.5</string>
     <string name="shade_glass_release_035_hint">Возвращает оптику и подложки «Мягкого света» из релиза на GitHub. Настройки текущего материала сохраняются.</string>
     <string name="shade_glass_tile_blur">Размытие плиток</string>
+    <string name="shade_glass_native_tile_blur">Штатное размытие плиток</string>
+    <string name="shade_glass_native_tile_blur_hint">100% соответствует исходному размытию ColorOS.</string>
+    <string name="shade_glass_disable_backdrop_zoom">Отключить отдаление фона</string>
+    <string name="shade_glass_tile_background">Фон плиток</string>
+    <string name="shade_glass_tile_tint_opacity">Прозрачность цветовой подложки</string>
+    <string name="shade_glass_black_outline">Чёрный контур</string>
+    <string name="shade_glass_outline_width">Ширина контура</string>
+    <string name="shade_glass_outline_transparency">Прозрачность контура</string>
     <string name="shade_glass_tile_blur_hint">Круглые и крупные плитки. Настройка действует отдельно от размытия фона центра управления.</string>
     <string name="shade_glass_title">Liquid Glass — Центр управления и уведомления</string>
     <string name="shade_glass_keywords">шторка быстрые настройки центр управления уведомления преломление размытие линза цвет производительность группы действия компактные развернутые</string>
@@ -94,4 +102,21 @@
     <string name="shade_glass_preview_group">3 уведомления</string>
     <string name="shade_glass_preview_reply">Ответить</string>
     <string name="shade_glass_preview_read">Прочитано</string>
+    <string name="flexible_grid_title">Гибкая сетка</string>
+    <string name="flexible_grid_resize">Свободное изменение размеров плиток</string>
+    <string name="flexible_grid_split_sliders">Раздельные ползунки яркости и громкости</string>
+    <string name="flexible_grid_animate">Анимированное изменение размеров</string>
+    <string name="flexible_grid_blur">Размытие при растягивании</string>
+    <string name="flexible_grid_blur_strength">Интенсивность размытия</string>
+    <string name="flexible_grid_haptics">Тактильная отдача при изменении размера</string>
+    <string name="flexible_grid_player_layout">Оформление большого плеера</string>
+    <string name="flexible_grid_player_stock">Стандартное</string>
+    <string name="flexible_grid_player_cover">Обложка слева</string>
+    <string name="flexible_grid_player_centered">Название по центру</string>
+    <string name="flexible_grid_player_seek">Позиция воспроизведения</string>
+    <string name="flexible_grid_apply">Применить изменения сетки</string>
+    <string name="flexible_grid_apply_hint">Перезапустите системный интерфейс после включения или отключения растягивания плиток или разделения ползунков.</string>
+    <string name="flexible_grid_reset">Сброс расположения и размеров плиток</string>
+    <string name="flexible_grid_reset_confirm">Восстановить исходную раскладку плиток и перезапустить системный интерфейс?</string>
+    <string name="flexible_grid_reset_action">Сбросить</string>
 </resources>

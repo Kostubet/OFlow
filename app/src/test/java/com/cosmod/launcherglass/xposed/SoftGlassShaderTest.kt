@@ -58,7 +58,20 @@ class SoftGlassShaderTest {
     @Test
     fun preservingWhiteDoesNotFlattenColoredTileFills() {
         val source = SoftGlassShader.activitySource()
-        assertTrue(source.contains("onbKeepWhite * smoothstep(.89,.99,neutral) * smoothstep(.70,1.0,cpiTileTone.y)"))
+        assertTrue(source.contains("step(.94,neutral) * smoothstep(.70,1.0,cpiTileTone.y)"))
+        assertTrue(source.contains("max(stockWhite,onbKeepWhite * smoothstep(.89,.99,neutral))"))
         assertTrue(source.contains("mix(.66,.16*whiteRim,keepWhite)"))
+    }
+
+    @Test
+    fun activeWhiteControlTilesPreserveStockWhiteBeforeControlGlassMaterial() {
+        val sources = listOf(SoftGlassShader.activitySource(), checkNotNull(SoftGlassShader.extend(stockShader(true))))
+        for (source in sources) {
+            val preserveIndex = source.indexOf("if (onbPreservesWhite(stock)) return stock;")
+            val controlIndex = source.indexOf("if (cpiControlSurface() && cpiMaterialStyle != 1.0)")
+            assertTrue("Expected onbPreservesWhite guard", preserveIndex >= 0)
+            assertTrue("Expected cpiControlGlass branch", controlIndex >= 0)
+            assertTrue("Expected onbPreservesWhite before cpiControlGlass", preserveIndex < controlIndex)
+        }
     }
 }

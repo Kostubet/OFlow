@@ -32,6 +32,7 @@ object ShadowTone {
                 return half4(half3(clamp(rgb, 0.0, 1.0) * a), c.a);
             }
         """.trimIndent())
+        @Synchronized
         fun effect(input: RenderEffect?, level: Int): RenderEffect {
             shader.setFloatUniform("strength", (level.coerceIn(0,100)-50)/50f)
             val tone = RenderEffect.createRuntimeShaderEffect(shader,"image")

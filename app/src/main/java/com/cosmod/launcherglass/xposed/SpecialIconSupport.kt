@@ -19,6 +19,10 @@ internal object SpecialIconSupport {
     private val components=WeakHashMap<Any,String>()
     private val viewLogs=HashSet<String>()
     private var plate:Bitmap?=null
+    private val maskPaint = ThreadLocal.withInitial { Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE } }
+    private val legacyGlyphPaint = ThreadLocal.withInitial {
+        Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = 150 }
+    }
     fun packageOf(drawable:Drawable)=packages[drawable]
     fun dynamic(drawable:Drawable)=packages[drawable] in clocks || packages[drawable] in calendars
     fun isContainer(drawable:Drawable)=drawable.javaClass.name.let {
@@ -40,12 +44,12 @@ internal object SpecialIconSupport {
     fun bind(view:View,isRecording:()->Boolean,render:(Drawable,Canvas)->Boolean){
         val tag=view.tag ?: return
         val pkg=component(tag)
+        if(pkg !in clocks && pkg !in calendars && pkg!="com.geteit.andwobble")return
         if(view.width>view.height && viewLogs.add("${tag.javaClass.name}:$pkg:${view.width}x${view.height}")) {
             val icon=NativeIconAccess.call(view,"getIcon") as? Drawable
             val fancy=NativeIconAccess.call(view,"getOriginFancyDrawable") as? Drawable
             GlassLogger.i("SpecialIcons","Wide host: tag=${tag.javaClass.name}, package=$pkg, icon=${icon?.javaClass?.name}/${icon?.bounds}, fancy=${fancy?.javaClass?.name}/${fancy?.bounds}")
         }
-        if(pkg !in clocks && pkg !in calendars && pkg!="com.geteit.andwobble")return
         val drawables=LinkedHashSet<Drawable>()
         for(name in listOf("getIcon","getOriginFancyDrawable")) {
             (NativeIconAccess.call(view,name) as? Drawable)?.let {drawables.add(it)}
@@ -83,7 +87,7 @@ internal object SpecialIconSupport {
         val mask=plate?.takeUnless {it.isRecycled} ?: Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888).also {output ->
             val native=AdaptiveIconDrawable(ColorDrawable(Color.WHITE),ColorDrawable(Color.TRANSPARENT))
             native.setBounds(0,0,size,size)
-            Canvas(output).drawPath(native.iconMask,Paint(Paint.ANTI_ALIAS_FLAG).apply {color=Color.WHITE})
+            Canvas(output).drawPath(native.iconMask, maskPaint.get()!!)
         }
         val glyph=Bitmap.createBitmap(mask.width,mask.height,Bitmap.Config.ARGB_8888)
         val w=mask.width*.70f;val h=w*bitmap.height/bitmap.width
@@ -91,7 +95,7 @@ internal object SpecialIconSupport {
         // A photographic/legacy plate is artwork, not an extractable mono glyph.
         // Keep its details above the material instead of tinting it into a slab.
         val target=Canvas(glyph)
-        target.drawBitmap(com.cosmod.launcherglass.util.WallpaperHelper.forCanvas(bitmap,target),null,rect,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {alpha=150})
+        target.drawBitmap(com.cosmod.launcherglass.util.WallpaperHelper.forCanvas(bitmap,target),null,rect,legacyGlyphPaint.get()!!)
         return ProcessedIcon(glyph,mask,PrefsHelper.iconPalette.background)
     }
 }

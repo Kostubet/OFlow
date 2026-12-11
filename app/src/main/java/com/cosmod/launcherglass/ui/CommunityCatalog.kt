@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -36,6 +37,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.CoroutineScope
 import com.cosmod.launcherglass.R
 import com.cosmod.launcherglass.community.CommunityAccount
@@ -106,10 +110,26 @@ internal fun CommunityCatalog(
     val context = LocalContext.current
     val filter = query.trim()
 
-    LaunchedEffect(Unit) {
+    var accountSync by remember { mutableIntStateOf(0) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) accountSync++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(accountSync, refresh) {
         try {
-            signedIn = withContext(Dispatchers.IO) { CommunityAccount.get(context).identity != null }
-            if (signedIn) canPin = withContext(Dispatchers.IO) { CommunityAccount.get(context).canPin() }
+            val isSignedIn = withContext(Dispatchers.IO) { CommunityAccount.get(context).identity != null }
+            signedIn = isSignedIn
+            canPin = if (isSignedIn) withContext(Dispatchers.IO) { CommunityAccount.get(context).canPin() } else false
+            if (!isSignedIn && catalogFilter != CatalogFilter.ALL) {
+                catalogFilter = CatalogFilter.ALL
+                entries = emptyList()
+                loadedQuery = null
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -156,20 +176,31 @@ internal fun CommunityCatalog(
                 modifier = Modifier.padding(horizontal = 16.dp),
             ) {}
             Spacer(Modifier.height(12.dp))
-            if (signedIn) SegmentButton(
-                items = CatalogFilter.entries.filter { supportsReactions || it != CatalogFilter.FAVORITES }
-                    .map { stringResource(it.label) },
-                selectedIndex = catalogFilter.ordinal,
-                onSelectedIndexChange = { index ->
-                    if (index != catalogFilter.ordinal && !request.busy) {
-                        catalogFilter = CatalogFilter.entries[index]
-                        entries = emptyList()
-                        loadedQuery = null
-                    }
-                },
-                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-                enabled = !request.busy,
-            )
+            if (signedIn) {
+                val visibleFilters = remember(supportsReactions) {
+                    CatalogFilter.entries.filter { supportsReactions || it != CatalogFilter.FAVORITES }
+                }
+                if (!supportsReactions && catalogFilter == CatalogFilter.FAVORITES) {
+                    catalogFilter = CatalogFilter.ALL
+                    entries = emptyList()
+                    loadedQuery = null
+                }
+                val selectedIdx = visibleFilters.indexOf(catalogFilter).coerceAtLeast(0)
+                SegmentButton(
+                    items = visibleFilters.map { stringResource(it.label) },
+                    selectedIndex = selectedIdx,
+                    onSelectedIndexChange = { index ->
+                        val picked = visibleFilters.getOrNull(index) ?: return@SegmentButton
+                        if (picked != catalogFilter && !request.busy) {
+                            catalogFilter = picked
+                            entries = emptyList()
+                            loadedQuery = null
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                    enabled = !request.busy,
+                )
+            }
             LazyColumn(
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 88.dp),
@@ -393,7 +424,11 @@ internal fun CommunityAccountScreen(signInResult: CommunityOAuth.Result?, onSign
                 Text(stringResource(R.string.community_github_hint))
                 CouiAction(stringResource(R.string.community_github_sign_in), true, {
                     request.run({ beginGitHubSignIn() }) { url ->
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        }.onFailure {
+                            request.status = R.string.community_github_failed
+                        }
                     }
                 }, Modifier.fillMaxWidth(), enabled = !request.busy)
             } else {

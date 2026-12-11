@@ -35,6 +35,7 @@ internal class ColorOsAppBarBlurView(
     private var nativeEffectApplied = false
     private var appliedBlurLevel = 0
     private val effects = arrayOfNulls<RenderEffect>(BLUR_LEVELS + 1)
+    private val applyBlurRunnable = Runnable { applyNativeGradientBlur() }
     val hasNativeBlur get() = nativeEffectApplied
     private var gradientDrawable = createGradientDrawable()
 
@@ -55,6 +56,7 @@ internal class ColorOsAppBarBlurView(
             this.baseColor = baseColor
             gradientDrawable = createGradientDrawable()
             background = gradientDrawable
+            appliedBlurLevel = 0
         }
         if (appearanceChanged || factorChanged) {
             this.blurFactor = clampedFactor
@@ -67,15 +69,18 @@ internal class ColorOsAppBarBlurView(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        post(::applyNativeGradientBlur)
+        removeCallbacks(applyBlurRunnable)
+        post(applyBlurRunnable)
     }
 
     override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
         super.onSizeChanged(width, height, oldWidth, oldHeight)
-        post(::applyNativeGradientBlur)
+        removeCallbacks(applyBlurRunnable)
+        post(applyBlurRunnable)
     }
 
     override fun onDetachedFromWindow() {
+        removeCallbacks(applyBlurRunnable)
         clearNativeGradientBlur()
         super.onDetachedFromWindow()
     }

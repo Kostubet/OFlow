@@ -1,5 +1,9 @@
 package com.cosmod.launcherglass.ui
 
+import android.graphics.Color
+import androidx.core.graphics.ColorUtils
+import kotlin.math.roundToInt
+
 internal object ShadeGlassSettings {
     const val CONTROL_BACKGROUND = "shade_glass_control_background_enabled"
     const val CONTROL_BACKGROUND_BLUR_OPACITY = "shade_glass_control_background_blur_opacity"
@@ -8,8 +12,23 @@ internal object ShadeGlassSettings {
     const val CONTROL_BACKGROUND_BRIGHTNESS = "shade_glass_control_background_brightness"
     const val CONTROL_NATIVE_BLUR = "shade_glass_control_native_blur"
     const val CONTROL_TILE_BLUR_RADIUS = "shade_glass_control_tile_blur_radius"
+    const val CONTROL_NATIVE_TILE_BLUR = "shade_glass_control_native_tile_blur"
+    const val DISABLE_BACKDROP_ZOOM = "shade_glass_disable_backdrop_zoom"
+    const val CONTROL_TILE_HUE = "shade_glass_control_tile_hue"
+    const val CONTROL_TILE_SATURATION = "shade_glass_control_tile_saturation"
+    const val CONTROL_TILE_BRIGHTNESS = "shade_glass_control_tile_brightness"
+    const val CONTROL_TILE_TINT_OPACITY = "shade_glass_control_tile_tint_opacity"
+    const val CONTROL_OUTLINE = "shade_glass_control_black_outline"
+    const val CONTROL_OUTLINE_WIDTH = "shade_glass_control_black_outline_width"
+    const val CONTROL_OUTLINE_WIDTH_STEPS = "shade_glass_control_black_outline_width_steps"
+    const val CONTROL_OUTLINE_OPACITY = "shade_glass_control_black_outline_opacity"
+    private const val OUTLINE_STEPS_PER_DP = 4
+    private val legacyOutlineWidthRange = 1..8
+    val outlineWidthStepsRange = 1..(legacyOutlineWidthRange.last * OUTLINE_STEPS_PER_DP)
     const val INHERIT_TILE_BLUR = -1
     val tileBlurRange = INHERIT_TILE_BLUR..60
+    const val NATIVE_TILE_BLUR_DEFAULT = 100
+    val nativeTileBlurRange = 0..200
     enum class Panel { CONTROL, NOTIFICATIONS;
         val prefix = "shade_glass_${name.lowercase(java.util.Locale.ROOT)}_"
         val enabled = prefix + "enabled"
@@ -71,7 +90,8 @@ internal object ShadeGlassSettings {
     }
 
     val booleans = Panel.entries.flatMap { listOf(it.enabled,it.highRefresh,it.newEngine) }.associateWith { false } +
-        mapOf(CONTROL_BACKGROUND to false, CONTROL_NATIVE_BLUR to true)
+        mapOf(CONTROL_BACKGROUND to false, CONTROL_NATIVE_BLUR to true, CONTROL_OUTLINE to false,
+            DISABLE_BACKDROP_ZOOM to false)
     private val parameterKeys = Panel.entries.flatMap { panel ->
         Parameter.entries.filterNot { it in retiredBlurParameters }
             .map { panel.key(it) to it }
@@ -82,17 +102,61 @@ internal object ShadeGlassSettings {
     val integers = parameterKeys.mapValues { it.value.default } + modes.associateWith { 0 } +
         (radii + opacities).associateWith { -1 } +
         mapOf(CONTROL_BACKGROUND_BLUR_OPACITY to 100, CONTROL_BACKGROUND_RADIUS to 28, CONTROL_BACKGROUND_DARKNESS to 22,
-            CONTROL_BACKGROUND_BRIGHTNESS to 100, CONTROL_TILE_BLUR_RADIUS to INHERIT_TILE_BLUR)
+            CONTROL_BACKGROUND_BRIGHTNESS to 100, CONTROL_TILE_BLUR_RADIUS to INHERIT_TILE_BLUR,
+            CONTROL_NATIVE_TILE_BLUR to NATIVE_TILE_BLUR_DEFAULT,
+            CONTROL_TILE_HUE to 0, CONTROL_TILE_SATURATION to 100, CONTROL_TILE_BRIGHTNESS to 50,
+            CONTROL_TILE_TINT_OPACITY to 0, CONTROL_OUTLINE_WIDTH to 2, CONTROL_OUTLINE_WIDTH_STEPS to 0,
+            CONTROL_OUTLINE_OPACITY to 65)
 
     fun range(key: String): IntRange? = parameterKeys[key]?.range ?: when (key) {
         in modes -> 0..2
         in radii -> -1..60
         in opacities -> -1..100
         CONTROL_TILE_BLUR_RADIUS -> tileBlurRange
+        CONTROL_NATIVE_TILE_BLUR -> nativeTileBlurRange
+        CONTROL_TILE_HUE -> 0..360
+        CONTROL_TILE_SATURATION, CONTROL_TILE_BRIGHTNESS, CONTROL_TILE_TINT_OPACITY, CONTROL_OUTLINE_OPACITY -> 0..100
+        CONTROL_OUTLINE_WIDTH -> legacyOutlineWidthRange
+        CONTROL_OUTLINE_WIDTH_STEPS -> 0..outlineWidthStepsRange.last
         CONTROL_BACKGROUND_RADIUS -> 0..60
         CONTROL_BACKGROUND_BLUR_OPACITY, CONTROL_BACKGROUND_DARKNESS -> 0..100
         CONTROL_BACKGROUND_BRIGHTNESS -> 0..200
         else -> null
+    }
+
+    fun tileBackground(read: (String) -> Int): Int {
+        val opacity = read(CONTROL_TILE_TINT_OPACITY).coerceIn(0, 100)
+        val brightness = read(CONTROL_TILE_BRIGHTNESS).coerceIn(0, 100) - 50
+        if (opacity == 0 && brightness == 0) return Color.TRANSPARENT
+        val tint = if (opacity == 0) Color.TRANSPARENT else Color.HSVToColor(
+            (opacity * 255f / 100f).roundToInt(),
+            floatArrayOf(read(CONTROL_TILE_HUE).coerceIn(0, 360).toFloat(),
+                read(CONTROL_TILE_SATURATION).coerceIn(0, 100) / 100f, 1f),
+        )
+        val light = ColorUtils.setAlphaComponent(if (brightness < 0) Color.BLACK else Color.WHITE,
+            (kotlin.math.abs(brightness) * 2f).roundToInt())
+        return ColorUtils.compositeColors(light, tint)
+    }
+
+    fun nativeTileBlurRadius(stockRadius: Int, percent: Int): Int =
+        if (stockRadius <= 0 || percent == NATIVE_TILE_BLUR_DEFAULT) stockRadius
+        else (stockRadius * (percent.coerceIn(nativeTileBlurRange) / 100f)).roundToInt()
+
+    fun outlineWidthSteps(read: (String) -> Int): Int {
+        val steps = read(CONTROL_OUTLINE_WIDTH_STEPS)
+        if (steps > 0) return steps.coerceIn(outlineWidthStepsRange)
+        return read(CONTROL_OUTLINE_WIDTH).coerceIn(legacyOutlineWidthRange) * OUTLINE_STEPS_PER_DP
+    }
+
+    fun outlineWidthDp(steps: Int) = steps.toFloat() / OUTLINE_STEPS_PER_DP
+
+    data class Outline(val widthDp: Float, val alpha: Int)
+
+    fun outline(enabled: Boolean, read: (String) -> Int): Outline? {
+        if (!enabled) return null
+        val opacity = read(CONTROL_OUTLINE_OPACITY).coerceIn(0, 100)
+        if (opacity == 0) return null
+        return Outline(outlineWidthDp(outlineWidthSteps(read)), (opacity * 255f / 100f).roundToInt())
     }
 
     fun controlBackground(enabled: Boolean, highRefresh: Boolean = false, read: (String) -> Int): Profile {

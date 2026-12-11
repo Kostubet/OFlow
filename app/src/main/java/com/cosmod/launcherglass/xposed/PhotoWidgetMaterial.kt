@@ -261,12 +261,65 @@ internal object PhotoWidgetMaterial {
             if(child!==host)setTranslate(bounds.left.toFloat(),bounds.top.toFloat())
             if(NativeIconAccess.call(host,"hasHoverFlag")==true && child!==host){
                 val manager=NativeIconAccess.call(host,"getFocusFrameAnimManager")
-                if(manager!=null)postConcat(XposedHelpers.callMethod(manager,"getHoverBitmapMatrix",RectF(bounds)) as Matrix)
+                if(manager!=null)postConcat(XposedHelpers.callMethod(manager,"getHoverBitmapMatrix",scratchHoverRectF.get()!!.apply { set(bounds) }) as Matrix)
             }
         }catch(_:Throwable){}
     }
+    private class MethodSlot(val method: java.lang.reflect.Method?)
+    private class IconUtilsMethods(val round: java.lang.reflect.Method?, val defaultRound: java.lang.reflect.Method?)
+    private class OplusPathBridge(val ctor: java.lang.reflect.Constructor<*>, val addSmoothRoundRect: java.lang.reflect.Method)
+    private val smoothPathMethods = WeakHashMap<ClassLoader, MethodSlot>()
+    private val iconUtilsCache = WeakHashMap<ClassLoader, IconUtilsMethods>()
+    private val oplusPathCache = WeakHashMap<ClassLoader, OplusPathBridge?>()
+    private val scratchHoverRectF = ThreadLocal.withInitial { RectF() }
+    private val scratchSmoothRectF = ThreadLocal.withInitial { RectF() }
+    private val scratchAlphaRectF = ThreadLocal.withInitial { RectF() }
+    private val scratchOutline = ThreadLocal.withInitial { Outline() }
+    private fun smoothPathMethod(loader: ClassLoader): java.lang.reflect.Method? {
+        smoothPathMethods[loader]?.let { return it.method }
+        val method = runCatching {
+            XposedHelpers.findMethodBestMatch(
+                XposedHelpers.findClass("com.android.launcher3.util.SmoothRoundedManager", loader),
+                "createSmoothPath",
+                Path::class.java, RectF::class.java,
+                Float::class.javaPrimitiveType, Float::class.javaPrimitiveType,
+                Path.Direction::class.java,
+            ).apply { isAccessible = true }
+        }.getOrNull()
+        smoothPathMethods[loader] = MethodSlot(method)
+        return method
+    }
+    private fun isRoundIconUtils(loader: ClassLoader): Boolean {
+        val methods = iconUtilsCache[loader] ?: run {
+            val cls = XposedHelpers.findClassIfExists("com.android.common.util.IconUtils", loader)
+            val round = cls?.let { runCatching { it.getMethod("isIconRadiusRound").apply { isAccessible = true } }.getOrNull() }
+            val defRound = cls?.let { runCatching { it.getMethod("isOOSDefaultRoundRadius").apply { isAccessible = true } }.getOrNull() }
+            IconUtilsMethods(round, defRound).also { iconUtilsCache[loader] = it }
+        }
+        return runCatching {
+            methods.round?.invoke(null) == true || methods.defaultRound?.invoke(null) == true
+        }.getOrDefault(false)
+    }
+    private fun oplusPathBridge(loader: ClassLoader): OplusPathBridge? {
+        if (oplusPathCache.containsKey(loader)) return oplusPathCache[loader]
+        val bridge = runCatching {
+            val cls = XposedHelpers.findClass("com.oplus.graphics.OplusPath", loader)
+            val ctor = cls.getConstructor(Path::class.java).apply { isAccessible = true }
+            val add = cls.getMethod(
+                "addSmoothRoundRect",
+                Float::class.javaPrimitiveType, Float::class.javaPrimitiveType,
+                Float::class.javaPrimitiveType, Float::class.javaPrimitiveType,
+                Float::class.javaPrimitiveType, Float::class.javaPrimitiveType,
+                Float::class.javaPrimitiveType, Path.Direction::class.java,
+            ).apply { isAccessible = true }
+            OplusPathBridge(ctor, add)
+        }.getOrNull()
+        oplusPathCache[loader] = bridge
+        return bridge
+    }
     private data class CardOutline(val bounds: Rect, val radius: Float, val smoothing: Float, val path: Path)
     private val cardOutlines = WeakHashMap<View, CardOutline>()
+    private val nativeCardPaths = WeakHashMap<View, CardOutline>()
 
     private fun colorOs16Outline(host: View, child: View, bounds: Rect, childRadius: Float,
         loader: ClassLoader): CardOutline {
@@ -288,23 +341,24 @@ internal object PhotoWidgetMaterial {
             systemRadius?.toFloat() ?: fallback,
             if (child.clipToOutline) childRadius else 0f,
         ).coerceIn(0f, minOf(bounds.width(), bounds.height()) * .5f)
-        val iconUtils = if (small) XposedHelpers.findClassIfExists("com.android.common.util.IconUtils", loader) else null
-        val round = iconUtils != null && runCatching {
-            XposedHelpers.callStaticMethod(iconUtils, "isIconRadiusRound") == true ||
-                XposedHelpers.callStaticMethod(iconUtils, "isOOSDefaultRoundRadius") == true
-        }.getOrDefault(false)
+        val round = if (small) isRoundIconUtils(loader) else false
         val smoothing = if (round || radius == 0f) 0f else if (small) .99f else 1.1f
         cardOutlines[host]?.takeIf { it.bounds == bounds && it.radius == radius && it.smoothing == smoothing }
             ?.let { return it }
 
         val path = Path()
         val smooth = smoothing > 0f && runCatching {
-            val native = XposedHelpers.newInstance(XposedHelpers.findClass("com.oplus.graphics.OplusPath", loader), path)
-            XposedHelpers.callMethod(native, "addSmoothRoundRect", bounds.left.toFloat(), bounds.top.toFloat(),
-                bounds.right.toFloat(), bounds.bottom.toFloat(), radius, radius, smoothing, Path.Direction.CCW)
+            val bridge = oplusPathBridge(loader) ?: return@runCatching false
+            val native = bridge.ctor.newInstance(path)
+            bridge.addSmoothRoundRect.invoke(
+                native,
+                bounds.left.toFloat(), bounds.top.toFloat(),
+                bounds.right.toFloat(), bounds.bottom.toFloat(),
+                radius, radius, smoothing, Path.Direction.CCW,
+            )
             !path.isEmpty
         }.getOrDefault(false)
-        if (!smooth) path.addRoundRect(RectF(bounds), radius, radius, Path.Direction.CCW)
+        if (!smooth) path.addRoundRect(scratchSmoothRectF.get()!!.apply { set(bounds) }, radius, radius, Path.Direction.CCW)
         return CardOutline(Rect(bounds), radius, smoothing, path).also { cardOutlines[host] = it }
     }
 
@@ -554,7 +608,7 @@ internal object PhotoWidgetMaterial {
                         ?.let(::Rect) ?: Rect(view.paddingLeft,view.paddingTop,view.width-view.paddingRight,view.height-view.paddingBottom)
                 }
                 var radius=minOf(bounds.width(),bounds.height())*.08f
-                val outline=Outline()
+                val outline=scratchOutline.get()!!.apply { setEmpty() }
                 try {child.outlineProvider?.getOutline(child,outline);if(outline.radius>0f)radius=outline.radius}catch(_:Throwable){}
                 // TitleCardView on ColorOS 16 uses OplusPath and two smoothing weights.
                 val cardOutline = if (legacyCard && !bounds.isEmpty) runCatching {
@@ -564,14 +618,28 @@ internal object PhotoWidgetMaterial {
                 var nativePath = if (legacyCard) cardOutline?.path else if (!nativeCard) null else try {
                     val info=XposedHelpers.callMethod(view,"getItemInfo")
                     val rightAngle=try {info!=null && XposedHelpers.getBooleanField(info,"mIsUseRightAngleCard")}catch(_:Throwable){false}
-                    if(rightAngle)Path().apply {addRect(RectF(bounds),Path.Direction.CCW)} else {
-                    val pair=XposedHelpers.callMethod(view,"getCardRadiusAndWeight",view)!!
-                    radius=(XposedHelpers.callMethod(pair,"a") as Number).toFloat()
-                    val weight=(XposedHelpers.callMethod(pair,"b") as Number).toFloat()
-                    Path().also {path ->
-                        val manager=XposedHelpers.findClass("com.android.launcher3.util.SmoothRoundedManager",loader)
-                        XposedHelpers.callStaticMethod(manager,"createSmoothPath",path,RectF(bounds),radius,weight,Path.Direction.CCW)
-                    }
+                    if(rightAngle) {
+                        nativeCardPaths[view]?.takeIf { it.bounds == bounds && it.smoothing == -1f }?.path
+                            ?: Path().apply { addRect(scratchSmoothRectF.get()!!.apply { set(bounds) }, Path.Direction.CCW) }.also {
+                                nativeCardPaths[view] = CardOutline(Rect(bounds), radius, -1f, it)
+                            }
+                    } else {
+                        val pair=XposedHelpers.callMethod(view,"getCardRadiusAndWeight",view)!!
+                        radius=(XposedHelpers.callMethod(pair,"a") as Number).toFloat()
+                        val weight=(XposedHelpers.callMethod(pair,"b") as Number).toFloat()
+                        nativeCardPaths[view]?.takeIf { it.bounds == bounds && it.radius == radius && it.smoothing == weight }?.path
+                            ?: Path().also {path ->
+                                smoothPathMethod(loader)?.invoke(
+                                    null,
+                                    path,
+                                    scratchSmoothRectF.get()!!.apply { set(bounds) },
+                                    radius,
+                                    weight,
+                                    Path.Direction.CCW,
+                                )
+                            }.also {
+                                nativeCardPaths[view] = CardOutline(Rect(bounds), radius, weight, it)
+                            }
                     }
                 }catch(_:Throwable){null}
                 var nativeMask = if (!nativeCard || legacyCard) null else try {
@@ -703,7 +771,7 @@ internal object PhotoWidgetMaterial {
                     val outer=canvas.save()
                     try {
                         canvas.concat(param.getObjectExtra("photoTransform") as Matrix)
-                        if(progress<1f)canvas.saveLayerAlpha(RectF(bounds),kotlin.math.round(255f*progress).toInt())
+                        if(progress<1f)canvas.saveLayerAlpha(scratchAlphaRectF.get()!!.apply { set(bounds) },kotlin.math.round(255f*progress).toInt())
                         if(settings.customFrame)
                             GlassFrame.draw(canvas,bounds,radius,settings.shade,
                                 0,settings.rim,param.getObjectExtra("photoPath") as? Path)

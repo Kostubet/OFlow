@@ -74,15 +74,6 @@ internal class ColorOsPopupMaterialView(
 ) : View(context) {
     private val density = resources.displayMetrics.density
     private val outlineBounds = Rect()
-    private val nativeOutline by lazy {
-        runCatching {
-            val adapter = Class.forName("com.oplus.graphics.OplusOutlineAdapter")
-            val constructor = adapter.getConstructor(AndroidOutline::class.java, Int::class.javaPrimitiveType)
-            val setRoundRect = adapter.getMethod("setSmoothRoundRect",
-                Rect::class.java, Float::class.javaPrimitiveType, Float::class.javaPrimitiveType)
-            constructor to setRoundRect
-        }.getOrNull()
-    }
     private var transitionAlpha = 1f
     private var transitionScale = 1f
     private var blurCornerUpdater: ((Float) -> Unit)? = null
@@ -106,13 +97,8 @@ internal class ColorOsPopupMaterialView(
         outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(view: View, outline: AndroidOutline) {
                 val radius = cornerRadiusDp * density
-                val applied = nativeOutline?.let { (constructor, setRoundRect) ->
-                    runCatching {
-                        outlineBounds.set(0, 0, view.width, view.height)
-                        setRoundRect.invoke(constructor.newInstance(outline, 1), outlineBounds, radius, 2.5f)
-                        true
-                    }.getOrDefault(false)
-                } ?: false
+                outlineBounds.set(0, 0, view.width, view.height)
+                val applied = OplusMaterialCompat.setSmoothOutlineRoundRect(outline, outlineBounds, radius, 2.5f)
                 if (!applied) {
                     outline.setRoundRect(0, 0, view.width, view.height, radius)
                 }
@@ -131,20 +117,20 @@ internal class ColorOsPopupMaterialView(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         if (nativeShadow) {
-            val applied = runCatching {
-                val oplusViewClass = Class.forName("com.oplus.view.OplusView")
-                val oplusView = oplusViewClass.getConstructor(View::class.java).newInstance(this)
-                oplusViewClass.getMethod("setOverrideLightSourceGeometry",
-                    Float::class.javaPrimitiveType, Float::class.javaPrimitiveType,
-                    Float::class.javaPrimitiveType, Float::class.javaPrimitiveType,
-                    Float::class.javaPrimitiveType).invoke(oplusView,
-                    -1f, (-200f * density).toInt().toFloat(), (10000f * density).toInt().toFloat(),
-                    (2000f * density).toInt().toFloat(), 0f)
-                elevation = (180f * density).toInt().toFloat()
-                outlineAmbientShadowColor = 0x30000000
-                outlineSpotShadowColor = 0x30000000
-                true
-            }.getOrDefault(false)
+            val applied = OplusMaterialCompat.setOverrideLightSourceGeometry(
+                this,
+                -1f,
+                (-200f * density).toInt().toFloat(),
+                (10000f * density).toInt().toFloat(),
+                (2000f * density).toInt().toFloat(),
+                0f,
+            ).also { ok ->
+                if (ok) {
+                    elevation = (180f * density).toInt().toFloat()
+                    outlineAmbientShadowColor = 0x30000000
+                    outlineSpotShadowColor = 0x30000000
+                }
+            }
             if (!applied) {
                 elevation = 30f * density
                 outlineSpotShadowColor = 0x80000000.toInt()

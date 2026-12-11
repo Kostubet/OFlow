@@ -45,16 +45,29 @@ internal class HapticTimeline(
         }
     var pattern: HapticPattern? = null
         set(value) {
+            if (field == value) return
             field = value
             leftMs = clampLeft(leftMs)
             curvesChanged()
         }
     var source: HapticAnalysis.Track? = null
-        set(value) { field = value; curvesChanged() }
+        set(value) {
+            if (field === value) return
+            field = value
+            curvesChanged()
+        }
     var channel = HapticChannel.AMPLITUDE
-        set(value) { field = value; curvesChanged() }
+        set(value) {
+            if (field == value) return
+            field = value
+            curvesChanged()
+        }
     var limits = 0f..1f
-        set(value) { field = value; curvesChanged() }
+        set(value) {
+            if (field == value) return
+            field = value
+            curvesChanged()
+        }
     var selected: Int? = null
         set(value) {
             if (field == value) return
@@ -185,14 +198,15 @@ internal class HapticTimeline(
         paint.strokeWidth = density
         paint.textSize = 10 * density
         paint.style = Paint.Style.FILL
+        val tickLabelY = height - 6 * density
         for (time in (visibleStart.toInt() / interval * interval)..visibleEnd.toInt() step interval) {
             if (time < visibleStart) continue
             val tick = x(time.toFloat())
             paint.alpha = 38
             canvas.drawLine(tick, graphTop, tick, graphHeight, paint)
             paint.alpha = 155
-            canvas.drawText(if (interval < 1000) "${time / 1000f}s" else "${time / 1000}s",
-                tick + 3 * density, height - 6 * density, paint)
+            val label = if (interval < 1000) "${time / 1000f}s" else "${time / 1000}s"
+            canvas.drawText(label, tick + 3 * density, tickLabelY, paint)
         }
 
         if (curvesDirty) {

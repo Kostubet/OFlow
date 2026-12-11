@@ -26,7 +26,7 @@ internal class WinterMelodyPlayback(private val context: Context) {
             // Never replay missed taps as a cluster after a stalled UI frame.
             for (note in cursor.due(ms)) motor?.celebrationTap(note)
             if (cursor.startSlide(ms)) runCatching { slide?.invoke() }
-            handler.postDelayed(this, 6)
+            if (!cursor.finaleDone(ms)) handler.postDelayed(this, 6)
         }
     }
 

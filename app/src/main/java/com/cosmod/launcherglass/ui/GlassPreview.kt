@@ -48,7 +48,9 @@ internal class GlassPreview(
         val shade:Int=0,val banner:Boolean=false,val plateTint:Int=Color.TRANSPARENT,val plateFade:Int=0,
         val topDarkness:Int=0,val shadowStrength:Int=0,val shadowSize:Int=0,val elementFilter:android.graphics.ColorFilter?=null,
         val iconScale:Int=100,val rimWidth:Int=25,val rimSoftness:Int=65,val elementsFollowBackground:Boolean=false,
-        val volumeHeight:Int=100)
+        val volumeHeight:Int=100,val backdropBlur:Boolean=false,val statusBarOverlay:Boolean=false,val statusBarDimming:Int=0,
+        val gradientOpacity:Int=0,val glyphStroke:Boolean=false,val glyphStrokeOpacity:Int=100,
+        val glyphStrokeWidth:Int=16,val glyphStrokeBrightness:Int=90,val mixPercent:Int=100)
 
     private var material: Material? = null
     private val density = resources.displayMetrics.density
@@ -76,6 +78,21 @@ internal class GlassPreview(
     private var shape:Bitmap?=null
     private var shapeKey=""
     private val bounds=android.graphics.Rect()
+    private val contentClip = android.graphics.Path()
+    private val backdropDest = RectF()
+    private val unitRect = RectF(0f, 0f, 1f, 1f)
+    private val gradientMatrix = Matrix()
+    private var frostedInput: Bitmap? = null
+    private var frostedShader: BitmapShader? = null
+    private var fadeMaskStop = Float.NaN
+    private var fadeMaskShader: android.graphics.LinearGradient? = null
+    private var iconGradOpacity = -1
+    private var iconGradShader: android.graphics.LinearGradient? = null
+    private var plateTintColor = 0
+    private var plateTintFade = -1
+    private var plateTintShader: android.graphics.LinearGradient? = null
+    private var topDarknessLevel = -1
+    private var topDarkShader: android.graphics.LinearGradient? = null
     fun setContentScene(scene:NativePreviewScenes.Scene?,widget:Boolean){contentScene=scene;widgetScene=widget;invalidate()}
     fun setFolderScenes(scenes: Map<FolderPreviewKind, NativePreviewScenes.Scene>) {
         if (folderScenes == scenes) return
@@ -104,11 +121,30 @@ internal class GlassPreview(
     }
     private var wallpaper: Bitmap? = null
     private val clip = android.graphics.Path()
-    private val wallpaperColor = (if(useDeviceWallpaperColor)runCatching {
-        WallpaperManager.getInstance(context).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)?.primaryColor?.toArgb()
-    }.getOrNull() else null) ?: if(useDeviceWallpaperColor)0xff3e4687.toInt()
-        else if(dark)0xff333942.toInt() else 0xffbcc4d0.toInt()
+    private var wallpaperColor = cachedSystemWallpaperColor?.takeIf { useDeviceWallpaperColor }
+        ?: if (useDeviceWallpaperColor) 0xff3e4687.toInt()
+        else if (dark) 0xff333942.toInt() else 0xffbcc4d0.toInt()
     private var backdrop: Bitmap? = null
+
+    init {
+        if (useDeviceWallpaperColor && cachedSystemWallpaperColor == null) {
+            val appCtx = context.applicationContext
+            sampleExecutor.execute {
+                val primary = runCatching {
+                    WallpaperManager.getInstance(appCtx)
+                        .getWallpaperColors(WallpaperManager.FLAG_SYSTEM)?.primaryColor?.toArgb()
+                }.getOrNull() ?: return@execute
+                cachedSystemWallpaperColor = primary
+                main.post {
+                    if (isAttachedToWindow && wallpaper == null && wallpaperColor != primary) {
+                        wallpaperColor = primary
+                        rebuildBackdrop()
+                        invalidate()
+                    }
+                }
+            }
+        }
+    }
     private data class BlurSample(val radius:Int,val vibrancy:Int,val brightness:Int,val opacity:Int)
     private data class SampleRequest(val base: Bitmap, val sample: BlurSample, val generation: Int)
     private class SampleSlot {
@@ -159,8 +195,8 @@ internal class GlassPreview(
 
     private fun rebuildBackdrop() {
         if (width <= 0 || height <= 0) return
-        val sw = width.coerceAtMost(540)
-        val sh = (height * sw / width).coerceAtLeast(1)
+        val sw = width.coerceAtMost(540).coerceAtLeast(1)
+        val sh = (height * sw / width.coerceAtLeast(1)).coerceAtLeast(1)
         backdrop = Bitmap.createBitmap(sw, sh, Bitmap.Config.ARGB_8888).apply {
             val canvas = Canvas(this)
             val image = wallpaper?.takeUnless(Bitmap::isRecycled)?.let(WallpaperHelper::forSoftwareCanvas)
@@ -169,7 +205,8 @@ internal class GlassPreview(
                 val insetX = (sw - image.width * scale) * .5f
                 val insetY = (sh - image.height * scale) * .5f
                 paint.color = Color.WHITE
-                canvas.drawBitmap(image, null, RectF(insetX, insetY, sw - insetX, sh - insetY), paint)
+                backdropDest.set(insetX, insetY, sw - insetX, sh - insetY)
+                canvas.drawBitmap(image, null, backdropDest, paint)
             } else {
                 canvas.drawColor(ColorUtils.blendARGB(wallpaperColor, 0xff101828.toInt(), .4f))
             }
@@ -187,6 +224,9 @@ internal class GlassPreview(
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
         clearSamples()
+        frostedInput = null
+        frostedShader = null
+        if (android.os.Build.VERSION.SDK_INT >= 33) optics?.clear()
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -196,13 +236,62 @@ internal class GlassPreview(
         val saved = canvas.save()
         canvas.clipPath(clip)
         paint.color = Color.WHITE
-        if (showWallpaper) canvas.drawBitmap(base, null, target, paint)
+        val input = blurred(base, current)
+        if (current.statusBarOverlay) {
+            if (showWallpaper) canvas.drawBitmap(base, null, target, paint)
+            if (current.enabled) {
+                val stripH = (height * (current.volumeHeight.coerceIn(50, 200) / 240f)).coerceIn(28f * density, height.toFloat())
+                val fadeStop = (current.fadeSmoothness.coerceIn(0, 100) / 100f)
+                val layer = canvas.saveLayer(0f, 0f, width.toFloat(), stripH, null)
+                try {
+                    paint.color = Color.WHITE
+                    paint.shader = null
+                    canvas.drawBitmap(input, null, target, paint)
+                    if (current.statusBarDimming > 0) {
+                        paint.color = Color.argb((current.statusBarDimming.coerceIn(0, 100) * 255 / 100), 0, 0, 0)
+                        canvas.drawRect(0f, 0f, width.toFloat(), stripH, paint)
+                    }
+                    val stop = (1f - fadeStop * .72f).coerceIn(.15f, .92f)
+                    val shader = fadeMaskShader?.takeIf { fadeMaskStop == stop } ?: android.graphics.LinearGradient(
+                        0f, 0f, 0f, 1f,
+                        intArrayOf(Color.WHITE, Color.WHITE, Color.TRANSPARENT),
+                        floatArrayOf(0f, stop, 1f),
+                        Shader.TileMode.CLAMP,
+                    ).also {
+                        fadeMaskStop = stop
+                        fadeMaskShader = it
+                    }
+                    gradientMatrix.setScale(1f, stripH.coerceAtLeast(1f))
+                    shader.setLocalMatrix(gradientMatrix)
+                    paint.shader = shader
+                    paint.blendMode = android.graphics.BlendMode.DST_IN
+                    canvas.drawRect(0f, 0f, width.toFloat(), stripH, paint)
+                } finally {
+                    paint.blendMode = null
+                    paint.shader = null
+                    canvas.restoreToCount(layer)
+                }
+            }
+            contentScene?.let { scene ->
+                val ratio = scene.content.width.toFloat() / scene.content.height.coerceAtLeast(1)
+                val barW = width.toFloat()
+                val barH = (barW / ratio).coerceAtMost(height * .48f)
+                crop.set(0f, 4f * density, barW, 4f * density + barH)
+                paint.color = Color.WHITE
+                canvas.drawBitmap(scene.content, null, crop, paint)
+            }
+            canvas.restoreToCount(saved)
+            return
+        }
+        if (showWallpaper) {
+            val bg = if (current.backdropBlur && current.enabled) input else base
+            canvas.drawBitmap(bg, null, target, paint)
+        }
         if (folderScenes.isNotEmpty()) {
             drawFolders(canvas, base, current)
             canvas.restoreToCount(saved)
             return
         }
-        val input = blurred(base, current)
         val filter = current.backgroundFilter
         val iconScene = contentScene == null && icons.isNotEmpty()
         val tiles = if (iconScene) minOf(current.tiles, 3, icons.size) else current.tiles
@@ -211,8 +300,8 @@ internal class GlassPreview(
         val ratios=if(iconScene)List(tiles){i->icons.getOrNull(i)?.source?.let {it.width.toFloat()/it.height}?.coerceIn(.33f,3f) ?: 1f}else emptyList()
         val iconInset = if (showWallpaper) 24 * density else 12 * density
         val baseHeight = if (ratios.isEmpty()) 0f else
-            minOf(52 * density, height * (if (showWallpaper) .68f else .90f),
-                (width - iconInset - gap * (tiles - 1)) / (ratios.sum() * 1.3f))
+            minOf(58 * density, height * (if (showWallpaper) .68f else .90f),
+                (width - iconInset - gap * (tiles - 1)) / (ratios.sum() * 1.24f))
                 .coerceAtLeast(0f)
         val iconHeight=baseHeight*current.iconScale/100f
         var iconLeft=(width-iconHeight*ratios.sum()-gap*(tiles-1))*.5f
@@ -234,6 +323,11 @@ internal class GlassPreview(
                 val scene = contentScene
                 if (scene?.shape != null) {
                     drawNativeSurface(canvas, current, input, scene, scene.shape)
+                    if (!widgetScene && scene.logos != null) {
+                        paint.color = Color.WHITE
+                        paint.colorFilter = null
+                        canvas.drawBitmap(scene.logos, null, crop, paint)
+                    }
                     continue
                 }
                 if(current.shadowStrength>0 && current.shadowSize>0){
@@ -347,6 +441,8 @@ internal class GlassPreview(
     }
 
     private companion object {
+        @Volatile
+        var cachedSystemWallpaperColor: Int? = null
         val main = Handler(Looper.getMainLooper())
         val sampleExecutor = Executors.newSingleThreadExecutor { task ->
             Thread({
@@ -411,8 +507,27 @@ internal class GlassPreview(
             else baseMask
         val saved = canvas.saveLayer(crop, null)
         try {
-            if (current.enabled) drawPlate(canvas, current, input, filter, mask)
-            else {
+            if (current.enabled) {
+                drawPlate(canvas, current, input, filter, mask)
+                if (current.gradientOpacity > 0) {
+                    paint.color = Color.WHITE
+                    val gShader = iconGradShader?.takeIf { iconGradOpacity == current.gradientOpacity } ?: android.graphics.LinearGradient(
+                        0f, 0f, 0f, 1f,
+                        Color.TRANSPARENT,
+                        ColorUtils.setAlphaComponent(Color.WHITE, (current.gradientOpacity.coerceIn(0, 100) * 145 / 100)),
+                        Shader.TileMode.CLAMP,
+                    ).also {
+                        iconGradOpacity = current.gradientOpacity
+                        iconGradShader = it
+                    }
+                    backdropDest.set(crop.left, crop.top + crop.height() * .35f, crop.right, crop.bottom)
+                    gradientMatrix.setRectToRect(unitRect, backdropDest, Matrix.ScaleToFit.FILL)
+                    gShader.setLocalMatrix(gradientMatrix)
+                    paint.shader = gShader
+                    canvas.drawRect(crop, paint)
+                    paint.shader = null
+                }
+            } else {
                 paint.color = palette?.background ?: icon.layers.bgColor
                 canvas.drawRect(crop, paint)
             }
@@ -425,6 +540,22 @@ internal class GlassPreview(
             canvas.restoreToCount(saved)
         }
         val glyphLayer = if (baseMask !== stockMask) canvas.saveLayer(crop, null) else -1
+        if (current.glyphStroke && current.glyphStrokeOpacity > 0) {
+            val strokeAlpha = (current.glyphStrokeOpacity.coerceIn(0, 100) * 255 / 100).coerceIn(0, 255)
+            val strokeShade = (current.glyphStrokeBrightness.coerceIn(0, 100) * 255 / 100).coerceIn(0, 255)
+            val strokeColor = Color.argb(strokeAlpha, strokeShade, strokeShade, strokeShade)
+            val radiusPx = (0.4f + current.glyphStrokeWidth.coerceIn(0, 100) * 0.024f) * density
+            paint.color = Color.WHITE
+            paint.colorFilter = android.graphics.PorterDuffColorFilter(strokeColor, android.graphics.PorterDuff.Mode.SRC_IN)
+            val dx = floatArrayOf(-1f, 1f, 0f, 0f, -0.7f, 0.7f, -0.7f, 0.7f)
+            val dy = floatArrayOf(0f, 0f, -1f, 1f, -0.7f, -0.7f, 0.7f, 0.7f)
+            for (i in dx.indices) {
+                crop.offset(dx[i] * radiusPx, dy[i] * radiusPx)
+                canvas.drawBitmap(icon.layers.glyphBitmap, null, crop, paint)
+                crop.offset(-dx[i] * radiusPx, -dy[i] * radiusPx)
+            }
+            paint.colorFilter = null
+        }
         paint.colorFilter = if (palette?.custom == true || palette?.whiteGlyph == true) palette.filter else null
         canvas.drawBitmap(icon.layers.glyphBitmap, null, crop, paint)
         paint.colorFilter = null
@@ -444,12 +575,21 @@ internal class GlassPreview(
         val tint = current.plateColor ?: current.iconPalette?.takeIf { it.custom }?.background ?: if (dark) Color.BLACK else Color.WHITE
         paint.color = Color.WHITE
         if (current.enabled) {
+            val mixAlpha = if (current.mixPercent < 100) (current.mixPercent.coerceIn(0, 100) * 255 / 100) else 255
+            if (mixAlpha < 255) {
+                paint.color = if (dark) 0xd818191d.toInt() else 0xd8eef1f6.toInt()
+                if (nativeMask == null) canvas.drawRoundRect(crop, rounding, rounding, paint)
+                else canvas.drawRect(crop, paint)
+                paint.color = Color.WHITE
+            }
+            val mixLayer = if (mixAlpha < 255) canvas.saveLayerAlpha(crop, mixAlpha) else -1
+            try {
             val large=current===largeFolderMaterial
             val selectedOptics=if(large)largeFolderOptics else engineOptics
             val backdropFilter=com.cosmod.launcherglass.xposed.BackdropBrightness.filter(filter,selectedOptics.backdropBrightness)
             val shader = if (current.liquid && Build.VERSION.SDK_INT >= 33 && canvas.isHardwareAccelerated) {
-                optics?.shader(input,source,crop.width().toInt(),crop.height().toInt(),rounding,backdropFilter,current,nativeMask,
-                    if(large)largeFolderEngine else newEngine,selectedOptics)
+                optics?.shader(input,source,crop.width().toInt().coerceAtLeast(1),crop.height().toInt().coerceAtLeast(1),rounding,backdropFilter,current,nativeMask,
+                    if(large)largeFolderEngine else newEngine,selectedOptics,edgeScope.coerceAtLeast(0))
             } else null
             if (shader != null) {
                 val save = canvas.save()
@@ -458,10 +598,17 @@ internal class GlassPreview(
                 canvas.drawRect(0f, 0f, crop.width(), crop.height(), paint)
                 canvas.restoreToCount(save)
             } else {
-                paint.shader = GlassGeometry.wallpaperShader(input).apply {
-                    bitmapMatrix.setRectToRect(source, crop, Matrix.ScaleToFit.FILL)
-                    setLocalMatrix(bitmapMatrix)
+                val sampler = if (frostedInput === input && frostedShader != null) {
+                    frostedShader!!
+                } else {
+                    GlassGeometry.wallpaperShader(input).also {
+                        frostedInput = input
+                        frostedShader = it
+                    }
                 }
+                bitmapMatrix.setRectToRect(source, crop, Matrix.ScaleToFit.FILL)
+                sampler.setLocalMatrix(bitmapMatrix)
+                paint.shader = sampler
                 paint.colorFilter = backdropFilter
                 if (nativeMask == null) canvas.drawRoundRect(crop, rounding, rounding, paint)
                 else canvas.drawRect(crop, paint)
@@ -475,19 +622,45 @@ internal class GlassPreview(
                 val alpha=Color.alpha(current.plateTint);val rgb=current.plateTint and 0x00ffffff
                 if(alpha>0){
                     paint.alpha=255
-                    paint.shader=android.graphics.LinearGradient(0f,crop.top,0f,crop.bottom,
+                    val ptShader = plateTintShader?.takeIf {
+                        plateTintColor == current.plateTint && plateTintFade == current.plateFade
+                    } ?: android.graphics.LinearGradient(
+                        0f, 0f, 0f, 1f,
                         intArrayOf(current.plateTint,current.plateTint,rgb or ((alpha*(200-current.plateFade)/200) shl 24),rgb or ((alpha*(100-current.plateFade)/100) shl 24)),
-                        floatArrayOf(0f,.45f,.725f,1f),Shader.TileMode.CLAMP)
+                        floatArrayOf(0f,.45f,.725f,1f),
+                        Shader.TileMode.CLAMP,
+                    ).also {
+                        plateTintColor = current.plateTint
+                        plateTintFade = current.plateFade
+                        plateTintShader = it
+                    }
+                    gradientMatrix.setRectToRect(unitRect, crop, Matrix.ScaleToFit.FILL)
+                    ptShader.setLocalMatrix(gradientMatrix)
+                    paint.shader = ptShader
                     canvas.drawRoundRect(crop,rounding,rounding,paint);paint.shader=null
                 }
                 if(current.topDarkness>0){
-                    paint.shader=android.graphics.LinearGradient(0f,crop.top,0f,crop.top+crop.height()*.64f,
-                        Color.argb(current.topDarkness*255/100,0,0,0),Color.TRANSPARENT,Shader.TileMode.CLAMP)
+                    val tdShader = topDarkShader?.takeIf { topDarknessLevel == current.topDarkness } ?: android.graphics.LinearGradient(
+                        0f, 0f, 0f, 1f,
+                        Color.argb(current.topDarkness*255/100,0,0,0),
+                        Color.TRANSPARENT,
+                        Shader.TileMode.CLAMP,
+                    ).also {
+                        topDarknessLevel = current.topDarkness
+                        topDarkShader = it
+                    }
+                    backdropDest.set(crop.left, crop.top, crop.right, crop.top + crop.height() * .64f)
+                    gradientMatrix.setRectToRect(unitRect, backdropDest, Matrix.ScaleToFit.FILL)
+                    tdShader.setLocalMatrix(gradientMatrix)
+                    paint.shader = tdShader
                     canvas.drawRoundRect(crop,rounding,rounding,paint);paint.shader=null
                 }
                 paint.color=if(current.plateColor==0xff121214.toInt())0x38000000 else 0x20ffffff
                 canvas.drawRoundRect(crop,rounding,rounding,paint)
                 volumeRim.draw(canvas,crop,rounding,density*(.35f+current.rimWidth*.018f),current.rimStrength,current.rimSoftness)
+            }
+            } finally {
+                if (mixLayer >= 0) canvas.restoreToCount(mixLayer)
             }
 
         } else {
@@ -503,8 +676,10 @@ internal class GlassPreview(
     private fun drawContent(canvas:Canvas,current:Material,scene:NativePreviewScenes.Scene,filter:ColorMatrixColorFilter?){
         val save=canvas.saveLayer(crop,null)
         try {
-            val clipping=android.graphics.Path().apply {val r=minOf(crop.width(),crop.height())*current.corner*.01f;addRoundRect(crop,r,r,android.graphics.Path.Direction.CW)}
-            canvas.clipPath(clipping)
+            contentClip.rewind()
+            val r = minOf(crop.width(), crop.height()) * current.corner * .01f
+            contentClip.addRoundRect(crop, r, r, android.graphics.Path.Direction.CW)
+            canvas.clipPath(contentClip)
             paint.color=Color.WHITE;paint.colorFilter=if(widgetScene)filter else null
             canvas.drawBitmap(scene.content,null,crop,paint);paint.colorFilter=null
             if(widgetScene && !current.elementsFollowBackground){
@@ -540,6 +715,9 @@ internal class GlassPreview(
     @RequiresApi(33)
     private class Optics {
         private val lens = LiquidGlassShader.create()
+        private var lastNativeMask: Bitmap? = null
+        private var lastNativeMaskShader: BitmapShader? = null
+        private val maskMatrix = Matrix()
         private val mask = RuntimeShader("""
             uniform float2 size;
             uniform float radius;
@@ -550,19 +728,32 @@ internal class GlassPreview(
             }
         """.trimIndent())
 
+        fun clear() {
+            lastNativeMask = null
+            lastNativeMaskShader = null
+        }
+
         fun shader(bitmap: Bitmap, source: RectF, width: Int, height: Int, radius: Float,
             filter: ColorMatrixColorFilter?, material: Material, nativeMask: Bitmap?, newEngine:Boolean,
-            engineOptics:GlassEngineSettings.Optics): Shader? {
+            engineOptics:GlassEngineSettings.Optics, surfaceScope:Int=0): Shader? {
             if (width <= 0 || height <= 0) return null
             mask.setFloatUniform("size", width.toFloat(), height.toFloat())
             mask.setFloatUniform("radius", radius)
             val style = GlassStyle(true, material.width, material.distortion, material.blur, material.opacity,
-                filter, extendedLens = true, dispersion = material.dispersion, newEngine = newEngine,engineOptics=engineOptics)
+                filter, extendedLens = true, surfaceScope = surfaceScope, dispersion = material.dispersion, newEngine = newEngine, engineOptics = engineOptics)
             val shape = nativeMask?.let { image ->
-                BitmapShader(image, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
-                    setFilterMode(BitmapShader.FILTER_MODE_LINEAR)
-                    setLocalMatrix(Matrix().apply { setScale(width.toFloat() / image.width, height.toFloat() / image.height) })
+                val shader = if (lastNativeMask === image && lastNativeMaskShader != null) {
+                    lastNativeMaskShader!!
+                } else {
+                    BitmapShader(image, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).also {
+                        it.setFilterMode(BitmapShader.FILTER_MODE_LINEAR)
+                        lastNativeMask = image
+                        lastNativeMaskShader = it
+                    }
                 }
+                maskMatrix.setScale(width.toFloat() / image.width, height.toFloat() / image.height)
+                shader.setLocalMatrix(maskMatrix)
+                shader
             } ?: mask
             return lens?.update(bitmap, shape, source, width, height, filter, radius / minOf(width, height), style)
         }

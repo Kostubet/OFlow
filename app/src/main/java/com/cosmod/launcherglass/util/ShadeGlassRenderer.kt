@@ -64,7 +64,7 @@ internal class ShadeGlassRenderer {
         val h = (bounds.height() * scale).roundToInt().coerceAtLeast(1)
         val corner = if (circular) minOf(w,h)*.5f else minOf(minOf(w,h)*.5f, material[P.CORNER]*density*scale)
         val next = Geometry(w,h,scale,density,corner,light,active,backdrop)
-        if (profile !== material || geometry != next) {
+        if (profile != material || geometry != next) {
             configure(next, material)
             node.discardDisplayList()
             geometry = next

@@ -16,7 +16,7 @@ object GlyphMaterialRenderer {
     private val cache = object : LruCache<Key, Bitmap>(16 * 1024 * 1024) {
         override fun sizeOf(key: Key, value: Bitmap) = value.allocationByteCount
     }
-    private val outputPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val outputPaint = ThreadLocal.withInitial { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
     fun clear() { cache.evictAll() }
 
     fun draw(canvas: Canvas, bounds: Rect, glyph: Bitmap, original: Paint) {
@@ -30,8 +30,9 @@ object GlyphMaterialRenderer {
             PrefsHelper.glyphStrokeWidth,PrefsHelper.glyphStrokeBrightness)
         val material = cache.get(key) ?: bake(glyph, original, volume, outline).also { cache.put(key, it) }
         // Tint is already baked. Only the live animation alpha belongs to the output paint.
-        outputPaint.alpha = original.alpha
-        canvas.drawBitmap(material, null, bounds, outputPaint)
+        val paint = outputPaint.get()!!
+        paint.alpha = original.alpha
+        canvas.drawBitmap(material, null, bounds, paint)
     }
 
     private fun bake(glyph: Bitmap, original: Paint, volume: Int, outline: Int): Bitmap {
@@ -95,7 +96,14 @@ object GlyphMaterialRenderer {
             setPixels(edge,0,width,0,0,width,height)
         }
         try {
-            target.drawBitmap(ring, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG).apply { alpha = opacity.coerceIn(0,100) * 255 / 100 })
+            val paint = outputPaint.get()!!.apply {
+                colorFilter = null
+                shader = null
+                xfermode = null
+                alpha = opacity.coerceIn(0, 100) * 255 / 100
+            }
+            target.drawBitmap(ring, 0f, 0f, paint)
+            paint.alpha = 255
         } finally { ring.recycle() }
     }
 }

@@ -21,12 +21,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -395,9 +397,9 @@ fun ColorOsPopup(
                 detectTapGestures { onDismissRequest() }
             })
             ColorOsPopupSurface(
-            scaleProgress = scaleProgress.value,
-            alphaProgress = alphaProgress.value,
-            transformOrigin = transformOrigin,
+                scaleProgressState = scaleProgress.asState(),
+                alphaProgressState = alphaProgress.asState(),
+                transformOrigin = transformOrigin,
             modifier = modifier
                 .offset { menuPosition }
                 .width(IntrinsicSize.Max)
@@ -412,8 +414,8 @@ fun ColorOsPopup(
 
 @Composable
 private fun ColorOsPopupSurface(
-    scaleProgress: Float,
-    alphaProgress: Float,
+    scaleProgressState: State<Float>,
+    alphaProgressState: State<Float>,
     transformOrigin: PopupTransformOrigin,
     modifier: Modifier,
     content: @Composable () -> Unit,
@@ -422,6 +424,23 @@ private fun ColorOsPopupSurface(
     val darkTheme = COUITheme.colorScheme.background.luminance() < 0.5f
     val touchMotion = remember { PopupTouchMotionState() }
     val blurViewHolder = remember { PopupBlurViewHolder() }
+
+    LaunchedEffect(touchMotion, scaleProgressState, alphaProgressState) {
+        snapshotFlow {
+            val scale = scaleProgressState.value
+            Triple(
+                alphaProgressState.value,
+                scale * touchMotion.scaleX,
+                scale * touchMotion.scaleY,
+            )
+        }.collect { (progress, sx, sy) ->
+            blurViewHolder.view?.updateTransition(
+                progress = progress,
+                scaleX = sx,
+                scaleY = sy,
+            )
+        }
+    }
 
     DisposableEffect(darkTheme, density.density) {
         onDispose {
@@ -437,21 +456,15 @@ private fun ColorOsPopupSurface(
         runCatching { Class.forName("com.oplus.view.OplusView") }.isSuccess
     }
     val nativeShadow = nativeShadowSupported
-    val renderedScaleX = scaleProgress * touchMotion.scaleX
-    val renderedScaleY = scaleProgress * touchMotion.scaleY
-    val renderedOrigin = if (touchMotion.active) {
-        TransformOrigin.Center
-    } else {
-        TransformOrigin(transformOrigin.x, transformOrigin.y)
-    }
     val contentMotion = Modifier.graphicsLayer {
-        alpha = alphaProgress.coerceIn(0f, 1f)
+        alpha = alphaProgressState.value.coerceIn(0f, 1f)
     }
     fun updateMaterialMotion(view: ColorOsPopupMaterialView) {
+        val scale = scaleProgressState.value
         view.updateTransition(
-            progress = alphaProgress,
-            scaleX = renderedScaleX,
-            scaleY = renderedScaleY,
+            progress = alphaProgressState.value,
+            scaleX = scale * touchMotion.scaleX,
+            scaleY = scale * touchMotion.scaleY,
         )
     }
     val interactionModifier = modifier
@@ -465,8 +478,9 @@ private fun ColorOsPopupSurface(
                     // so the light remains exactly under the finger while the card stretches.
                     val centerX = size.width / 2f
                     val centerY = size.height / 2f
-                    val renderedScaleX = (scaleProgress * touchMotion.scaleX).coerceAtLeast(0.001f)
-                    val renderedScaleY = (scaleProgress * touchMotion.scaleY).coerceAtLeast(0.001f)
+                    val scale = scaleProgressState.value
+                    val renderedScaleX = (scale * touchMotion.scaleX).coerceAtLeast(0.001f)
+                    val renderedScaleY = (scale * touchMotion.scaleY).coerceAtLeast(0.001f)
                     return Offset(
                         x = centerX +
                             (position.x - touchMotion.translationX - centerX) / renderedScaleX,
@@ -538,11 +552,16 @@ private fun ColorOsPopupSurface(
         // Keep the native blur and elevation in the same transform as the content,
         // without an offscreen alpha buffer around the AndroidView.
         modifier = interactionModifier.graphicsLayer {
-            scaleX = renderedScaleX
-            scaleY = renderedScaleY
+            val scale = scaleProgressState.value
+            scaleX = scale * touchMotion.scaleX
+            scaleY = scale * touchMotion.scaleY
             translationX = touchMotion.translationX
             translationY = touchMotion.translationY
-            this.transformOrigin = renderedOrigin
+            this.transformOrigin = if (touchMotion.active) {
+                TransformOrigin.Center
+            } else {
+                TransformOrigin(transformOrigin.x, transformOrigin.y)
+            }
         },
     ) {
         Box(Modifier.matchParentSize().then(contentMotion).shadow(

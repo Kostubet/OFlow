@@ -43,6 +43,9 @@ internal class GenieTransitionLayers(private val setter: Method, private val ide
 
     private val passes = ThreadLocal<IconPass>()
     private val icons = ThreadLocal<IconTarget>()
+    private val scratchCrop = ThreadLocal.withInitial { Rect() }
+    private val scratchCropF = ThreadLocal.withInitial { RectF() }
+    private val scratchLocalToScreen = ThreadLocal.withInitial { Matrix() }
     private val windows = ThreadLocal<Window>()
     private val viewIcons = ThreadLocal<ViewIcon>()
     private val projections = ThreadLocal.withInitial { GenieIconProjection() }
@@ -187,9 +190,9 @@ internal class GenieTransitionLayers(private val setter: Method, private val ide
     private fun projectView(icon: ViewIcon, shared: SharedProjection) {
         val view = icon.view
         val projection = projections.get()!!
-        val crop=Rect(0,0,view.width,view.height)
-        val localToScreen = Matrix().apply {
-            setRectToRect(RectF(crop), icon.screen, Matrix.ScaleToFit.FILL)
+        val crop=scratchCrop.get()!!.apply {set(0,0,view.width,view.height)}
+        val localToScreen = scratchLocalToScreen.get()!!.apply {
+            setRectToRect(scratchCropF.get()!!.apply {set(crop)}, icon.screen, Matrix.ScaleToFit.FILL)
         }
         if (projection.share(localToScreen, shared, crop)) {
             val pose=projection.asMatrix()

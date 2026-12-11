@@ -36,8 +36,10 @@ internal class SoftGlassPanelTargets(
     }
 
     class Owner(val kind: Kind, host: View?, val radius: Float, private val contour: Method? = null,
-        val tile: Boolean = false, private val contourField: Field? = null, val nativeMask: Boolean = false) {
+        val tile: Boolean = false, private val contourField: Field? = null, val nativeMask: Boolean = false,
+        private val radiusGetter: Method? = null) {
         fun path(drawable: Drawable) = (contour?.invoke(drawable) ?: contourField?.get(drawable)) as? Path
+        fun cornerRadius(drawable: Drawable) = (radiusGetter?.invoke(drawable) as? Number)?.toFloat() ?: radius
         val view = WeakReference(host)
     }
 
@@ -207,7 +209,8 @@ internal class SoftGlassPanelTargets(
                     val drawable = param.result?.takeIf(fluid::isInstance) ?: return
                     val host = param.args[0] as? View ?: return
                     val background = fill.get(drawable) as? Drawable ?: return
-                    owners[background] = Owner(Kind.CONTROL_TILE, host, corner.invoke(background) as Float, path, tile = true)
+                    owners[background] = Owner(Kind.CONTROL_TILE, host, corner.invoke(background) as Float, path,
+                        tile = true, radiusGetter = corner)
                 }
             })
         }
@@ -270,7 +273,8 @@ internal class SoftGlassPanelTargets(
                         val view = param.args[0] as? View ?: return
                         val drawable = param.result as? Drawable ?: return
                         tileOwners[drawable] = Owner(Kind.CONTROL_TILE, view, corner.invoke(drawable) as Float,
-                            nativePath, tile = true, contourField = pathField, nativeMask = !isGradient)
+                            nativePath, tile = true, contourField = pathField, nativeMask = !isGradient,
+                            radiusGetter = corner)
                     }
                 })
             }
@@ -281,7 +285,7 @@ internal class SoftGlassPanelTargets(
                     val owner = owners[drawable] ?: tileOwners[drawable] ?: run {
                         val host = tileHost(drawable) ?: return
                         Owner(Kind.CONTROL_TILE, host, corner.invoke(drawable) as Float, nativePath,
-                            tile = true, contourField = pathField, nativeMask = !isGradient)
+                            tile = true, contourField = pathField, nativeMask = !isGradient, radiusGetter = corner)
                             .also { tileOwners[drawable] = it }
                     }
                     val host = owner.view.get() ?: return

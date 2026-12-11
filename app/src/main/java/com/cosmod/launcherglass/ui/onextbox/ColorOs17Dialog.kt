@@ -234,8 +234,11 @@ private fun ColorOsDialogButtonBar(
                 enabled = presentation.negativeEnabled)
             return@BoxWithConstraints
         }
-        val labelWidths = listOf(presentation.negativeText, positiveText).map {
-            textMeasurer.measure(it, style, softWrap = false).size.width
+        val labelWidths = remember(presentation.negativeText, positiveText, style) {
+            listOf(
+                textMeasurer.measure(presentation.negativeText, style, softWrap = false).size.width,
+                textMeasurer.measure(positiveText, style, softWrap = false).size.width,
+            )
         }
         val horizontalTextWidth = with(density) { ((maxWidth - DialogSpacing.ButtonGap) / 2 - 24.dp).roundToPx() }
         if (labelWidths.any { it > horizontalTextWidth }) {

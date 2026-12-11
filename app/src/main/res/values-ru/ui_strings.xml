@@ -91,6 +91,10 @@
     <string name="ui_restart_launcher">Перезапустить лаунчер</string>
     <string name="ui_launcher_restarted">Лаунчер перезапущен</string>
     <string name="ui_launcher_restart_error">Не удалось перезапустить лаунчер</string>
+    <string name="ui_restart_camera">Перезапустить камеру</string>
+    <string name="ui_restart_camera_confirm">Принудительно закрыть стоковую камеру, чтобы изменения хуков применились сразу?</string>
+    <string name="ui_camera_restarted">Камера перезапущена</string>
+    <string name="ui_camera_restart_error">Не удалось перезапустить камеру (требуется root)</string>
     <string name="ui_close">Закрыть</string>
     <string name="ui_folder_blur_description">Размывает фон миниатюр иконок в папках.</string>
     <string name="ui_language">Язык</string>

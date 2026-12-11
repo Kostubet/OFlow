@@ -30,6 +30,8 @@ internal object WinterMelody {
             finale = true
             return ms - start < 65
         }
+        fun finaleDone(ms: Int): Boolean =
+            finale || (index >= notes.size && ms >= SLIDE_START_MS + notes.last().pulseMs.toInt() + 65)
     }
 
     /** A separate final envelope lets hardware clicks keep their short, crisp transient. */

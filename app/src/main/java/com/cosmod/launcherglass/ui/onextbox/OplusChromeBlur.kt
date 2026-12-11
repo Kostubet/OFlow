@@ -12,27 +12,14 @@ import androidx.compose.ui.graphics.toArgb
 import io.github.suqi8.coui.kmp.basic.FloatingNavigationBarDefaults
 
 internal object OplusChromeBlur {
-    private val setEffect by lazy {
-        runCatching {
-            Class.forName("com.oplus.view.OplusViewBackgroundRenderEffect").getMethod(
-                "setBackgroundRenderEffect", RenderEffect::class.java, View::class.java,
-            )
-        }.getOrNull()
-    }
-
     private val darkEffect by lazy { createEffect(dark = true) }
     private val lightEffect by lazy { createEffect(dark = false) }
 
-    fun apply(view: View, dark: Boolean): Boolean {
-        val method = setEffect ?: return false
-        return runCatching {
-            method.invoke(null, if (dark) darkEffect else lightEffect, view)
-            true
-        }.getOrDefault(false)
-    }
+    fun apply(view: View, dark: Boolean): Boolean =
+        OplusMaterialCompat.setBackgroundRenderEffect(view, if (dark) darkEffect else lightEffect)
 
     fun clear(view: View) {
-        runCatching { setEffect?.invoke(null, null, view) }
+        OplusMaterialCompat.setBackgroundRenderEffect(view, null)
     }
 
     private fun createEffect(dark: Boolean): RenderEffect {

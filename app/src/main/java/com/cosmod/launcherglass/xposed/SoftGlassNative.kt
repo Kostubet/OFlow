@@ -151,6 +151,9 @@ internal object SoftGlassNative {
         private val drawables = WeakHashMap<Drawable, Applied>()
         private val discovered = WeakHashMap<Drawable, WeakReference<View>?>()
         private val rebound = WeakHashMap<RuntimeShader, Pair<Applied?, WeakReference<RenderEffect>>>()
+        private val pendingNodes = ThreadLocal.withInitial { ArrayList<RenderNode>(4) }
+        private val rebindNodes = ThreadLocal.withInitial { ArrayList<RenderNode>(4) }
+        private val rebindTargets = ThreadLocal.withInitial { ArrayList<Binding>(4) }
         private val sliderMaterial = if (sidebar) null else SoftGlassSliderMaterial(context)
         private val legacyControl = !sidebar && Build.VERSION.SDK_INT < 37
         val panelTargets = SoftGlassPanelTargets(
@@ -448,18 +451,40 @@ internal object SoftGlassNative {
                                 panelTargets.isTile(plate, view))
                         val state = if (profiles.isEmpty()) null else state(view, target, tile)
                         if (state == null && !tracked.everApplied) return
-                        if (tracked.applied != state) {
-                            apply(shader, state)
-                            synchronized(lock) {
-                                tracked.applied = state
-                                tracked.everApplied = true
-                            }
-                        }
+                        val stateChanged = tracked.applied != state
+                        if (stateChanged) apply(shader, state)
+                        val scratchNodes = pendingNodes.get()!!
+                        scratchNodes.clear()
                         for (field in nodeFields) {
                             val node = field.get(plate) as? RenderNode ?: continue
-                            val binding = synchronized(lock) { nodes[node] }
-                            if (binding?.effect?.shader === shader && binding.effect.state != state) rebind(node, binding, state)
+                            scratchNodes.add(node)
                         }
+                        val outNodes = rebindNodes.get()!!
+                        val outBindings = rebindTargets.get()!!
+                        outNodes.clear()
+                        outBindings.clear()
+                        if (stateChanged || scratchNodes.isNotEmpty()) {
+                            synchronized(lock) {
+                                if (stateChanged) {
+                                    tracked.applied = state
+                                    tracked.everApplied = true
+                                }
+                                for (i in 0 until scratchNodes.size) {
+                                    val node = scratchNodes[i]
+                                    val binding = nodes[node]
+                                    if (binding?.effect?.shader === shader && binding.effect.state != state) {
+                                        outNodes.add(node)
+                                        outBindings.add(binding)
+                                    }
+                                }
+                            }
+                            for (i in 0 until outNodes.size) {
+                                rebind(outNodes[i], outBindings[i], state)
+                            }
+                        }
+                        scratchNodes.clear()
+                        outNodes.clear()
+                        outBindings.clear()
                         if (state == null) drawables.remove(plate)
                         else {
                             drawables[plate] = state

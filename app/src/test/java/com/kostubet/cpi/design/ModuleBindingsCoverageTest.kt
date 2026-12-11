@@ -1,0 +1,126 @@
+package com.kostubet.cpi.design
+
+import com.cosmod.launcherglass.ui.DesktopAppearance
+import com.cosmod.launcherglass.ui.FeatureSections
+import com.cosmod.launcherglass.ui.SettingsProvider
+import com.cosmod.launcherglass.ui.SoftGlassSettings
+import org.json.JSONArray
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class ModuleBindingsCoverageTest {
+    private val localUiControlIds = setOf(
+        "appearance-layout",
+        "appearance-features-style",
+        "settings-3-5",
+        "shade-shade_glass_component",
+        "notifications-shade_glass_component",
+    )
+
+    private val customHandledPages = setOf(
+        "haptic",
+        "community",
+        "account",
+        "presets",
+        "export-config",
+    )
+
+    private fun assetFile(name: String): File {
+        val direct = File("src/main/assets/$name")
+        if (direct.isFile) return direct
+        val fromRoot = File("app/src/main/assets/$name")
+        check(fromRoot.isFile) { "Unable to locate asset $name from ${File("").absolutePath}" }
+        return fromRoot
+    }
+
+    @Test
+    fun allSettingControlsInRuAndEnCatalogsAreBound() {
+        val ru = JSONArray(assetFile("preview.json").readText())
+        val en = JSONArray(assetFile("preview_en.json").readText())
+        val ruIds = collectInteractiveIds(ru)
+        val enIds = collectInteractiveIds(en)
+        assertEquals("RU and EN catalog control sets must stay identical", ruIds.keys, enIds.keys)
+
+        val bound = ModuleSettingBindings.allRowIds() + localUiControlIds
+        val missing = ruIds.filterKeys { it !in bound }
+        assertTrue(
+            "Unbound setting controls: ${missing.entries.joinToString { "${it.key} (${it.value})" }}",
+            missing.isEmpty(),
+        )
+    }
+
+    @Test
+    fun criticalKeyAndDropdownMappingsAreAccurate() {
+        assertEquals(FeatureSections.key("LOCKSCREEN"), ModuleSettingBindings.get("lock-3-0")?.prefKey)
+        assertEquals(SettingsProvider.KEY_DRAWER_BLUR_ENABLED, ModuleSettingBindings.get("icons-ui_drawer_blur")?.prefKey)
+        assertEquals("large_folder_glass_own", ModuleSettingBindings.get("folders-ui_large_folder_glass")?.prefKey)
+        assertEquals("performance_resolution", ModuleSettingBindings.get("performance-2-1")?.prefKey)
+        assertEquals(SettingsProvider.KEY_GLYPH_STROKE, ModuleSettingBindings.get("light-ui_logo_outline")?.prefKey)
+        assertEquals("banner_glass_enabled", ModuleSettingBindings.get("banners-3-0")?.prefKey)
+        assertEquals("island_glass_enabled", ModuleSettingBindings.get("live-3-0")?.prefKey)
+        assertEquals(SettingsProvider.KEY_FOLDER_BLUR_ENABLED, ModuleSettingBindings.get("folders-ui_section_enabled")?.prefKey)
+        assertTrue(ModuleSettingBindings.get("app-menu-ui_app_menu_background_blur") is PrefBinding.BoolAsChoice)
+
+        val appearance = ModuleSettingBindings.get("icons-Режим оформления") as PrefBinding.ChoiceInt
+        assertEquals(DesktopAppearance.Mode.MANUAL.ordinal, appearance.mapOut(0))
+        assertEquals(DesktopAppearance.Mode.DARK.ordinal, appearance.mapOut(1))
+        assertEquals(DesktopAppearance.Mode.CLEAR.ordinal, appearance.mapOut(2))
+        assertEquals(DesktopAppearance.Mode.TINTED.ordinal, appearance.mapOut(3))
+
+        val shadeMaterial = ModuleSettingBindings.get("shade-3-1") as PrefBinding.ChoiceInt
+        assertEquals(SoftGlassSettings.Material.FROSTED.id, shadeMaterial.mapOut(0))
+        assertEquals(SoftGlassSettings.Material.LIQUID.id, shadeMaterial.mapOut(1))
+        assertEquals(SoftGlassSettings.Material.NEW_ENGINE.id, shadeMaterial.mapOut(2))
+        assertEquals(SoftGlassSettings.Material.SOFT_LIGHT.id, shadeMaterial.mapOut(3))
+        assertEquals(2, shadeMaterial.mapIn(SoftGlassSettings.Material.NEW_ENGINE.id))
+        assertEquals(3, shadeMaterial.mapIn(SoftGlassSettings.Material.SOFT_LIGHT.id))
+
+        val globalStyle = ModuleSettingBindings.get("glass-3-1") as PrefBinding.ChoiceInt
+        assertEquals(0, globalStyle.mapOut(0))
+        assertEquals(1, globalStyle.mapOut(1))
+        assertEquals(3, globalStyle.mapOut(2))
+        assertEquals(2, globalStyle.mapOut(3))
+        assertEquals(2, globalStyle.mapIn(3))
+        assertEquals(3, globalStyle.mapIn(2))
+
+        val cameraMode = ModuleSettingBindings.get("camera-camera_zoom_mode") as PrefBinding.ChoiceInt
+        assertEquals(0, cameraMode.mapOut(0))
+        assertEquals(4, cameraMode.mapOut(1))
+        assertEquals(
+            com.cosmod.launcherglass.camera.CameraZoomSettings.PHOTO_ANIM,
+            ModuleSettingBindings.get("camera-photo-anim")?.prefKey,
+        )
+        assertEquals(
+            com.cosmod.launcherglass.camera.CameraZoomSettings.LENS_CROP,
+            ModuleSettingBindings.get("camera-lens-crop")?.prefKey,
+        )
+
+        val dockMaterial = ModuleSettingBindings.get("dock-style-3-0") as PrefBinding.MaterialChoice
+        assertNotNull(dockMaterial)
+        assertTrue(dockMaterial.hasNewEngine)
+        assertEquals(1, dockMaterial.frostedValue)
+        assertEquals(2, dockMaterial.liquidValue)
+    }
+
+    private fun collectInteractiveIds(pages: JSONArray): Map<String, String> = buildMap {
+        for (i in 0 until pages.length()) {
+            val page = pages.getJSONObject(i)
+            val pageId = page.getString("id")
+            if (pageId in customHandledPages) continue
+            val sections = page.getJSONArray("sections")
+            for (s in 0 until sections.length()) {
+                val items = sections.getJSONObject(s).getJSONArray("items")
+                for (r in 0 until items.length()) {
+                    val item = items.getJSONObject(r)
+                    val kind = item.getString("kind")
+                    if (kind in setOf("switchRow", "sliderRow", "dropdownRow")) {
+                        put(item.getString("id"), "$pageId:$kind")
+                    }
+                }
+            }
+        }
+    }
+}

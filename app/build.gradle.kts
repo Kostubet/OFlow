@@ -3,6 +3,7 @@ import java.net.URI
 plugins {
     id("com.android.application")
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 val communityUrl = providers.gradleProperty("CPI_COMMUNITY_URL")
@@ -32,10 +33,10 @@ android {
         applicationId = "com.kostubet.cpi"
         minSdk = 31
         targetSdk = 35
-        versionCode = 496
+        versionCode = 511
         buildConfigField("String", "CPI_COMMUNITY_URL", "\"$communityUrl\"")
         buildConfigField("String", "CPI_COMMUNITY_KEY", "\"$communityKey\"")
-        versionName = "0.3.6"
+        versionName = "0.3.10"
     }
 
     signingConfigs {
@@ -63,13 +64,17 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
     }
 
     buildFeatures {
         buildConfig = true
         compose = true
+    }
+
+    androidResources {
+        noCompress += listOf("ogg", "mp4")
     }
 
     lint {
@@ -79,13 +84,23 @@ android {
 }
 
 dependencies {
-    val couiVersion = "2.0.0"
     implementation(platform(libs.androidx.compose.bom))
     implementation("androidx.activity:activity:1.13.0")
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.compose.foundation)
+    implementation(libs.androidx.core)
+    implementation(libs.androidx.lifecycle.runtime.base)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.base)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.savedstate)
     implementation(libs.coui.navigation.event)
-    implementation("io.github.suqi8.coui.kmp:coui-ui-android:$couiVersion")
-    implementation("io.github.suqi8.coui.kmp:coui-preference-android:$couiVersion")
-    implementation("io.github.suqi8.coui.kmp:coui-icons-android:$couiVersion")
+    implementation(libs.coui.ui)
+    implementation(libs.coui.preference)
+    implementation(libs.coui.icons)
+    implementation(libs.coui.blur)
+    implementation(libs.coui.nav)
+    implementation(libs.kotlinx.serialization.json)
     compileOnly("de.robv.android.xposed:api:82")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
@@ -107,7 +122,7 @@ val generateFeatureSearch by tasks.registering(GenerateFeatureSearch::class) {
     val sources=fileTree("src/main/java/com/cosmod/launcherglass/ui"){include("**/*.kt")}
     inputs.files(sources);outputs.dir(featureSearchOutput)
     doLast {
-        val source=file("src/main/java/com/cosmod/launcherglass/ui/MainActivity.kt").readText()
+        val source=file("src/main/java/com/cosmod/launcherglass/ui/LegacyMainActivity.kt").readText()
         val definitions=Regex("(?m)^    private fun (\\w+)\\s*\\(").findAll(source).toList()
         val bodies=definitions.mapIndexed {i,m->m.groupValues[1] to source.substring(m.range.first,definitions.getOrNull(i+1)?.range?.first ?: source.length)}.toMap()
         val featureRouting=bodies.getValue("buildFeaturePage").substringAfter("when(section){")
@@ -116,7 +131,7 @@ val generateFeatureSearch by tasks.registering(GenerateFeatureSearch::class) {
         val labels=Regex("(?<!android\\.)R\\.string\\.(\\w+)")
         val blocked=setOf("showPage","openScreen","openTab","backToCatalog","refreshCatalogStyle","save",
             "refreshControls","updateStatus","updateGlassPreview","informationRow")
-        val auxiliary=sources.files.filter {it.name!="MainActivity.kt" && it.name!="FeatureSearch.kt"}.associate {it.nameWithoutExtension to it.readText()}
+        val auxiliary=sources.files.filter {it.name!="LegacyMainActivity.kt" && it.name!="MainActivity.kt" && it.name!="FeatureSearch.kt"}.associate {it.nameWithoutExtension to it.readText()}
         val index=roots.mapValues {(_,root)->
             val result=sortedSetOf<String>();val seen=hashSetOf<String>()
             fun visit(name:String,depth:Int){

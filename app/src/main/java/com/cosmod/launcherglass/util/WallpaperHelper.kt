@@ -71,46 +71,66 @@ object WallpaperHelper {
     @Volatile private var openFolderWallpaper:Bitmap?=null
     @Volatile internal var openFolderVisible=false
     private data class DrawerBlur(val revision: Long, val height: Int, val radius: Float, val opacity: Int)
-    private var drawerBlur: DrawerBlur? = null
-    private var drawerBackdrop: Bitmap? = null
+    @Volatile private var drawerBlur: DrawerBlur? = null
+    @Volatile private var drawerBackdrop: Bitmap? = null
     private var drawerRequestPending = false
     private var drawerRetryAt = 0L
 
-    @Synchronized
+    @androidx.annotation.RequiresApi(33)
     internal fun getDrawerBackdrop(context: Context, radiusPx: Float, opacity: Int): Bitmap? {
         val metrics = context.resources.displayMetrics
         val height = metrics.heightPixels.coerceIn(1, 1080)
         val blur = DrawerBlur(sourceRevision, height, radiusPx * height / metrics.heightPixels.coerceAtLeast(1), opacity)
-        if (drawerBlur == blur) return drawerBackdrop
-        if (drawerRequestPending || SystemClock.uptimeMillis() < drawerRetryAt) return drawerBackdrop
-        drawerRequestPending = true
+        drawerBackdrop?.takeIf { !it.isRecycled && drawerBlur == blur }?.let { return it }
+        synchronized(this) {
+            if (drawerBlur == blur) drawerBackdrop?.takeUnless { it.isRecycled }?.let { return it }
+            if (drawerRequestPending || SystemClock.uptimeMillis() < drawerRetryAt) return drawerBackdrop?.takeUnless { it.isRecycled }
+            drawerRequestPending = true
+        }
         val ctx = context.applicationContext ?: context
         loader.execute {
+            var sourceRaw: Bitmap? = null
             val prepared = runCatching {
                 val raw = synchronized(this) { wallpaperInput?.let { it.reuse(it.key) } ?: systemSnapshot }?.takeUnless { it.isRecycled }
                     ?: loadRawWallpaper(ctx) ?: return@runCatching null
+                sourceRaw = raw
                 val h = minOf(raw.height, blur.height)
                 val w = (raw.width.toLong() * h / raw.height).toInt().coerceAtLeast(1)
                 val radius = blur.radius * h / blur.height
                 if (radius <= 0f || blur.opacity == 0) return@runCatching Bitmap.createScaledBitmap(raw, w, h, true)
                 runCatching { GpuWallpaperBlur.blurPhoto(raw, w, h, radius, blur.opacity) }.getOrElse {
                     val scaled = Bitmap.createScaledBitmap(raw, w, h, true)
-                    GlassBlur.bitmap(forSoftwareCanvas(scaled) ?: return@runCatching null, radius, blur.opacity)
+                    val software = if (scaled.config == Bitmap.Config.HARDWARE) {
+                        scaled.copy(Bitmap.Config.ARGB_8888, false)
+                    } else scaled
+                    try {
+                        if (software == null) return@runCatching null
+                        GlassBlur.bitmap(software, radius, blur.opacity)
+                    } finally {
+                        if (software != null && software !== scaled && software !== raw) software.recycle()
+                        if (scaled !== raw && scaled !== software) scaled.recycle()
+                    }
                 }
             }.onFailure {
                 GlassLogger.limited("DrawerGlass", "source") { "Drawer card sample unavailable: ${it.message}" }
             }.getOrNull()
+            var adopted = false
             synchronized(this) {
                 drawerRequestPending = false
-                if (prepared == null) drawerRetryAt = SystemClock.uptimeMillis() + 500L
-                if (prepared != null && drawerBlur != blur && blur.revision == sourceRevision && DrawerGlass.categoriesEnabled) {
+                if (prepared == null) {
+                    drawerRetryAt = SystemClock.uptimeMillis() + 500L
+                } else if (drawerBlur != blur && blur.revision == sourceRevision && DrawerGlass.categoriesEnabled) {
                     drawerBlur = blur
                     drawerBackdrop = prepared
+                    adopted = true
                 }
             }
-            if (prepared != null) mainHandler.post { DrawerGlass.invalidateCards() }
+            if (!adopted && prepared != null && prepared !== sourceRaw && prepared !== systemSnapshot && !prepared.isRecycled) {
+                prepared.recycle()
+            }
+            if (adopted) mainHandler.post { DrawerGlass.invalidateCards() }
         }
-        return drawerBackdrop
+        return drawerBackdrop?.takeUnless { it.isRecycled }
     }
 
     @Synchronized
@@ -244,12 +264,12 @@ object WallpaperHelper {
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    private var isReloading = false
+    @Volatile private var isReloading = false
 
-    private var sourceRevision = 0L
+    @Volatile private var sourceRevision = 0L
 
-    private var cachedRevision = -1L
-    private var appearanceReloadAt = 0L
+    @Volatile private var cachedRevision = -1L
+    @Volatile private var appearanceReloadAt = 0L
 
     private data class WallpaperInputKey(
         val wallpaperId: Int, val width: Int, val height: Int, val scroll: Float, val systemEffect: Boolean,
@@ -267,7 +287,7 @@ object WallpaperHelper {
         synchronized(this) { appContext?.let(::requestLoad) }
     }
 
-    private var retryAfterMs = 0L
+    @Volatile private var retryAfterMs = 0L
 
     private var launcherWallpaper: WeakReference<Bitmap>? = null
 
@@ -281,9 +301,7 @@ object WallpaperHelper {
 
     private var livePublishSerial=0L
 
-    private val softwareSnapshots = object:LinkedHashMap<Bitmap,Bitmap>(3,.75f,true){
-        override fun removeEldestEntry(eldest:MutableMap.MutableEntry<Bitmap,Bitmap>?)=size>3
-    }
+    private val softwareSnapshots = WeakHashMap<Bitmap, Bitmap>()
 
     private var gpuFailureLogged = false
 
@@ -506,6 +524,7 @@ object WallpaperHelper {
 
         invalidate()
 
+        LauncherWallpaperCapture.onWallpaperChanged()
         mainHandler.post { LauncherWallpaperCapture.startMotionWatch() }
 
     }
@@ -566,6 +585,7 @@ object WallpaperHelper {
                     BitmapFactory.decodeFileDescriptor(it.fileDescriptor, null, options)
                     options.inSampleSize = Integer.highestOneBit((maxOf(options.outWidth, options.outHeight) / maxSide).coerceAtLeast(1))
                     options.inJustDecodeBounds = false
+                    runCatching { android.system.Os.lseek(it.fileDescriptor, 0L, android.system.OsConstants.SEEK_SET) }
                 }
                 BitmapFactory.decodeFileDescriptor(it.fileDescriptor, null, options)
                     ?.takeUnless { bitmap -> bitmap.isRecycled }
@@ -594,6 +614,7 @@ object WallpaperHelper {
 
         invalidate()
 
+        LauncherWallpaperCapture.onWallpaperChanged()
         mainHandler.post { LauncherWallpaperCapture.startMotionWatch() }
 
     }
@@ -623,15 +644,20 @@ object WallpaperHelper {
     @Synchronized
 
     fun getBlurredWallpaper(context: Context? = null): Bitmap? {
-
-        val ctx = context ?: appContext ?: return blurredWallpaper
-
+        val ctx = context ?: appContext ?: return blurredWallpaper?.takeUnless { it.isRecycled }
         if (appContext == null) appContext = ctx.applicationContext ?: ctx
-
+        val current = blurredWallpaper?.takeUnless { it.isRecycled }
+        if (current != null &&
+            cachedRevision == sourceRevision &&
+            cachedBlurRadius == PrefsHelper.blurRadius.coerceIn(0, 50) &&
+            appearanceReloadAt == 0L &&
+            !isReloading &&
+            hasBackdropForActiveEffects()
+        ) {
+            return current
+        }
         requestLoad(ctx)
-
         return blurredWallpaper?.takeUnless { it.isRecycled }
-
     }
 
 
@@ -641,18 +667,20 @@ object WallpaperHelper {
         if (!PrefsHelper.enabled || !PrefsHelper.wallpaperEffectsEnabled) return
 
         val radius = PrefsHelper.blurRadius.coerceIn(0, 50)
-
-        if (isReloading || SystemClock.uptimeMillis() < maxOf(retryAfterMs, appearanceReloadAt) ||
-
-            (cachedRevision == sourceRevision && cachedBlurRadius == radius && hasBackdropForActiveEffects())) return
-
-        isReloading = true
-
-        val revision = sourceRevision
-
-        val liveSerial=livePublishSerial
-        val appearanceReload = appearanceReloadAt != 0L
-        val previousInput = wallpaperInput.takeIf { appearanceReload }
+        val revision: Long
+        val liveSerial: Long
+        val appearanceReload: Boolean
+        val previousInput: WallpaperInput?
+        synchronized(this) {
+            if (isReloading || SystemClock.uptimeMillis() < maxOf(retryAfterMs, appearanceReloadAt) ||
+                (cachedRevision == sourceRevision && cachedBlurRadius == radius && hasBackdropForActiveEffects())
+            ) return
+            isReloading = true
+            revision = sourceRevision
+            liveSerial = livePublishSerial
+            appearanceReload = appearanceReloadAt != 0L
+            previousInput = wallpaperInput.takeIf { appearanceReload }
+        }
         val scroll = LiveBlurEngine.wallpaperScrollRatio
 
         val ctx = context.applicationContext ?: context
@@ -674,6 +702,8 @@ object WallpaperHelper {
                 reuseStatic = key != null) else null
 
             var published = false
+            var discardedCandidate: Backdrops? = null
+            var shouldRetry = false
 
             synchronized(this) {
 
@@ -703,13 +733,15 @@ object WallpaperHelper {
 
                 } else {
 
-                    candidate?.discard()
-
-                    requestLoad(ctx)
+                    discardedCandidate = candidate
+                    shouldRetry = true
 
                 }
 
             }
+
+            discardedCandidate?.discard()
+            if (shouldRetry) requestLoad(ctx)
 
             if (published) mainHandler.post {
 
@@ -757,6 +789,7 @@ object WallpaperHelper {
                         options.inSampleSize = Integer.highestOneBit(
                             (maxOf(options.outWidth, options.outHeight) / maxSide).coerceAtLeast(1))
                         options.inJustDecodeBounds = false
+                        runCatching { android.system.Os.lseek(it.fileDescriptor, 0L, android.system.OsConstants.SEEK_SET) }
                         BitmapFactory.decodeFileDescriptor(it.fileDescriptor, null, options)
                     } else null
                 }
@@ -1094,11 +1127,14 @@ object WallpaperHelper {
 
             if (d != null && d.intrinsicWidth > 0 && d.intrinsicHeight > 0) {
 
-                val bmp = Bitmap.createBitmap(d.intrinsicWidth, d.intrinsicHeight, Bitmap.Config.ARGB_8888)
+                val scale = minOf(1f, 2048f / maxOf(d.intrinsicWidth, d.intrinsicHeight))
+                val bw = (d.intrinsicWidth * scale).roundToInt().coerceAtLeast(1)
+                val bh = (d.intrinsicHeight * scale).roundToInt().coerceAtLeast(1)
+                val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
 
                 val c = Canvas(bmp)
 
-                d.setBounds(0, 0, d.intrinsicWidth, d.intrinsicHeight)
+                d.setBounds(0, 0, bw, bh)
 
                 d.draw(c)
 
@@ -1134,7 +1170,10 @@ object WallpaperHelper {
 
                 if (file.canRead() && file.length() > 1000) {
 
-                    val bmp = BitmapFactory.decodeFile(file.absolutePath)
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeFile(file.absolutePath, bounds)
+                    val sample = Integer.highestOneBit((maxOf(bounds.outWidth, bounds.outHeight) / 2048).coerceAtLeast(1))
+                    val bmp = BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
 
                     if (bmp != null) {
 

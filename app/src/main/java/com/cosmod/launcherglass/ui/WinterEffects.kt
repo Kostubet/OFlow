@@ -25,6 +25,7 @@ class CpiApplication : Application(), Application.ActivityLifecycleCallbacks {
     }
 
     override fun onActivityResumed(activity: Activity) {
+        if (activity is MainActivity) return
         val decor = activity.window.decorView as? ViewGroup ?: return
         layers.getOrPut(activity) { WinterEffects.attach(decor) }.resume()
     }

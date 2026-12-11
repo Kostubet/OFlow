@@ -14,7 +14,12 @@ internal class VolumeRim {
     private var height = 0f
     private var strength = -1
     private val node=RenderNode("CPI.glassRim").apply {setClipToBounds(false)}
-    private var key=""
+    private var lastW = Float.NaN
+    private var lastH = Float.NaN
+    private var lastRadius = Float.NaN
+    private var lastStroke = Float.NaN
+    private var lastPercent = -1
+    private var lastSoftness = -1
 
     fun draw(canvas: Canvas, bounds: RectF, radius: Float, stroke: Float, percent: Int,softness:Int=0) {
         if (percent <= 0 || bounds.isEmpty) return
@@ -33,13 +38,20 @@ internal class VolumeRim {
         val saved = canvas.save()
         canvas.translate(bounds.left, bounds.top)
         if(softness>0 && canvas.isHardwareAccelerated){
-            val next="${bounds.width()}:$height:$radius:$stroke:$percent:$softness"
-            if(key!=next || !node.hasDisplayList()){
-                node.setPosition(0,0,bounds.width().toInt().coerceAtLeast(1),height.toInt().coerceAtLeast(1))
+            val w = bounds.width()
+            if(lastW != w || lastH != height || lastRadius != radius || lastStroke != stroke ||
+                lastPercent != percent || lastSoftness != softness || !node.hasDisplayList()){
+                node.setPosition(0,0,w.toInt().coerceAtLeast(1),height.toInt().coerceAtLeast(1))
                 val target=node.beginRecording()
-                try {target.drawRoundRect(inset,inset,bounds.width()-inset,height-inset,corner,corner,paint)}finally {node.endRecording()}
+                try {target.drawRoundRect(inset,inset,w-inset,height-inset,corner,corner,paint)}finally {node.endRecording()}
                 val blur=(stroke*softness*.025f).coerceAtLeast(.01f)
-                node.setRenderEffect(RenderEffect.createBlurEffect(blur,blur,Shader.TileMode.CLAMP));key=next
+                node.setRenderEffect(RenderEffect.createBlurEffect(blur,blur,Shader.TileMode.CLAMP))
+                lastW = w
+                lastH = height
+                lastRadius = radius
+                lastStroke = stroke
+                lastPercent = percent
+                lastSoftness = softness
             }
             canvas.drawRenderNode(node)
         }else canvas.drawRoundRect(inset, inset, bounds.width() - inset, height - inset, corner, corner, paint)

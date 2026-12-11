@@ -17,21 +17,24 @@ internal class LiquidGlassShader private constructor(private val shader:RuntimeS
     private var previousRounding=Float.NaN
     private var previousFilter:ColorMatrixColorFilter?=null
     private var filterSet=false
+    private var previousMargin = Float.NaN
+    private var previousWrapperW = 0
+    private var previousWrapperH = 0
+    private var previousContourRadii: FloatArray? = null
+    private val colorMatrix = ColorMatrix()
     fun update(wallpaper:Bitmap,mask:Shader,source:RectF,width:Int,height:Int,filter:ColorMatrixColorFilter?,rounding:Float,style:GlassStyle=GlassStyle.icons()):Shader {
         if(image!==wallpaper){
             backdrop=GlassGeometry.wallpaperShader(wallpaper)
             shader.setInputShader("backdrop",backdrop!!)
             image=wallpaper
         }else if(stateless)shader.setInputShader("backdrop",backdrop!!)
-        // A shared instance is re-armed completely for each snapshot because
-        // the previous caller may have left another sample's state behind.
-        if(stateless || previousMask!==mask){shader.setInputShader("mask",mask);previousMask=mask}
-        if(stateless || previousStyle!=style || previousWidth!=width || previousHeight!=height || previousRounding!=rounding){
+        if(previousMask!==mask){shader.setInputShader("mask",mask);previousMask=mask}
+        if(previousStyle!=style || previousWidth!=width || previousHeight!=height || previousRounding!=rounding){
             geometry(width,height,rounding,style)
             previousStyle=style;previousWidth=width;previousHeight=height;previousRounding=rounding
         }
         shader.setFloatUniform("crop",source.left,source.top,source.width(),source.height())
-        if(stateless || !filterSet || previousFilter!==filter){
+        if(!filterSet || previousFilter!==filter){
             colors(filter)
             previousFilter=filter;filterSet=true
         }
@@ -39,13 +42,27 @@ internal class LiquidGlassShader private constructor(private val shader:RuntimeS
     }
     /** Lens over a RenderEffect input of [wrapperW]x[wrapperH] whose plate starts at [margin]. */
     fun updateLifted(mask:Shader,width:Int,height:Int,margin:Float,wrapperW:Int,wrapperH:Int,filter:ColorMatrixColorFilter?,rounding:Float,style:GlassStyle,contourRadii:FloatArray?=null):RuntimeShader {
-        shader.setInputShader("mask",mask)
-        geometry(width,height,rounding,style)
-        shader.setFloatUniform("origin",margin,margin)
-        shader.setFloatUniform("limit",wrapperW.toFloat(),wrapperH.toFloat())
-        shader.setFloatUniform("nativeContour",if(contourRadii!=null)1f else 0f)
-        if(contourRadii!=null)shader.setFloatUniform("contourRadii",contourRadii)
-        colors(filter)
+        if(previousMask!==mask){shader.setInputShader("mask",mask);previousMask=mask}
+        if(previousStyle!=style || previousWidth!=width || previousHeight!=height || previousRounding!=rounding){
+            geometry(width,height,rounding,style)
+            previousStyle=style;previousWidth=width;previousHeight=height;previousRounding=rounding
+        }
+        if(previousMargin!=margin){shader.setFloatUniform("origin",margin,margin);previousMargin=margin}
+        if(previousWrapperW!=wrapperW || previousWrapperH!=wrapperH){
+            shader.setFloatUniform("limit",wrapperW.toFloat(),wrapperH.toFloat())
+            previousWrapperW=wrapperW;previousWrapperH=wrapperH
+        }
+        val contourChanged = (contourRadii != null) != (previousContourRadii != null) ||
+            (contourRadii != null && previousContourRadii?.contentEquals(contourRadii) != true)
+        if(contourChanged){
+            shader.setFloatUniform("nativeContour",if(contourRadii!=null)1f else 0f)
+            if(contourRadii!=null)shader.setFloatUniform("contourRadii",contourRadii)
+            previousContourRadii = contourRadii?.copyOf()
+        }
+        if(!filterSet || previousFilter!==filter){
+            colors(filter)
+            previousFilter=filter;filterSet=true
+        }
         return shader
     }
     private fun geometry(width:Int,height:Int,rounding:Float,style:GlassStyle){
@@ -67,9 +84,9 @@ internal class LiquidGlassShader private constructor(private val shader:RuntimeS
             style.engineOptics.edgeWidth*.01f,style.engineOptics.edgeLight*.01f)
     }
     private fun colors(filter:ColorMatrixColorFilter?){
-        val matrix=ColorMatrix()
-        filter?.getColorMatrix(matrix)
-        val m=matrix.array
+        colorMatrix.reset()
+        filter?.getColorMatrix(colorMatrix)
+        val m=colorMatrix.array
         shader.setFloatUniform("rowR",m[0],m[1],m[2],m[3])
         shader.setFloatUniform("rowG",m[5],m[6],m[7],m[8])
         shader.setFloatUniform("rowB",m[10],m[11],m[12],m[13])

@@ -27,6 +27,7 @@ object IconMaterialRenderer {
         var wallpaperComposite:Shader?=null
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         val matrix = Matrix()
+        val dstRect = RectF()
         var source: RectF? = null
         var wallpaper: Bitmap? = null
         var wallpaperShader: BitmapShader? = null
@@ -42,6 +43,9 @@ object IconMaterialRenderer {
         var shaderSerial=0L
         var backgroundSerial=-1L
     }
+
+    private val cacheLock = Any()
+    private val samplerLock = Any()
 
     // Eviction only drops Java references: recorded display lists can still own
     // textures, so never recycle a bitmap that has been submitted for drawing.
@@ -62,11 +66,13 @@ object IconMaterialRenderer {
     private val cpuFrames=object:LruCache<Key,CpuFrame>(16*1024*1024){
         override fun sizeOf(key:Key,value:CpuFrame)=(value.bitmap?.allocationByteCount ?: key.width*key.height*4)+128
     }
-    @Synchronized fun updateCacheBudget(economy:Boolean){
-        cache.resize((if(economy)10 else 24)*1024*1024)
-        cpuFrames.resize((if(economy)4 else 16)*1024*1024)
+    fun updateCacheBudget(economy:Boolean){
+        synchronized(cacheLock) {
+            cache.resize((if(economy)10 else 24)*1024*1024)
+            cpuFrames.resize((if(economy)4 else 16)*1024*1024)
+            if(economy)CpuLiquidGlass.clear()
+        }
         EdgeLight.updateCacheBudget(economy)
-        if(economy)CpuLiquidGlass.clear()
     }
     /**
      * [lift]=false keeps the plain wallpaper sample inside a DragView (folder preview items).
@@ -88,6 +94,11 @@ object IconMaterialRenderer {
         var sampleRevision = 0L
         val clock=SampleFrameClock()
         var finishKey=-1
+        var frostedWallpaper: Bitmap? = null
+        var frostedShader: BitmapShader? = null
+        var frostedComposite: ComposeShader? = null
+        val frostedMatrix = Matrix()
+        val frostedDest = RectF()
         var lift:Lift?=null
         var folderPanel:RenderNode?=null
         var folderCrop:RectF?=null
@@ -98,7 +109,9 @@ object IconMaterialRenderer {
     private val samplers=WeakHashMap<View,WeakHashMap<Drawable,Sampler>>()
     private var frameSerial=0L
     /** Called once per launcher pre-draw, before any restoration or recording. */
-    @Synchronized fun beginFrame(){frameSerial++}
+    fun beginFrame(){
+        synchronized(samplerLock) { frameSerial++ }
+    }
     /** Identity/value stamp for lift recordings: matrices by value, nodes by identity. */
     private class Stamp(val numbers:FloatArray,val refs:List<Any?>){
         override fun equals(other:Any?):Boolean {
@@ -150,9 +163,9 @@ object IconMaterialRenderer {
     private var liftLogs=0
     private val mainHandler=Handler(Looper.getMainLooper())
     private val pendingFrames=WeakHashMap<View,Runnable>()
-    @Synchronized private fun finishSampleRefresh(reference:WeakReference<View>){
+    private fun finishSampleRefresh(reference:WeakReference<View>){
         val root=reference.get() ?: return
-        pendingFrames.remove(root)
+        synchronized(samplerLock) { pendingFrames.remove(root) }
         if(PrefsHelper.enabled && PrefsHelper.wallpaperEffectsEnabled &&
             com.cosmod.launcherglass.util.LiveBlurEngine.isResumed && root.isAttachedToWindow && root.isShown){
             IconGlassHook.noteDeferredSampleFrame()
@@ -237,14 +250,21 @@ object IconMaterialRenderer {
         GlassLogger.limited("IconMaterial","supersededSample"){"Dropped ${removed.size} superseded wallpaper sample(s) of a replaced drawable"}
     }
 
-    @Synchronized fun clear() {
-        releaseAllLifts()
-        cpuFrames.evictAll();CpuLiquidGlass.clear()
-        pendingFrames.values.forEach {mainHandler.removeCallbacks(it)}
-        pendingFrames.clear();cache.evictAll();samplers.clear()
+    fun clear() {
+        synchronized(cacheLock) {
+            cpuFrames.evictAll()
+            CpuLiquidGlass.clear()
+            cache.evictAll()
+        }
+        synchronized(samplerLock) {
+            releaseAllLifts()
+            pendingFrames.values.forEach { mainHandler.removeCallbacks(it) }
+            pendingFrames.clear()
+            samplers.clear()
+        }
     }
-    @Synchronized fun hasBindings(view:View)=samplers[view]?.isNotEmpty()==true
-    @Synchronized fun restoreDiscardedSamples(view:View):Boolean {
+    fun hasBindings(view:View)=synchronized(samplerLock) { samplers[view]?.isNotEmpty()==true }
+    fun restoreDiscardedSamples(view:View):Boolean = synchronized(samplerLock) {
         val entries=samplers[view] ?: return false
         prune(entries)
         var restored=false
@@ -258,7 +278,7 @@ object IconMaterialRenderer {
     // OEM snapshots/resource trimming can discard a nested RenderNode while
     // its geometry and wallpaper remain unchanged. A matching repaint stamp
     // alone therefore does not prove that the cached sample is drawable.
-    @Synchronized fun needsRecording(view:View):Boolean {
+    fun needsRecording(view:View):Boolean = synchronized(samplerLock) {
         val entries=samplers[view] ?: return false
         prune(entries)
         for(sampler in entries.values)if(!sampler.node.hasDisplayList() || sampler.plateNode?.hasDisplayList()==false)return true
@@ -357,9 +377,21 @@ object IconMaterialRenderer {
             LiquidGlassShader.shared()?.update(wallpaper,sampler.material.mask!!,source,sampler.node.width,sampler.node.height,filter,sampler.material.rounding,style)
         }else null
         val background=refracted ?: run {
-                val shader=GlassGeometry.wallpaperShader(wallpaper)
-                shader.setLocalMatrix(Matrix().apply {setRectToRect(source,RectF(0f,0f,sampler.node.width.toFloat(),sampler.node.height.toFloat()),Matrix.ScaleToFit.FILL)})
-                ComposeShader(shader,sampler.material.mask!!,PorterDuff.Mode.DST_IN)
+                val shader = if (sampler.frostedWallpaper === wallpaper && sampler.frostedShader != null) {
+                    sampler.frostedShader!!
+                } else {
+                    GlassGeometry.wallpaperShader(wallpaper).also {
+                        sampler.frostedWallpaper = wallpaper
+                        sampler.frostedShader = it
+                        sampler.frostedComposite = null
+                    }
+                }
+                sampler.frostedDest.set(0f, 0f, sampler.node.width.toFloat(), sampler.node.height.toFloat())
+                sampler.frostedMatrix.setRectToRect(source, sampler.frostedDest, Matrix.ScaleToFit.FILL)
+                shader.setLocalMatrix(sampler.frostedMatrix)
+                sampler.frostedComposite ?: ComposeShader(shader, sampler.material.mask!!, PorterDuff.Mode.DST_IN).also {
+                    sampler.frostedComposite = it
+                }
             }
         val lit=if(android.os.Build.VERSION.SDK_INT>=33)WallpaperGlow.wrap(background,wallpaper,source,sampler.node.width,sampler.node.height,style)else background
         var effect=RenderEffect.createShaderEffect(lit)
@@ -384,8 +416,8 @@ object IconMaterialRenderer {
             style.surfaceScope == GlassSurface.FOLDERS)
     }
 
-    @Synchronized internal fun updateSamplers(view:View,wallpaper:Bitmap?,transform:Matrix?=null,
-        nowNs:Long=System.nanoTime(),settledUnlock:Boolean=false):SampleUpdate {
+    internal fun updateSamplers(view:View,wallpaper:Bitmap?,transform:Matrix?=null,
+        nowNs:Long=System.nanoTime(),settledUnlock:Boolean=false):SampleUpdate = synchronized(samplerLock) {
         val entries=samplers[view] ?: return SampleUpdate.RECORD
         prune(entries)
         if(entries.isEmpty())return SampleUpdate.RECORD
@@ -448,7 +480,7 @@ object IconMaterialRenderer {
         }
     }
 
-    @Synchronized fun draw(
+    fun draw(
         canvas: Canvas, bounds: Rect, mask: Bitmap, glyph: Bitmap,
         color: Int, tintAlpha: Int, hideGlyph: Boolean,
         wallpaper: Bitmap?, source: RectF?,binding:Binding?=null,volume:Boolean=true,style:GlassStyle=GlassStyle.icons(),
@@ -456,7 +488,7 @@ object IconMaterialRenderer {
         glyphTint: PorterDuffColorFilter? = null,
         drawer: Boolean = binding?.drawer == true,
         buildOverlay: (Canvas, Rect, Boolean) -> Unit
-    ) {
+    ): Unit = synchronized(samplerLock) {
         val width = bounds.width()
         val height = bounds.height()
         if (width <= 0 || height <= 0) return
@@ -665,11 +697,16 @@ object IconMaterialRenderer {
                         if (material.wallpaperShaderImage !== wallpaper) {
                             material.wallpaperShaderImage = wallpaper
                             material.wallpaperShader = GlassGeometry.wallpaperShader(wallpaper)
+                            material.wallpaperComposite = null
                         }
-                        material.matrix.setRectToRect(RectF(source), RectF(0f,0f,width.toFloat(),height.toFloat()), Matrix.ScaleToFit.FILL)
+                        material.dstRect.set(0f, 0f, width.toFloat(), height.toFloat())
+                        material.matrix.setRectToRect(source, material.dstRect, Matrix.ScaleToFit.FILL)
                         material.wallpaperShader!!.setLocalMatrix(material.matrix)
-                        material.wallpaperComposite = ComposeShader(material.wallpaperShader!!, material.mask!!, PorterDuff.Mode.DST_IN)
-                    material.paint.shader=material.wallpaperComposite
+                        val composite = material.wallpaperComposite
+                            ?: ComposeShader(material.wallpaperShader!!, material.mask!!, PorterDuff.Mode.DST_IN).also {
+                                material.wallpaperComposite = it
+                            }
+                    material.paint.shader=composite
                     material.paint.colorFilter = style.backdropFilter
                     }
                     if(hardware && android.os.Build.VERSION.SDK_INT>=33 && WallpaperGlow.active(style)){
@@ -830,7 +867,7 @@ object IconMaterialRenderer {
     }
 
     /** Called from DragView.draw() while it records its own RenderNode. */
-    @Synchronized fun drawLiftHost(dragView:View,canvas:Canvas,permitted:Boolean){
+    fun drawLiftHost(dragView:View,canvas:Canvas,permitted:Boolean) = synchronized(samplerLock) {
         if(!permitted){
             hosts[dragView]?.drawn=false
             releaseLifts(dragView)
@@ -862,7 +899,7 @@ object IconMaterialRenderer {
                 if(node.hasDisplayList())nodes.add(node)
             }
             val matrix=Matrix()
-            XposedHelpers.callMethod(layer,"transformMatrixToGlobal",matrix)
+            layer.transformMatrixToGlobal(matrix)
             levels.add(Level(layer,matrix,nodes))
             if(LiftedBackdrop.isDragLayer(layer))return levels
             child=layer
@@ -890,8 +927,8 @@ object IconMaterialRenderer {
         if(alpha>0f && current!==dragView)return false
         val world=Matrix()
         val dragWorld=Matrix()
-        XposedHelpers.callMethod(owner,"transformMatrixToGlobal",world)
-        XposedHelpers.callMethod(dragView,"transformMatrixToGlobal",dragWorld)
+        owner.transformMatrixToGlobal(world)
+        dragView.transformMatrixToGlobal(dragWorld)
         val toScreen=Matrix()
         toScreen.setRectToRect(RectF(0f,0f,w.toFloat(),h.toFloat()),sampler.local,Matrix.ScaleToFit.FILL)
         toScreen.postConcat(world)
@@ -1043,10 +1080,10 @@ object IconMaterialRenderer {
         LiftedBackdrop.onLiftCount(lifted.size)
     }
 
-    @Synchronized fun releaseLifts(dragView:View){
+    fun releaseLifts(dragView:View) = synchronized(samplerLock) {
         for(lift in lifted.weakSnapshot())if(lift.dragView.get().let {it==null || it===dragView})deactivate(lift)
     }
-    @Synchronized fun releaseAllLifts(){
+    fun releaseAllLifts() = synchronized(samplerLock) {
         for(lift in lifted.weakSnapshot())deactivate(lift)
     }
 

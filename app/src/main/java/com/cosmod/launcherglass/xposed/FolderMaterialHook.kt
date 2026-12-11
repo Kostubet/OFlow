@@ -199,6 +199,9 @@ internal object FolderMaterialHook {
         private val cachedBounds=Rect()
         private val cachedPath=Path()
         private val platePaint=Paint(Paint.ANTI_ALIAS_FLAG)
+        private val scratchOldBounds=Rect()
+        private val scratchOutline=Outline()
+        private val scratchRectF=RectF()
         private var cachedRadius=Float.NaN
         private var cachedInfo:Any?=null
         private var cachedSpanX=0
@@ -262,9 +265,10 @@ internal object FolderMaterialHook {
                 WallpaperHelper.getFolderWallpaper(view.context)!=null)return
             if(opacity==0)return
             val native=owner?.get()
-            val old=fallback?.bounds?.let(::Rect)
-            val outline=Outline()
-            try {fallback?.bounds=bounds;fallback?.getOutline(outline)}finally{if(old!=null)fallback?.bounds=old}
+            val fb=fallback
+            val old=if(fb!=null) scratchOldBounds.apply {set(fb.bounds)} else null
+            val outline=scratchOutline.apply {setEmpty()}
+            try {fb?.bounds=bounds;fb?.getOutline(outline)}finally{if(fb!=null && old!=null)fb.bounds=old}
             val rawRadius=try {native?.let {XposedHelpers.getFloatField(it,"mRadius")}}catch(_:Throwable){null}
                 ?: outline.radius.coerceAtLeast(0f)
             val span=if(native!=null)field(native,"mCreateSpanXY") as? IntArray else null
@@ -298,8 +302,9 @@ internal object FolderMaterialHook {
                 if(!path.isEmpty)pathFingerprint=SurfaceMaterial.descriptor("smooth",System.identityHashCode(clip))
             }catch(_:Throwable){}
             if(path.isEmpty && native!=null)try {
-                val manager=XposedHelpers.findClass("com.android.launcher3.util.SmoothRoundedManager",view.context.classLoader)
-                XposedHelpers.callStaticMethod(manager,"createIconFolderClipPath",path,RectF(bounds),radius,radius,sx,sy)
+                smoothFolderClipMethod(view.context.classLoader)?.invoke(
+                    null,path,scratchRectF.apply {set(bounds)},radius,radius,sx,sy
+                )
                 if(!path.isEmpty)pathFingerprint=SurfaceMaterial.descriptor("icon",sx,sy)
             }catch(_:Throwable){}
             cachedBounds.set(bounds);cachedRadius=radius;cachedInfo=info;cachedSpanX=sx;cachedSpanY=sy;cachedRevision=geometryRevision
@@ -489,6 +494,25 @@ internal object FolderMaterialHook {
         workspaceBlurAvailable = true
     }
 
+    private class MethodSlot(val method: java.lang.reflect.Method?)
+    private val smoothClipMethods = WeakHashMap<ClassLoader, MethodSlot>()
+    private val scratchBoundRectF = ThreadLocal.withInitial { RectF() }
+    private val scratchBoundMatrix = ThreadLocal.withInitial { Matrix() }
+    private fun smoothFolderClipMethod(loader: ClassLoader): java.lang.reflect.Method? {
+        smoothClipMethods[loader]?.let { return it.method }
+        val resolved = runCatching {
+            XposedHelpers.findMethodBestMatch(
+                XposedHelpers.findClass("com.android.launcher3.util.SmoothRoundedManager", loader),
+                "createIconFolderClipPath",
+                Path::class.java, RectF::class.java,
+                Float::class.javaPrimitiveType, Float::class.javaPrimitiveType,
+                Int::class.javaPrimitiveType, Int::class.javaPrimitiveType,
+            ).apply { isAccessible = true }
+        }.getOrNull()
+        smoothClipMethods[loader] = MethodSlot(resolved)
+        return resolved
+    }
+
     private fun installFolderIconBounds(loader: ClassLoader) {
         val utilities = XposedHelpers.findClassIfExists("com.android.launcher3.Utilities", loader) ?: return
         val baseDragLayer = XposedHelpers.findClassIfExists("com.android.launcher3.views.BaseDragLayer", loader) ?: return
@@ -509,8 +533,8 @@ internal object FolderMaterialHook {
                 if (folder.parent !== dragLayer) return
                 val iconBounds = param.args[2] as? Rect ?: return
                 val target = param.args[4] as? RectF ?: return
-                val mapped = RectF(iconBounds)
-                val transform = Matrix()
+                val mapped = scratchBoundRectF.get()!!.apply { set(iconBounds) }
+                val transform = scratchBoundMatrix.get()!!.apply { reset() }
                 icon.transformMatrixToGlobal(transform)
                 dragLayer.transformMatrixToLocal(transform)
                 transform.mapRect(mapped)
@@ -686,8 +710,7 @@ internal object FolderMaterialHook {
                     }
                     val path=shape?.path ?: Path()
                     if(path.isEmpty) {
-                        val manager=XposedHelpers.findClass("com.android.launcher3.util.SmoothRoundedManager",loader)
-                        XposedHelpers.callStaticMethod(manager,"createIconFolderClipPath",path,RectF(bounds),radius,radius,sx,sy)
+                        smoothFolderClipMethod(loader)?.invoke(null,path,scratchBoundRectF.get()!!.apply {set(bounds)},radius,radius,sx,sy)
                     }
                     val fingerprint = if (customCorner >= 0) SurfaceMaterial.descriptor("custom folder", kind?.ordinal, customCorner)
                         else shape?.descriptor ?: SurfaceMaterial.descriptor("icon",sx,sy)

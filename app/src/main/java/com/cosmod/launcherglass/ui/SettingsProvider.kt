@@ -89,6 +89,7 @@ class SettingsProvider : ContentProvider() {
             }
             METHOD_GET_ALL -> {
                 StatusBarBlurSettings.copy(prefs, bundle)
+                FlexibleGridSettings.copy(prefs, bundle)
                 bundle.putInt(KEY_NATIVE_FLUX_SUPPORT,prefs.getInt(KEY_NATIVE_FLUX_SUPPORT,0))
                 OpticalSettings.booleans.forEach {(k,v)->bundle.putBoolean(k,prefs.getBoolean(k,v))}
                 OpticalSettings.integers.forEach {(k,v)->bundle.putInt(k,prefs.getInt(k,v).coerceIn(OpticalSettings.minimum(k),OpticalSettings.maximum(k)))}

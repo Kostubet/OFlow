@@ -15,7 +15,25 @@ internal object AlertGlassLens {
             half4 main(float2 p){float2 q=abs(p-size*.5)-(size*.5-radius);
             float d=length(max(q,0.0))+min(max(q.x,q.y),0.0)-radius;
             return half4(1.0)*half(1.0-smoothstep(-.7,.7,d));}""")
-        var key:List<Any>?=null
+        var hasKey=false
+        var kw=0;var kh=0;var kmargin=0;var kcorner=0f;var klensWidth=0;var kdistortion=0;var kblur=0
+        var krounding=0f;var kWallpaperRev=0;var keconomy=false;var kShapeRev=-1;var khue=0;var kscope=0
+        var kNewEngine=false;var kEngineOptics:com.cosmod.launcherglass.ui.GlassEngineSettings.Optics?=null
+        var kMenuStyle:GlassStyle?=null
+        fun matchesKey(w:Int,h:Int,margin:Int,corner:Float,lensWidth:Int,distortion:Int,blur:Int,
+            rounding:Float,wallpaperRev:Int,economy:Boolean,shapeRev:Int,hue:Int,scope:Int,
+            newEngine:Boolean,engineOptics:com.cosmod.launcherglass.ui.GlassEngineSettings.Optics,menuStyle:GlassStyle?):Boolean =
+            hasKey && kw==w && kh==h && kmargin==margin && kcorner==corner && klensWidth==lensWidth &&
+                kdistortion==distortion && kblur==blur && krounding==rounding && kWallpaperRev==wallpaperRev &&
+                keconomy==economy && kShapeRev==shapeRev && khue==hue && kscope==scope &&
+                kNewEngine==newEngine && kEngineOptics==engineOptics && kMenuStyle==menuStyle
+        fun saveKey(w:Int,h:Int,margin:Int,corner:Float,lensWidth:Int,distortion:Int,blur:Int,
+            rounding:Float,wallpaperRev:Int,economy:Boolean,shapeRev:Int,hue:Int,scope:Int,
+            newEngine:Boolean,engineOptics:com.cosmod.launcherglass.ui.GlassEngineSettings.Optics,menuStyle:GlassStyle?){
+            hasKey=true;kw=w;kh=h;kmargin=margin;kcorner=corner;klensWidth=lensWidth;kdistortion=distortion
+            kblur=blur;krounding=rounding;kWallpaperRev=wallpaperRev;keconomy=economy;kShapeRev=shapeRev
+            khue=hue;kscope=scope;kNewEngine=newEngine;kEngineOptics=engineOptics;kMenuStyle=menuStyle
+        }
         var generation=Long.MIN_VALUE
         var image:Bitmap?=null
         val sourceRect=RectF()
@@ -115,9 +133,10 @@ internal object AlertGlassLens {
         // source and sample its sharpness kernel without hitting the node edge.
         val margin=ceil(warpReach+3f*radius+fogRadius+maxOf(4f,3f*scale*density)).toInt()
         val wrapperW=w+margin*2;val wrapperH=h+margin*2
-        val key=listOf<Any>(w,h,margin,corner,lensWidth,distortion,blur,rounding,WallpaperGlow.revision,economy,
-            shape?.revision ?: -1,hue,scope,hazeStyle.newEngine,hazeStyle.engineOptics,menuStyle ?: false)
-        if(plate.key!=key){
+        val shapeRev=shape?.revision ?: -1
+        val wallpaperRev=WallpaperGlow.revision
+        if(!plate.matchesKey(w,h,margin,corner,lensWidth,distortion,blur,rounding,wallpaperRev,economy,
+                shapeRev,hue,scope,hazeStyle.newEngine,hazeStyle.engineOptics,menuStyle)){
             plate.mask.setFloatUniform("size",w.toFloat(),h.toFloat());plate.mask.setFloatUniform("radius",corner*scale)
             val style=menuStyle ?: GlassStyle(true,lensWidth,distortion,0,0,null,extendedLens=true,dispersion=hue,
                 surfaceScope=scope,newEngine=hazeStyle.newEngine,engineOptics=hazeStyle.engineOptics)
@@ -166,7 +185,9 @@ internal object AlertGlassLens {
             }
             val effect=if(opticalEffect!=null && sourceEffect!=null)
                 RenderEffect.createChainEffect(opticalEffect,sourceEffect) else opticalEffect ?: sourceEffect
-            plate.node.setRenderEffect(effect);plate.node.setPosition(0,0,wrapperW,wrapperH);plate.key=key
+            plate.node.setRenderEffect(effect);plate.node.setPosition(0,0,wrapperW,wrapperH)
+            plate.saveKey(w,h,margin,corner,lensWidth,distortion,blur,rounding,wallpaperRev,economy,
+                shapeRev,hue,scope,hazeStyle.newEngine,hazeStyle.engineOptics,menuStyle)
         }
         plate.screenMatrix.reset()
         view.transformMatrixToGlobal(plate.screenMatrix)

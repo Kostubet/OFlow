@@ -27,6 +27,11 @@ internal class CameraZoomCurveView(context: Context, private val ink: Int, priva
         postOnAnimation(refresh)
     }
 
+    override fun onDetachedFromWindow() {
+        removeCallbacks(refresh)
+        super.onDetachedFromWindow()
+    }
+
     override fun onDraw(canvas: Canvas) {
         val trajectory = curve ?: return
         val density = resources.displayMetrics.density

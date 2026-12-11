@@ -65,6 +65,11 @@ internal class ColorOsTopBarMaterialView(
     private var nativeInnerShadowApplied = false
     private var materialInitialized = false
     private var lastMaterialRadius = -1f
+    private var causticInitialized = false
+    private var cachedFallbackWidth = -1
+    private var cachedFallbackHeight = -1
+    private var cachedFallbackShader: LinearGradient? = null
+    private var cachedFallbackEdgeShader: SweepGradient? = null
     private fun radius(w:Float,h:Float)=min(min(w,h)*.5f,cornerRadiusDp?.times(density) ?: Float.MAX_VALUE)
     private val cornerWeight get()=if(searchCapsule)1f else 2f
     private val materialEdgeWidth: Float get() = when {
@@ -113,6 +118,9 @@ internal class ColorOsTopBarMaterialView(
         this.darkTheme = darkTheme
         this.fallbackColor = fallbackColor
         this.nativeBlurEnabled = nativeBlurEnabled
+        cachedFallbackShader = null
+        cachedFallbackEdgeShader = null
+        causticInitialized = false
         updateColorOsEdgeShader(width.toFloat(), height.toFloat())
         applyColorOsMaterial()
     }
@@ -121,9 +129,14 @@ internal class ColorOsTopBarMaterialView(
         if (!searchCapsule || searchProgress == progress) return
         searchProgress = progress.coerceIn(0f, 1f)
         if (isAttachedToWindow && width > 0 && height > 0) {
-            applyMaterialCornerAndShadow()
-            nativeCausticApplied = applyCausticShadow()
-            updateColorOsEdgeShader(width.toFloat(), height.toFloat())
+            applyEdgeAndShadowParamsOnly()
+            if (!causticInitialized) {
+                nativeCausticApplied = false
+                causticInitialized = true
+            }
+            if (!nativeStrokeApplied || !nativeInnerShadowApplied) {
+                updateColorOsEdgeShader(width.toFloat(), height.toFloat())
+            }
             invalidate()
         }
     }
@@ -197,82 +210,43 @@ internal class ColorOsTopBarMaterialView(
     }
 
     private fun updateMaterialCorner() {
-        val radius=radius(width.toFloat(),height.toFloat())
-        if(cornerRadiusDp!=null && radius==lastMaterialRadius)return
-        runCatching {
-            val paramsClass = Class.forName("com.oplus.view.material.OplusMaterialCornerParams")
-            val params = paramsClass.getConstructor(Float::class.javaPrimitiveType, Float::class.javaPrimitiveType)
-                .newInstance(radius,cornerWeight)
-            Class.forName("com.oplus.view.material.OplusMaterialUtil")
-                .getMethod("setCornerParams", View::class.java, paramsClass).invoke(null, this, params)
-        }.onSuccess {lastMaterialRadius=radius}
+        val radius = radius(width.toFloat(), height.toFloat())
+        if (cornerRadiusDp != null && radius == lastMaterialRadius) return
+        if (OplusMaterialCompat.setCornerParams(this, radius, cornerWeight)) {
+            lastMaterialRadius = radius
+        }
     }
 
     private fun applyBackgroundRenderEffect(): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
-        return runCatching {
-            val colorLayer1 = ColorOsToolbarGlass.firstTint(darkTheme)
-            val blendModeLayer1 = if (darkTheme) BlendMode.OVERLAY else BlendMode.COLOR_DODGE
-            val colorLayer2 = ColorOsToolbarGlass.luminosityTint(darkTheme)
-            val blendModeLayer2 = BlendMode.LUMINOSITY
-            val firstLayer = RenderEffect.createColorFilterEffect(
-                BlendModeColorFilter(colorLayer1, blendModeLayer1),
-                RenderEffect.createBlurEffect(
-                    ColorOsToolbarGlass.BlurRadiusPx, ColorOsToolbarGlass.BlurRadiusPx, Shader.TileMode.MIRROR,
-                ),
-            )
-            val material = RenderEffect.createColorFilterEffect(
-                BlendModeColorFilter(colorLayer2, blendModeLayer2),
-                firstLayer,
-            )
-            val effectClass = Class.forName("com.oplus.view.OplusViewBackgroundRenderEffect")
-            effectClass.getMethod(
-                "setBackgroundRenderEffect",
-                RenderEffect::class.java,
-                View::class.java,
-            ).invoke(null, material, this)
-            true
-        }.getOrDefault(false)
+        val colorLayer1 = ColorOsToolbarGlass.firstTint(darkTheme)
+        val blendModeLayer1 = if (darkTheme) BlendMode.OVERLAY else BlendMode.COLOR_DODGE
+        val colorLayer2 = ColorOsToolbarGlass.luminosityTint(darkTheme)
+        val blendModeLayer2 = BlendMode.LUMINOSITY
+        val firstLayer = RenderEffect.createColorFilterEffect(
+            BlendModeColorFilter(colorLayer1, blendModeLayer1),
+            RenderEffect.createBlurEffect(
+                ColorOsToolbarGlass.BlurRadiusPx, ColorOsToolbarGlass.BlurRadiusPx, Shader.TileMode.MIRROR,
+            ),
+        )
+        val material = RenderEffect.createColorFilterEffect(
+            BlendModeColorFilter(colorLayer2, blendModeLayer2),
+            firstLayer,
+        )
+        return OplusMaterialCompat.setBackgroundRenderEffect(this, material)
     }
 
-    private fun applyMaterialCornerAndShadow() {
+    private fun applyEdgeAndShadowParamsOnly() {
         val edgeType = if (searchCapsule) 1 else 2
         val useNativeMaterial = nativeBackgroundApplied
-        val applied = runCatching {
-            val materialUtilClass = Class.forName("com.oplus.view.material.OplusMaterialUtil")
-            val edgeParamsClass = Class.forName("com.oplus.view.material.OplusMaterialEdgeParams")
-            val cornerParamsClass = Class.forName("com.oplus.view.material.OplusMaterialCornerParams")
-
+        if (useNativeMaterial) {
             val edgeAlpha = materialEdgeAlpha * (if (searchCapsule) searchProgress else 1f)
-            val edgeParams = edgeParamsClass.getConstructor(
-                Int::class.javaPrimitiveType,
-                Float::class.javaPrimitiveType,
-                Float::class.javaPrimitiveType,
-                Float::class.javaPrimitiveType,
-            ).newInstance(edgeType, materialEdgeWidth * density, edgeAlpha, 0f)
-            val cornerParams = cornerParamsClass.getConstructor(
-                Float::class.javaPrimitiveType,
-                Float::class.javaPrimitiveType,
-            ).newInstance(radius(width.toFloat(),height.toFloat()),cornerWeight)
-
-            // A native stroke must not be drawn again by the Canvas fallback.
-            materialUtilClass.getMethod(
-                "setCornerParams",
-                View::class.java,
-                cornerParamsClass,
-            ).invoke(null, this, cornerParams)
-            materialUtilClass.getMethod(
-                "setEdgeParams",
-                View::class.java,
-                edgeParamsClass,
-            ).invoke(null, this, if (useNativeMaterial) edgeParams else null)
-            useNativeMaterial
-        }
-        nativeStrokeApplied = applied.getOrDefault(nativeStrokeApplied)
-
-        val shadowApplied = runCatching {
-            val materialUtilClass = Class.forName("com.oplus.view.material.OplusMaterialUtil")
-            val shadowParamsClass = Class.forName("com.oplus.view.material.OplusMaterialShadowParams")
+            nativeStrokeApplied = OplusMaterialCompat.setEdgeParams(
+                this,
+                edgeType,
+                materialEdgeWidth * density,
+                edgeAlpha,
+            )
             val shadowFadeIn = if (searchCapsule || !nativeBlurEnabled) {
                 if (darkTheme) .01f else .1f
             } else {
@@ -280,20 +254,27 @@ internal class ColorOsTopBarMaterialView(
             }
             val shadowFadeScale = if (searchCapsule && nativeBlurEnabled && !darkTheme) 1.15f else 1f
             val shadowFadeOut = if (nativeBlurEnabled) 1f else 0f
-            val shadowParams = shadowParamsClass.getConstructor(
-                Int::class.javaPrimitiveType,
-                Float::class.javaPrimitiveType,
-                Float::class.javaPrimitiveType,
-                Float::class.javaPrimitiveType,
-            ).newInstance(edgeType, shadowFadeScale, shadowFadeIn * (if (searchCapsule) searchProgress else 1f), shadowFadeOut)
-            materialUtilClass.getMethod(
-                "setShadowParams",
-                View::class.java,
-                shadowParamsClass,
-            ).invoke(null, this, if (useNativeMaterial) shadowParams else null)
-            useNativeMaterial
+            nativeInnerShadowApplied = OplusMaterialCompat.setShadowParams(
+                this,
+                edgeType,
+                shadowFadeScale,
+                shadowFadeIn * (if (searchCapsule) searchProgress else 1f),
+                shadowFadeOut,
+            )
+        } else {
+            OplusMaterialCompat.clearEdgeParams(this)
+            OplusMaterialCompat.clearShadowParams(this)
+            nativeStrokeApplied = false
+            nativeInnerShadowApplied = false
         }
-        nativeInnerShadowApplied = shadowApplied.getOrDefault(nativeInnerShadowApplied)
+    }
+
+    private fun applyMaterialCornerAndShadow() {
+        val r = radius(width.toFloat(), height.toFloat())
+        if (OplusMaterialCompat.setCornerParams(this, r, cornerWeight)) {
+            lastMaterialRadius = r
+        }
+        applyEdgeAndShadowParamsOnly()
     }
 
     private fun updateColorOsEdgeShader(width: Float, height: Float) {
@@ -424,26 +405,7 @@ internal class ColorOsTopBarMaterialView(
     private fun applyShadowClipExpansion() {
         // C17 expands every toolbar ancestor by 120 render pixels so the 16dp elevation and
         // caustic halo are not cut at the 40dp button/AndroidView boundary.
-        val oplusViewClass = runCatching { Class.forName("com.oplus.view.OplusView") }.getOrNull()
-        val expandMethod = oplusViewClass?.let { clazz ->
-            runCatching {
-                clazz.getMethod(
-                    "setClipExpandSize",
-                    View::class.java,
-                    Int::class.javaPrimitiveType,
-                    Int::class.javaPrimitiveType,
-                    Int::class.javaPrimitiveType,
-                    Int::class.javaPrimitiveType,
-                )
-            }.getOrNull()
-        }
-        runCatching {
-            oplusViewClass?.getMethod(
-                "setShadowClippingEnabled",
-                View::class.java,
-                Boolean::class.javaPrimitiveType,
-            )?.invoke(null, this, true)
-        }
+        OplusMaterialCompat.setShadowClippingEnabled(this, true)
 
         var ancestor = parent
         var remainingLevels = 4
@@ -455,9 +417,7 @@ internal class ColorOsTopBarMaterialView(
                 directParent = false
             }
             ancestor.clipToPadding = false
-            runCatching {
-                expandMethod?.invoke(null, ancestor, 120, 120, 120, 120)
-            }
+            OplusMaterialCompat.setClipExpandSize(ancestor, 120, 120, 120, 120)
             if (ancestor.id == android.R.id.content) break
             ancestor = ancestor.parent
         }
@@ -471,125 +431,93 @@ internal class ColorOsTopBarMaterialView(
         outlineAmbientShadowColor = standardShadowColor
         outlineSpotShadowColor = standardShadowColor
 
-        val causticApplied = runCatching {
-            val materialUtilClass = Class.forName("com.oplus.view.material.OplusMaterialUtil")
-            val causticColor = Color.argb(((if (darkTheme) 51 else 46) * shadowProgress).roundToInt(), 255, 255, 255)
-            val colorApplied = materialUtilClass.getMethod(
-                "setOutlineCausticShadowColor",
-                View::class.java,
-                Int::class.javaPrimitiveType,
-            ).invoke(null, this, causticColor) as? Boolean ?: false
-            val layoutApplied = materialUtilClass.getMethod(
-                "setOutlineCausticShadowLayout",
-                View::class.java,
-                Int::class.javaPrimitiveType,
-                Int::class.javaPrimitiveType,
-                Int::class.javaPrimitiveType,
-                Int::class.javaPrimitiveType,
-            ).invoke(
-                null,
-                this,
-                0,
-                0,
-                0,
-                (4.899994f * density).roundToInt(),
-            ) as? Boolean ?: false
-            val paramsApplied = materialUtilClass.getMethod(
-                "setOutlineCausticShadowParams",
-                View::class.java,
-                Float::class.javaPrimitiveType,
-                Float::class.javaPrimitiveType,
-                Float::class.javaPrimitiveType,
-                Float::class.javaPrimitiveType,
-                Float::class.javaPrimitiveType,
-                Float::class.javaPrimitiveType,
-            ).invoke(
-                null,
-                this,
-                (9.22998f * density).roundToInt().toFloat(),
-                0.6f,
-                0.6f,
-                18f,
-                0.45f,
-                0.6f,
-            ) as? Boolean ?: false
-            colorApplied && layoutApplied && paramsApplied
-        }.getOrDefault(false)
+        val causticColor = Color.argb(((if (darkTheme) 51 else 46) * shadowProgress).roundToInt(), 255, 255, 255)
+        val causticApplied = OplusMaterialCompat.applyCausticShadow(
+            view = this,
+            color = causticColor,
+            layoutBottom = (4.899994f * density).roundToInt(),
+            radius = (9.22998f * density).roundToInt().toFloat(),
+            offsetX = 0.6f,
+            offsetY = 0.6f,
+            p3 = 18f,
+            p4 = 0.45f,
+            p5 = 0.6f,
+        )
 
-        runCatching {
-            val oplusViewClass = Class.forName("com.oplus.view.OplusView")
-            val oplusView = oplusViewClass.getConstructor(View::class.java).newInstance(this)
-            oplusViewClass.getMethod(
-                "setOverrideLightSourceGeometry",
-                Float::class.javaPrimitiveType,
-                Float::class.javaPrimitiveType,
-                Float::class.javaPrimitiveType,
-                Float::class.javaPrimitiveType,
-                Float::class.javaPrimitiveType,
-            ).invoke(
-                oplusView,
-                -1f,
-                -(160f * density).roundToInt().toFloat(),
-                0f,
-                (800f * density).roundToInt().toFloat(),
-                0f,
-            )
-        }
+        OplusMaterialCompat.setOverrideLightSourceGeometry(
+            this,
+            -1f,
+            -(160f * density).roundToInt().toFloat(),
+            0f,
+            (800f * density).roundToInt().toFloat(),
+            0f,
+        )
+        causticInitialized = true
         return causticApplied
     }
 
     private fun clearBackgroundRenderEffect() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !nativeBackgroundApplied) return
-        runCatching {
-            val effectClass = Class.forName("com.oplus.view.OplusViewBackgroundRenderEffect")
-            effectClass.getMethod(
-                "setBackgroundRenderEffect",
-                RenderEffect::class.java,
-                View::class.java,
-            ).invoke(null, null, this)
-        }
+        OplusMaterialCompat.setBackgroundRenderEffect(this, null)
         nativeBackgroundApplied = false
     }
 
-    private fun drawFallbackMaterial(canvas: Canvas) {
-        val radius = radius(width.toFloat(),height.toFloat())
-        // The dialog already blurs the window. Let that material show through this button.
-        val surfaceColor = if(overMaterial) {
-            if(darkTheme)0x42ffffff else 0x21ffffff
-        }else Color.argb(
-            if(cornerRadiusDp==null)ColorOsToolbarGlass.FallbackAlpha else 225,
-            Color.red(fallbackColor), Color.green(fallbackColor), Color.blue(fallbackColor),
-        )
-        fallbackPaint.shader = LinearGradient(
+    private fun ensureFallbackShaders() {
+        if (cachedFallbackWidth == width && cachedFallbackHeight == height &&
+            cachedFallbackShader != null && cachedFallbackEdgeShader != null
+        ) {
+            return
+        }
+        cachedFallbackWidth = width
+        cachedFallbackHeight = height
+        val surfaceColor = if (overMaterial) {
+            if (darkTheme) 0x42ffffff else 0x21ffffff
+        } else {
+            Color.argb(
+                if (cornerRadiusDp == null) ColorOsToolbarGlass.FallbackAlpha else 225,
+                Color.red(fallbackColor),
+                Color.green(fallbackColor),
+                Color.blue(fallbackColor),
+            )
+        }
+        cachedFallbackShader = LinearGradient(
             0f,
             0f,
             width.toFloat(),
             height.toFloat(),
             intArrayOf(
-                blendColor(surfaceColor, Color.WHITE, if(darkTheme).035f else .12f),
+                blendColor(surfaceColor, Color.WHITE, if (darkTheme) .035f else .12f),
                 surfaceColor,
                 blendColor(surfaceColor, Color.BLACK, if (darkTheme) 0.10f else 0.04f),
             ),
             floatArrayOf(0f, 0.48f, 1f),
             Shader.TileMode.CLAMP,
         )
-        canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), radius, radius, fallbackPaint)
-        fallbackPaint.shader = null
-    }
-
-    private fun drawFallbackEdge(canvas: Canvas) {
-        fallbackEdgePaint.strokeWidth = materialEdgeWidth * density
-        fallbackEdgePaint.alpha = if (searchCapsule) (255 * searchProgress).roundToInt() else 255
-        val radius = (radius(width.toFloat(),height.toFloat()) - fallbackEdgePaint.strokeWidth / 2f).coerceAtLeast(0f)
         val strong = Color.argb((255 * materialEdgeAlpha).roundToInt(), 255, 255, 255)
         val soft = Color.argb((255 * materialEdgeAlpha * .15f).roundToInt(), 255, 255, 255)
-        fallbackEdgePaint.shader = SweepGradient(
+        cachedFallbackEdgeShader = SweepGradient(
             width / 2f,
             height / 2f,
             intArrayOf(soft, strong, Color.TRANSPARENT, soft, strong, soft),
             floatArrayOf(0f, 0.13f, 0.38f, 0.62f, 0.83f, 1f),
         )
+    }
+
+    private fun drawFallbackMaterial(canvas: Canvas) {
+        ensureFallbackShaders()
+        val radius = radius(width.toFloat(), height.toFloat())
+        fallbackPaint.shader = cachedFallbackShader
+        canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), radius, radius, fallbackPaint)
+        fallbackPaint.shader = null
+    }
+
+    private fun drawFallbackEdge(canvas: Canvas) {
+        ensureFallbackShaders()
+        fallbackEdgePaint.strokeWidth = materialEdgeWidth * density
+        fallbackEdgePaint.alpha = if (searchCapsule) (255 * searchProgress).roundToInt() else 255
+        val radius = (radius(width.toFloat(), height.toFloat()) - fallbackEdgePaint.strokeWidth / 2f).coerceAtLeast(0f)
         val inset = fallbackEdgePaint.strokeWidth / 2f
+        fallbackEdgePaint.shader = cachedFallbackEdgeShader
         canvas.drawRoundRect(inset, inset, width - inset, height - inset, radius, radius, fallbackEdgePaint)
         fallbackEdgePaint.shader = null
     }

@@ -4,6 +4,10 @@
     <string name="camera_zoom_keywords">camera video zoom cinematic optics recording</string>
     <string name="camera_zoom_description">Smooth zoom for video with adjustable speed and acceleration.</string>
     <string name="camera_zoom_enable">Enable zoom smoothing</string>
+    <string name="camera_zoom_photo_anim">Photo-mode zoom animation</string>
+    <string name="camera_zoom_photo_anim_desc">Stock Photo-mode Bezier zoom physics for focal steps in Video mode</string>
+    <string name="camera_zoom_lens_crop">Seamless lens-switch crop</string>
+    <string name="camera_zoom_lens_crop_desc">Hides physical module switching jitter (0.6x / 1x / 3x) with Photo-mode framing crop and sensor pre-warm</string>
     <string name="camera_zoom_verify_hint">Experimental. Capture zoom is available only after CPI verifies the zoom controller of the stock camera.</string>
     <string name="camera_zoom_scope_hint">In LSPosed, add stock Camera to the scope of CPI. Then close and reopen Camera.</string>
     <string name="camera_zoom_mode">Motion mode</string>

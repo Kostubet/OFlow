@@ -13,6 +13,7 @@ import java.lang.reflect.Member
 import java.lang.reflect.Modifier
 import java.util.Collections
 import java.util.WeakHashMap
+import java.util.concurrent.ConcurrentHashMap
 
 /** Named ColorOS 16 launcher contract. The surface callback can run outside applySurfaceParams. */
 internal object Ba31kColorOs16 {
@@ -21,7 +22,8 @@ internal object Ba31kColorOs16 {
     private val warped = Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap<SurfaceControl, Boolean>()))
     private val buffer = ThreadLocal.withInitial { FloatArray(16) }
     private val mappedBounds = ThreadLocal.withInitial { RectF() }
-    private val reported = Collections.synchronizedSet(HashSet<String>())
+    private val reportedMatrixKinds = ConcurrentHashMap.newKeySet<String>()
+    private val reportedCallbackKinds = ConcurrentHashMap.newKeySet<String>()
     private val identity = FloatArray(16).apply { for (i in 0..3) this[i * 5] = 1f }
 
     fun install(loader: ClassLoader): Boolean = runCatching {
@@ -79,7 +81,8 @@ internal object Ba31kColorOs16 {
                             val name = (kind.get(owner) as? Enum<*>)?.name
                             val task = taskView.invoke(p.args[2]) != false
                             val active = isActive(config, name) && !task
-                            if (reported.add("matrix:$name")) {
+                            val kindTag = name ?: "<null>"
+                            if (!reportedMatrixKinds.contains(kindTag) && reportedMatrixKinds.add(kindTag)) {
                                 GlassLogger.i("Ba31kColorOs16", "App matrix kind=$name active=$active task=$task tilt=${config?.tilt}")
                             }
                             if (config?.projectsWindow != true && surface !in warped) return
@@ -143,7 +146,8 @@ internal object Ba31kColorOs16 {
                         val name = (kind.get(owner) as? Enum<*>)?.name
                         val opening = name in opens
                         val active = isActive(settings, name) && taskView.invoke(input) == false
-                        if (reported.add("callback:$name")) {
+                        val kindTag = name ?: "<null>"
+                        if (!reportedCallbackKinds.contains(kindTag) && reportedCallbackKinds.add(kindTag)) {
                             GlassLogger.i("Ba31kColorOs16", "Window callback kind=$name active=$active direct=$nativeProjection")
                         }
                         val surface = leash.get(p.args[0]) as? SurfaceControl ?: return

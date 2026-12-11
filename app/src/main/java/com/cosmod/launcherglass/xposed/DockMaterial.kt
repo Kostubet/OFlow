@@ -502,7 +502,7 @@ internal object DockMaterial {
         val setClipChildren = ViewGroup::class.java.getDeclaredMethod("setClipChildren", Boolean::class.javaPrimitiveType)
         ModuleHooks.hookMethod(setClipChildren, object : XC_MethodHook() {
             override fun afterHookedMethod(param: MethodHookParam) {
-                if (param.args[0] != true) return
+                if (param.args[0] != true || surfaces.isEmpty()) return
                 for ((dock, state) in surfaces) {
                     if (dock.parent === param.thisObject) state.keepPlateUnclipped()
                 }
@@ -515,6 +515,7 @@ internal object DockMaterial {
         val methods=HashSet<java.lang.reflect.Method>()
         val hook=object:XC_MethodHook(){
             override fun beforeHookedMethod(param:MethodHookParam){
+                if(!enabled() && surfaces.isEmpty())return
                 val view=param.thisObject as? ViewGroup ?: return
                 val state=surfaces[view] ?: run {
                     if(!isDock(view) || !view.isAttachedToWindow)return
@@ -567,9 +568,10 @@ internal object DockMaterial {
         val drawChild=ViewGroup::class.java.getDeclaredMethod("drawChild",Canvas::class.java,View::class.java,Long::class.javaPrimitiveType)
         ModuleHooks.hookMethod(drawChild,object:XC_MethodHook(){
             override fun beforeHookedMethod(param:MethodHookParam){
+                if(hosted.isEmpty() || !enabled())return
                 val branch=param.args[1] as? View ?: return
                 val state=hosted[branch] ?: return
-                if(!enabled())return
+
                 val host=param.thisObject as? ViewGroup ?: return
                 if(state.hostView()!==host)return
                 val view=state.owner.get()?.takeIf {it.isShown} ?: return

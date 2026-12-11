@@ -2,22 +2,13 @@
 package com.cosmod.launcherglass.ui.onextbox
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -29,17 +20,25 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
@@ -47,10 +46,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.utils.CouiHapticEffect
 import io.github.suqi8.coui.kmp.utils.rememberCouiHaptic
+import kotlin.math.roundToInt
 
 /** ColorOS 17 switch geometry: 44x24dp track, 18dp thumb, and 3dp edge inset. */
 @Composable
@@ -117,16 +120,8 @@ fun ColorOsSwitch(
             )
         }
     }
-    val visualProgress = position.value.coerceIn(0f, 1f)
-    val thumbOffset = ThumbStartOffset + (ThumbEndOffset - ThumbStartOffset) * visualProgress
     val uncheckedTrack = if (enabled) colorScheme.secondary else colorScheme.disabledProgressBackground
     val checkedTrack = if (enabled) colorScheme.primary else colorScheme.disable
-    val trackColor = Color(
-        red = uncheckedTrack.red + (checkedTrack.red - uncheckedTrack.red) * visualProgress,
-        green = uncheckedTrack.green + (checkedTrack.green - uncheckedTrack.green) * visualProgress,
-        blue = uncheckedTrack.blue + (checkedTrack.blue - uncheckedTrack.blue) * visualProgress,
-        alpha = uncheckedTrack.alpha + (checkedTrack.alpha - uncheckedTrack.alpha) * visualProgress,
-    )
     val thumbColor by animateColorAsState(
         targetValue = colorOsSwitchThumbColor(
             monet = true,
@@ -141,7 +136,7 @@ fun ColorOsSwitch(
     )
     val pressed = enabled && (isPressed || dragOffset != null)
     val currentOnPressStateChange by rememberUpdatedState(onPressStateChange)
-    SideEffect { currentOnPressStateChange(pressed) }
+    LaunchedEffect(pressed) { currentOnPressStateChange(pressed) }
     DisposableEffect(Unit) {
         onDispose { currentOnPressStateChange(false) }
     }
@@ -183,7 +178,8 @@ fun ColorOsSwitch(
             .size(TrackWidth, TrackHeight)
             .clip(CircleShape)
             .drawBehind {
-                drawRect(trackColor)
+                val visualProgress = position.value.coerceIn(0f, 1f)
+                drawRect(lerp(uncheckedTrack, checkedTrack, visualProgress))
                 drawRect(overlayColor)
             }
             .hoverable(interactionSource = interactionSource, enabled = enabled)
@@ -193,7 +189,10 @@ fun ColorOsSwitch(
         Box(
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .offset(x = thumbOffset)
+                .offset {
+                    val visualProgress = position.value.coerceIn(0f, 1f)
+                    IntOffset(lerp(startPx, endPx, visualProgress).roundToInt(), 0)
+                }
                 .size(ThumbSize)
                 .then(
                     if (enabled) {

@@ -27,7 +27,24 @@ internal class SoftGlassTilt(
     @Volatile private var listening = false
     @Volatile private var unavailable = false
     private var manager: SensorManager? = null
+    private var displayManager: DisplayManager? = null
     private var display: Display? = null
+    @Volatile private var cachedRotation = Surface.ROTATION_0
+    private var displayListenerRegistered = false
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) = refreshDisplay()
+        override fun onDisplayRemoved(displayId: Int) = refreshDisplay()
+        override fun onDisplayChanged(displayId: Int) {
+            if (displayId == Display.DEFAULT_DISPLAY) {
+                cachedRotation = display?.rotation ?: Surface.ROTATION_0
+            }
+        }
+        private fun refreshDisplay() {
+            val d = displayManager?.getDisplay(Display.DEFAULT_DISPLAY)
+            display = d
+            cachedRotation = d?.rotation ?: Surface.ROTATION_0
+        }
+    }
     private var power: PowerManager? = null
     private val matrix = FloatArray(9)
     private val reference = FloatArray(3)
@@ -52,15 +69,30 @@ internal class SoftGlassTilt(
         val sensor = sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
             ?: sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
         if (sensor == null) { unavailable = true; return }
-        display = host.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)
+        val dm = host.getSystemService(DisplayManager::class.java)
+        displayManager = dm
+        display = dm?.getDisplay(Display.DEFAULT_DISPLAY)
+        cachedRotation = display?.rotation ?: Surface.ROTATION_0
+        if (dm != null && !displayListenerRegistered) {
+            dm.registerDisplayListener(displayListener, main)
+            displayListenerRegistered = true
+        }
         manager = sensors
         listening = sensors.registerListener(this, sensor, 50_000, main)
         if (listening) main.postDelayed(check, 1000)
+        else if (displayListenerRegistered) {
+            displayManager?.unregisterDisplayListener(displayListener)
+            displayListenerRegistered = false
+        }
     }
 
     fun stop() {
         main.removeCallbacks(check)
         manager?.unregisterListener(this)
+        if (displayListenerRegistered) {
+            displayManager?.unregisterDisplayListener(displayListener)
+            displayListenerRegistered = false
+        }
         listening = false
         lastSample = 0L
         smoothX = 0f
@@ -82,7 +114,7 @@ internal class SoftGlassTilt(
         }
         val horizontal = reference[0]*matrix[0] + reference[1]*matrix[3] + reference[2]*matrix[6]
         val vertical = reference[0]*matrix[1] + reference[1]*matrix[4] + reference[2]*matrix[7]
-        val rotation = display?.rotation
+        val rotation = cachedRotation
         val x = when (rotation) {
             Surface.ROTATION_90 -> vertical
             Surface.ROTATION_180 -> -horizontal

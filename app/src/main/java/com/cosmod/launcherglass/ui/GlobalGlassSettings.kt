@@ -17,7 +17,7 @@ internal object GlobalGlassSettings {
     const val DISTORTION="global_glass_distortion"
     const val DISPERSION="global_glass_dispersion"
     val defaults=mapOf(STYLE to 1,SOFT_WIDTH to GlassEngineSettings.SOFT_WIDTH_DEFAULT,BLUR to 12,BLUR_OPACITY to 100,OPACITY to 30,WIDTH to 42,DISTORTION to 80,DISPERSION to 0,LENS_HEIGHT to GlassEngineSettings.Parameter.LENS_HEIGHT.default)
-    val maximums=mapOf(STYLE to 2,SOFT_WIDTH to GlassEngineSettings.SOFT_WIDTH_MAX,BLUR to 32,DISTORTION to 300,LENS_HEIGHT to GlassEngineSettings.Parameter.LENS_HEIGHT.max)
+    val maximums=mapOf(STYLE to 3,SOFT_WIDTH to GlassEngineSettings.SOFT_WIDTH_MAX,BLUR to 32,DISTORTION to 300,LENS_HEIGHT to GlassEngineSettings.Parameter.LENS_HEIGHT.max)
 
     fun opacity(bundle:Bundle)=if(bundle.getBoolean(ENABLED))bundle.getInt(OPACITY,defaults.getValue(OPACITY)) else 0
 
@@ -26,10 +26,13 @@ internal object GlobalGlassSettings {
         fun value(key:String)=bundle.getInt(key,defaults.getValue(key)).coerceIn(0,maximums[key] ?: 100)
         fun set(value:Int,vararg keys:String){for(key in keys)bundle.putInt(key,value)}
         val material=if(Build.VERSION.SDK_INT>=33)value(STYLE)else 0
-        val mode=material.coerceAtMost(1)
+        val mode=if(material==0)0 else 1
+        val isSoft=material==2
+        val isNewEngine=material==3
         for(scope in GlassEngineSettings.materialScopes) {
-            bundle.putBoolean(GlassEngineSettings.softKey(scope),material==2)
-            if(material==2)set(value(SOFT_WIDTH),GlassEngineSettings.softWidthKey(scope))
+            bundle.putBoolean(scope,isNewEngine)
+            bundle.putBoolean(GlassEngineSettings.softKey(scope),isSoft)
+            if(isSoft)set(value(SOFT_WIDTH),GlassEngineSettings.softWidthKey(scope))
         }
         val blur=value(BLUR)
         val opacity=value(OPACITY)

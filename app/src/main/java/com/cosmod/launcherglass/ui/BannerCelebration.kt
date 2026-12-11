@@ -183,11 +183,25 @@ internal class BannerCelebration(context:Context):View(context) {
     }
 
     private fun playOriginalAudio(){
-        player=runCatching {MediaPlayer.create(context,R.raw.cpi_fireworks)}.getOrNull()
-        player?.apply {
-            setOnCompletionListener {releaseAudio()}
-            setOnErrorListener {_,_,_->releaseAudio();true}
-            if(runCatching {start()}.isFailure)releaseAudio()
+        releaseAudio()
+        val mp = MediaPlayer()
+        player = mp
+        runCatching {
+            mp.setOnCompletionListener { if (player === it) releaseAudio() }
+            mp.setOnErrorListener { failed, _, _ -> if (player === failed) releaseAudio(); true }
+            mp.setOnPreparedListener { ready ->
+                if (player === ready) {
+                    if (runCatching { ready.start() }.isFailure) releaseAudio()
+                } else {
+                    runCatching { ready.release() }
+                }
+            }
+            context.resources.openRawResourceFd(R.raw.cpi_fireworks).use { afd ->
+                mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+            }
+            mp.prepareAsync()
+        }.onFailure {
+            if (player === mp) releaseAudio() else runCatching { mp.release() }
         }
     }
 

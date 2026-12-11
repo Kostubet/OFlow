@@ -16,6 +16,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableFloatStateOf
@@ -23,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -31,6 +33,8 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -38,6 +42,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.disabled
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
@@ -82,6 +87,37 @@ fun ColorOs17SettingsSlider(
         spring(dampingRatio=.76f,stiffness=360f),label="C17SeekBarHorizontalPull")
     val spotLightX = remember { Animatable(0f) }
     val spotLightY = remember { Animatable(0f) }
+    var spotTargetX by remember { mutableFloatStateOf(0f) }
+    var spotTargetY by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(enabled) {
+        if (!enabled) return@LaunchedEffect
+        launch {
+            snapshotFlow { spotTargetX }.collectLatest { targetX ->
+                if (isPointerDown) {
+                    spotLightX.animateTo(
+                        targetValue = targetX,
+                        animationSpec = spring(
+                            dampingRatio = SpotLightFollowDampingRatio,
+                            stiffness = SpotLightFollowStiffness,
+                        ),
+                    )
+                }
+            }
+        }
+        launch {
+            snapshotFlow { spotTargetY }.collectLatest { targetY ->
+                if (isPointerDown) {
+                    spotLightY.animateTo(
+                        targetValue = targetY,
+                        animationSpec = spring(
+                            dampingRatio = SpotLightFollowDampingRatio,
+                            stiffness = SpotLightFollowStiffness,
+                        ),
+                    )
+                }
+            }
+        }
+    }
     val spotLightShader = remember {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             runCatching { RuntimeShader(ColorOs17SpotlightShader) }.getOrNull()
@@ -167,6 +203,16 @@ fun ColorOs17SettingsSlider(
     } else {
         LightThumbShadowColor
     }
+    val thumbShadowBrush = remember(thumbShadowColor) {
+        val ratio = (ThumbRadius.value / (ThumbRadius.value + ThumbShadowBlurRadius.value)).coerceIn(0.05f, 0.99f)
+        Brush.radialGradient(
+            0f to thumbShadowColor,
+            ratio to thumbShadowColor,
+            1f to Color.Transparent,
+            center = Offset.Zero,
+            radius = 100f,
+        )
+    }
 
     fun snapValue(fraction: Float): Float {
         val clampedFraction = fraction.coerceIn(0f, 1f)
@@ -242,8 +288,12 @@ fun ColorOs17SettingsSlider(
                                 currentFraction
                             }
                             val thumbX = capInsetPx + visualFraction * availableWidth
-                            scope.launch { spotLightX.snapTo(down.position.x) }
-                            scope.launch { spotLightY.snapTo(down.position.y) }
+                            scope.launch {
+                                spotLightX.snapTo(down.position.x)
+                                spotLightY.snapTo(down.position.y)
+                            }
+                            spotTargetX = down.position.x
+                            spotTargetY = down.position.y
                             isPointerDown = true
                             isThumbPressed = abs(down.position.x - thumbX) <= capInsetPx
 
@@ -266,24 +316,8 @@ fun ColorOs17SettingsSlider(
                                 if(event.changes.any {it.id!=down.id && (it.pressed || it.previousPressed)})break
                                 if(!moved && abs(lastPosition.y-down.position.y)>viewConfiguration.touchSlop &&
                                     abs(lastPosition.y-down.position.y)>abs(lastPosition.x-down.position.x))break
-                                scope.launch {
-                                    spotLightX.animateTo(
-                                        targetValue = lastPosition.x,
-                                        animationSpec = spring(
-                                            dampingRatio = SpotLightFollowDampingRatio,
-                                            stiffness = SpotLightFollowStiffness,
-                                        ),
-                                    )
-                                }
-                                scope.launch {
-                                    spotLightY.animateTo(
-                                        targetValue = lastPosition.y,
-                                        animationSpec = spring(
-                                            dampingRatio = SpotLightFollowDampingRatio,
-                                            stiffness = SpotLightFollowStiffness,
-                                        ),
-                                    )
-                                }
+                                spotTargetX = lastPosition.x
+                                spotTargetY = lastPosition.y
                                 if (!moved &&
                     abs(lastPosition.x - down.position.x) > viewConfiguration.touchSlop
                                 ) {
@@ -363,18 +397,16 @@ fun ColorOs17SettingsSlider(
         val thumbRadius = ThumbRadius.toPx() * thumbScale
         if (enabled) {
             val shadowRadius = thumbRadius + ThumbShadowBlurRadius.toPx()
-            val shadowCenter = Offset(thumbCenterX, centerY + ThumbShadowOffsetY.toPx())
-            drawCircle(
-                brush = Brush.radialGradient(
-                    0f to thumbShadowColor,
-                    thumbRadius / shadowRadius to thumbShadowColor,
-                    1f to thumbShadowColor.copy(alpha = 0f),
-                    center = shadowCenter,
-                    radius = shadowRadius,
-                ),
-                radius = shadowRadius,
-                center = shadowCenter,
-            )
+            val shadowScale = shadowRadius / 100f
+            translate(left = thumbCenterX, top = centerY + ThumbShadowOffsetY.toPx()) {
+                scale(scaleX = shadowScale, scaleY = shadowScale, pivot = Offset.Zero) {
+                    drawCircle(
+                        brush = thumbShadowBrush,
+                        radius = 100f,
+                        center = Offset.Zero,
+                    )
+                }
+            }
         }
         drawCircle(
             color = thumbColor,

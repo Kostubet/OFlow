@@ -35,9 +35,9 @@ object LiveBlurEngine {
 
     @Volatile private var nativeWallpaperOffset:Float?=null
     @Volatile private var workspaceOffset=0f
-    private var computedWallpaperOffset:Float?=null
+    @Volatile private var computedWallpaperOffset:Float?=null
     @Volatile private var nativeWallpaperAt=0L
-    private var computedWallpaperAt=0L
+    @Volatile private var computedWallpaperAt=0L
     val wallpaperScrollRatio:Float get() {
         val native=nativeWallpaperOffset
         val computed=computedWallpaperOffset
@@ -71,7 +71,7 @@ object LiveBlurEngine {
         }
     }
 
-    private var lastWorkspaceScrollMs = 0L
+    @Volatile private var lastWorkspaceScrollMs = 0L
 
     /**
      * Touch, scrolling, transitions or wallpaper motion during the settling
@@ -89,9 +89,9 @@ object LiveBlurEngine {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val isTickerRunning = AtomicBoolean(false)
-    private var transitionRefreshUntilMs = 0L
+    @Volatile private var transitionRefreshUntilMs = 0L
     private var lastAppTransition=0L
-    private var holdHomeGeometryUntil=0L
+    @Volatile private var holdHomeGeometryUntil=0L
     private var unlockAnimator: android.animation.Animator? = null
     val isUnlockMotion get() = unlockAnimator != null
     val holdHomeGlassGeometry get()=activePointerCount==0 && !isWorkspaceScrolling && !isUnlockMotion &&
@@ -138,7 +138,7 @@ object LiveBlurEngine {
     var isAppLaunchInProgress: Boolean = false
         private set
 
-    var isWallpaperMoving: Boolean = false
+    @Volatile var isWallpaperMoving: Boolean = false
         private set
 
     fun onWallpaperMotion(moving: Boolean) = onMainThread {
@@ -161,11 +161,11 @@ object LiveBlurEngine {
     var isWorkspaceBlurSuspended: Boolean = false
         private set
 
-    private var drawerProgress = 1f // Native controller: 1 = closed, 0 = open.
-    private var drawerMotionUntil=0L
+    @Volatile private var drawerProgress = 1f // Native controller: 1 = closed, 0 = open.
+    @Volatile private var drawerMotionUntil=0L
     private var drawerRefreshQueued=false
     val isDrawerTransitioning get()=SystemClock.uptimeMillis()<drawerMotionUntil
-    private var draggingItem=false
+    @Volatile private var draggingItem=false
     val deferWorkspaceSampling get()=isDrawerTransitioning || (draggingItem && !isWorkspaceScrolling)
 
     fun onItemDragChanged(dragging:Boolean)=onMainThread {

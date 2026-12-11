@@ -340,8 +340,19 @@ object IconGlassHook {
         })
     }
 
-    private data class RepaintStamp(val x:Int,val y:Int,val w:Int,val h:Int,val scroll:Int,val wallpaper:Bitmap?,val revision:Long)
+    private class RepaintStamp(var x:Int,var y:Int,var w:Int,var h:Int,var scroll:Int,var wallpaper:Bitmap?,var revision:Long){
+        fun matches(x:Int,y:Int,w:Int,h:Int,scroll:Int,wallpaper:Bitmap?,revision:Long)=
+            this.x==x && this.y==y && this.w==w && this.h==h && this.scroll==scroll &&
+                this.wallpaper===wallpaper && this.revision==revision
+        fun set(x:Int,y:Int,w:Int,h:Int,scroll:Int,wallpaper:Bitmap?,revision:Long){
+            this.x=x;this.y=y;this.w=w;this.h=h;this.scroll=scroll;this.wallpaper=wallpaper;this.revision=revision
+        }
+    }
     private val repaintStamps=WeakHashMap<View,RepaintStamp>()
+    private val repaintLocation=IntArray(2)
+    private val repaintVisible=Rect()
+    private val repaintWorld=Matrix()
+    private val repaintFull=RectF()
     fun onNativeIconReturned(view:View?) {
         if(view==null)return
         fun restore(){
@@ -361,10 +372,10 @@ object IconGlassHook {
         // RenderNodes keep their display lists. Keep view registration separate
         // so the next live tick can force those lists to be recorded again.
         val wallpaper=if(PrefsHelper.iconBackdropBlurEnabled)WallpaperHelper.getBlurredWallpaper(appContext)else null
-        val location=IntArray(2)
-        val visible=Rect()
-        val world=Matrix()
-        val full=RectF()
+        val location=repaintLocation
+        val visible=repaintVisible
+        val world=repaintWorld
+        val full=repaintFull
         val scroll=(LiveBlurEngine.wallpaperScrollRatio*10000).toInt()
         val paging=LiveBlurEngine.isWorkspaceScrolling
         val observer=beforeDraw?.viewTreeObserver
@@ -414,10 +425,12 @@ object IconGlassHook {
                 visible.set(0,0,view.width,view.height)
             }
             view.getLocationOnScreen(location)
-            val stamp=RepaintStamp(location[0],location[1],visible.width(),visible.height(),scroll,wallpaper,revision)
+            val existingStamp=repaintStamps[view]
+            val stampChanged=existingStamp?.matches(location[0],location[1],visible.width(),visible.height(),scroll,wallpaper,revision) != true
             if(forceEdge || !onlyChangedDrawerSamples || settledUnlock && !PrefsHelper.gpuEffects ||
-                repaintStamps[view]!=stamp || IconMaterialRenderer.needsRecording(view)){
-                repaintStamps[view]=stamp
+                stampChanged || IconMaterialRenderer.needsRecording(view)){
+                if(existingStamp!=null)existingStamp.set(location[0],location[1],visible.width(),visible.height(),scroll,wallpaper,revision)
+                else repaintStamps[view]=RepaintStamp(location[0],location[1],visible.width(),visible.height(),scroll,wallpaper,revision)
                 if(beforeDraw!=null && !LiveBlurEngine.isMoving)idleInvalidations++
                 view.invalidate()
             }
@@ -602,7 +615,17 @@ object IconGlassHook {
         Oxygen16IconSupport.background(drawable)?.let {return it}
         return raw(drawable)?.let {IconBitmapProcessor.getOrProcess(it,PrefsHelper.bgOpacity)}
     }
-    private data class LayerCache(val revision:Long,val source:Bitmap?,val generation:Int,val palette:IconPalette,val layers:ProcessedIcon?,val width:Int,val height:Int,val compatibility:Long,val specialPackage:String?)
+    private data class LayerCache(val revision:Long,val source:Bitmap?,val generation:Int,val palette:IconPalette,val layers:ProcessedIcon?,val width:Int,val height:Int,val compatibility:Long,val specialPackage:String?){
+        fun matches(revision:Long,source:Bitmap?,generation:Int,palette:IconPalette,width:Int,height:Int,compatibility:Long,specialPackage:String?)=
+            this.revision==revision && this.source==source && this.generation==generation &&
+                this.width==width && this.height==height && this.compatibility==compatibility &&
+                this.specialPackage==specialPackage && this.palette==palette
+    }
+    private val renderRectF = ThreadLocal.withInitial { RectF() }
+    private val renderFillPaint = ThreadLocal.withInitial { Paint(Paint.ANTI_ALIAS_FLAG) }
+    private val renderRimPaint = ThreadLocal.withInitial { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
+    private val renderMaskPaint = ThreadLocal.withInitial { Paint(Paint.FILTER_BITMAP_FLAG).apply { blendMode = BlendMode.DST_IN } }
+    private val glyphPaint = ThreadLocal.withInitial { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
     private val layerCache=WeakHashMap<Drawable,LayerCache>()
     private data class DrawerTarget(val component: ComponentName, val user: UserHandle)
     private data class DrawerBinding(val tag: WeakReference<Any>, val target: DrawerTarget?)
@@ -749,8 +772,16 @@ object IconGlassHook {
         val palette=PrefsHelper.iconPalette
         val compatibility=Oxygen16IconSupport.stamp(drawable)
         val specialPackage=SpecialIconSupport.packageOf(drawable)
-        val key=LayerCache(stamp,source,source?.generationId ?: 0,palette,null,drawable.bounds.width(),drawable.bounds.height(),compatibility,specialPackage)
+        val sourceGeneration=source?.generationId ?: 0
+        val boundsW=drawable.bounds.width()
+        val boundsH=drawable.bounds.height()
+        val existing=layerCache[drawable]
+        if (drawerOwner == null && existing?.matches(stamp,source,sourceGeneration,palette,boundsW,boundsH,compatibility,specialPackage) == true) {
+            return existing.layers
+        }
+        var key:LayerCache?=null
         if (drawerOwner != null) {
+            key=LayerCache(stamp,source,sourceGeneration,palette,null,boundsW,boundsH,compatibility,specialPackage)
             val mono = (NativeIconAccess.field(drawable, "mMonoIcon") as? Bitmap)?.takeUnless { it.isRecycled }
             val mask = (NativeIconAccess.field(drawable, "mBgBitmap") as? Bitmap)?.takeUnless { it.isRecycled }
             val drawerKey = DrawerLayerKey(key, mono, mono?.generationId ?: 0, mask, mask?.generationId ?: 0,
@@ -759,10 +790,13 @@ object IconGlassHook {
             prepareDrawerLayers(drawable, drawerOwner, drawerKey)
             return drawerLayers[drawable]?.takeIf { it.key == drawerKey }?.layers
         }
-        layerCache[drawable]?.let {if(it.copy(layers=null)==key)return it.layers}
+        if (existing?.matches(stamp,source,sourceGeneration,palette,boundsW,boundsH,compatibility,specialPackage) == true) return existing.layers
         val result=layers(drawable)
         if(result!=null && specialPackage==null)SpecialIconSupport.rememberMask(result.plateMaskBitmap)
-        if(result!=null || !gpuDynamic)layerCache[drawable]=key.copy(layers=result)
+        if(result!=null || !gpuDynamic) {
+            layerCache[drawable]=key?.copy(layers=result)
+                ?: LayerCache(stamp,source,sourceGeneration,palette,result,boundsW,boundsH,compatibility,specialPackage)
+        }
         return result
     }
     private fun sourceRect(bitmap:Bitmap,a:Anchor?):RectF {
@@ -816,8 +850,13 @@ object IconGlassHook {
                 newEngine=style.newEngine && !lighterDrawer),
             glyphTint=parts.glyphTint,drawer=drawer){target,local,blurred ->
             if(!blurred && !style.darkIconFace){
-                val save=target.saveLayer(RectF(local),null)
-                val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply {colorFilter=PorterDuffColorFilter((plateOpacity*255/100 shl 24) or (plateColor and 0xffffff),PorterDuff.Mode.SRC_IN)}
+                val localF=renderRectF.get()!!.apply {set(local)}
+                val save=target.saveLayer(localF,null)
+                val paint=renderFillPaint.get()!!.apply {
+                    shader=null
+                    xfermode=null
+                    colorFilter=PorterDuffColorFilter((plateOpacity*255/100 shl 24) or (plateColor and 0xffffff),PorterDuff.Mode.SRC_IN)
+                }
                 target.drawBitmap(WallpaperHelper.forCanvas(plateMask,target),null,local,paint)
                 if (!PrefsHelper.desktopLightIconGlass && !PrefsHelper.desktopClearDarkIcons && PrefsHelper.gradientOpacity > 0) {
                     paint.colorFilter=null;paint.shader=GlassVolume.shader(local.height().toFloat(),PrefsHelper.gradientOpacity)
@@ -827,16 +866,16 @@ object IconGlassHook {
                 target.restoreToCount(save)
             }
             if(PrefsHelper.iconStroke && PrefsHelper.strokeOpacity>0){
-                target.drawBitmap(GlassGeometry.rim(plateMask),null,local,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+                target.drawBitmap(GlassGeometry.rim(plateMask),null,local,renderRimPaint.get()!!)
             }
             if (baseMask === parts.plateMaskBitmap) {
                 drawIconGlyph(target, local, parts)
             } else {
-                val saved = target.saveLayer(RectF(local), null)
+                val localF=renderRectF.get()!!.apply {set(local)}
+                val saved = target.saveLayer(localF, null)
                 try {
                     drawIconGlyph(target, local, parts)
-                    val maskPaint = Paint(Paint.FILTER_BITMAP_FLAG).apply { blendMode = BlendMode.DST_IN }
-                    target.drawBitmap(plateMask, null, local, maskPaint)
+                    target.drawBitmap(plateMask, null, local, renderMaskPaint.get()!!)
                 } finally {
                     target.restoreToCount(saved)
                 }
@@ -844,7 +883,7 @@ object IconGlassHook {
         }
     }
     private fun drawIconGlyph(canvas: Canvas, bounds: Rect, parts: ProcessedIcon) {
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { colorFilter = parts.glyphTint }
+        val paint = glyphPaint.get()!!.apply { colorFilter = parts.glyphTint }
         val glyph = WallpaperHelper.forCanvas(parts.glyphBitmap, canvas)
         if (parts.artwork) canvas.drawBitmap(glyph, null, bounds, paint)
         else GlyphMaterialRenderer.draw(canvas, bounds, glyph, paint)

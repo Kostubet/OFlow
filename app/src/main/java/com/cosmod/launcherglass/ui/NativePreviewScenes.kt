@@ -136,38 +136,65 @@ internal object NativePreviewScenes {
         return Scene(content,shape=shape)
     }
 
-    fun dock(icons: List<PreviewIcons.Icon>): Scene? {
-        if (icons.isEmpty()) return null
-        val width = 512
-        val height = 112
-        val content = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(content)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        val count = minOf(icons.size, 4)
-        val spacing = width.toFloat() / count
-        repeat(count) { index ->
-            val icon = icons[index].source
-            val scale = 82f / maxOf(icon.width, icon.height)
-            val halfWidth = icon.width * scale / 2f
-            val halfHeight = icon.height * scale / 2f
-            val x = (index + .5f) * spacing
-            canvas.drawBitmap(icon, null, RectF(x - halfWidth, height / 2f - halfHeight,
-                x + halfWidth, height / 2f + halfHeight), paint)
+    fun dock(icons:List<PreviewIcons.Icon>):Scene?{
+        if(icons.isEmpty())return null
+        val width=560
+        val height=112
+        val content=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888)
+        val canvas=Canvas(content)
+        val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val count=minOf(icons.size,4)
+        val pad=28f
+        val spacing=(width-pad*2f)/count
+        val iconSide=minOf(height*.72f,spacing*.76f).coerceAtLeast(24f)
+        val cy=height*.5f
+        repeat(count){index->
+            val icon=icons[index].source
+            val scale=iconSide/maxOf(icon.width,icon.height)
+            val hw=icon.width*scale*.5f
+            val hh=icon.height*scale*.5f
+            val cx=pad+(index+.5f)*spacing
+            canvas.drawBitmap(icon,null,RectF(cx-hw,cy-hh,cx+hw,cy+hh),paint)
         }
-        return Scene(content, shape = roundMask(width, height, height * .34f))
+        val radius=height*.34f
+        val shape=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888).apply {
+            val path=Path().apply {
+                val bounds=RectF(0f,0f,width.toFloat(),height.toFloat())
+                val native=com.cosmod.launcherglass.ui.onextbox.addOplusSmoothRoundRect(this,bounds,radius,3f)
+                if(!native || isEmpty){reset();addRoundRect(bounds,radius,radius,Path.Direction.CW)}
+            }
+            Canvas(this).drawPath(path,Paint(Paint.ANTI_ALIAS_FLAG).apply {color=Color.WHITE})
+        }
+        return Scene(content,shape=shape)
     }
 
-    fun volume(context:Context,dark:Boolean):Scene{
+    private fun smoothRoundMask(w: Int, h: Int, radius: Float): Bitmap =
+        Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply {
+            val path = Path().apply {
+                val bounds = RectF(0f, 0f, w.toFloat(), h.toFloat())
+                val native = com.cosmod.launcherglass.ui.onextbox.addOplusSmoothRoundRect(this, bounds, radius, 3f)
+                if (!native || isEmpty) {
+                    reset()
+                    addRoundRect(bounds, radius, radius, Path.Direction.CW)
+                }
+            }
+            Canvas(this).drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+        }
+
+    fun volume(context:Context,dark:Boolean,overridePercent:Int=-1):Scene{
         val w=64
         val h=240
         val content=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
         val canvas=Canvas(content)
         val audio=context.getSystemService(android.media.AudioManager::class.java)
-        val level=audio?.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) ?: 0
-        val max=audio?.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)?.coerceAtLeast(1) ?: 1
+        val fraction = if (overridePercent in 0..100) overridePercent / 100f else {
+            val level=audio?.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) ?: 5
+            val max=audio?.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)?.coerceAtLeast(1) ?: 10
+            (level.toFloat()/max).coerceIn(0f,1f)
+        }
         val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply {color=if(dark)0xddeef0f8.toInt() else 0xaa323641.toInt()}
-        canvas.drawRect(0f,h*(1f-level.toFloat()/max).coerceIn(0f,1f),w.toFloat(),h.toFloat(),paint)
-        val id=if(level==0)android.R.drawable.ic_lock_silent_mode else android.R.drawable.ic_lock_silent_mode_off
+        canvas.drawRect(0f,h*(1f-fraction),w.toFloat(),h.toFloat(),paint)
+        val id=if(fraction<=0.01f)android.R.drawable.ic_lock_silent_mode else android.R.drawable.ic_lock_silent_mode_off
         androidx.core.content.ContextCompat.getDrawable(context,id)?.mutate()?.apply {
             setTint(if(dark)0xff353742.toInt() else Color.WHITE)
             setBounds(17,h-48,47,h-18)
@@ -176,32 +203,67 @@ internal object NativePreviewScenes {
         return Scene(content,shape=roundMask(w,h,w*.5f))
     }
 
-    fun liveAlert(context:Context,dark:Boolean):Scene{
+    fun liveAlert(context:Context,dark:Boolean,style:Int=0,cornerPercent:Int=26):Scene{
+        val ink = if(dark)Color.WHITE else 0xff17181a.toInt()
+        val appDrawable = runCatching {
+            val clockPkg = listOf("com.coloros.alarmclock", "com.oneplus.deskclock", "com.google.android.deskclock", "com.android.deskclock", context.packageName)
+                .firstOrNull { pkg -> runCatching { context.packageManager.getApplicationInfo(pkg, 0) }.isSuccess }
+                ?: context.packageName
+            context.packageManager.getApplicationIcon(clockPkg)
+        }.getOrNull() ?: androidx.core.content.ContextCompat.getDrawable(context, android.R.drawable.ic_lock_idle_alarm)
+
+        if (style == 1) {
+            val w = 310
+            val h = 76
+            val content = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(content)
+            appDrawable?.let { d ->
+                d.setBounds(18, 16, 62, 60)
+                d.draw(canvas)
+            }
+            val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF34C759.toInt() }
+            canvas.drawCircle(w - 28f, h * 0.5f, 6f, dotPaint)
+            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = ink
+                textSize = 27f
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            }
+            val fm = p.fontMetrics
+            canvas.drawText("14:55", 76f, h * 0.5f - (fm.ascent + fm.descent) * 0.5f, p)
+            val radius = h * (cornerPercent.coerceIn(0, 50) / 100f)
+            return Scene(content, shape = smoothRoundMask(w, h, radius))
+        }
+
         val w=460
-        val h=122
+        val h=126
         val content=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
         val canvas=Canvas(content)
-        val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply {color=if(dark)Color.WHITE else 0xff17181a.toInt()}
-        paint.textSize=36f
+        val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply {color=ink}
+        appDrawable?.let { d ->
+            d.setBounds(24, 34, 80, 90)
+            d.draw(canvas)
+        }
+        paint.textSize=35f
         paint.typeface=Typeface.DEFAULT_BOLD
-        canvas.drawText("14:55",91f,56f,paint)
+        canvas.drawText("14:55",98f,56f,paint)
         paint.textSize=21f
+        paint.alpha = 185
         paint.typeface=Typeface.DEFAULT
-        canvas.drawText(context.getString(R.string.ui_preview_timer),91f,91f,paint)
-        val controls=listOf(android.R.drawable.ic_lock_idle_alarm,android.R.drawable.ic_media_pause,android.R.drawable.ic_menu_close_clear_cancel)
+        canvas.drawText(context.getString(R.string.ui_preview_timer),98f,90f,paint)
+        paint.alpha = 255
+        val controls=listOf(android.R.drawable.ic_media_pause,android.R.drawable.ic_menu_close_clear_cancel)
         controls.forEachIndexed {index,id->
-            val x=listOf(48,335,405)[index]
-            if(index>0){
-                paint.color=if(index==1)0xff2788ef.toInt() else if(dark)0x51ffffff else 0x4818191d
-                canvas.drawCircle(x.toFloat(),61f,26f,paint)
-            }
+            val x=listOf(338,406)[index]
+            paint.color=if(index==0)0xff2788ef.toInt() else if(dark)0x51ffffff else 0x3818191d
+            canvas.drawCircle(x.toFloat(),63f,26f,paint)
             androidx.core.content.ContextCompat.getDrawable(context,id)?.mutate()?.apply {
-                setTint(if(dark || index==1)Color.WHITE else 0xff17181a.toInt())
-                setBounds(x-16,45,x+16,77)
+                setTint(if(dark || index==0)Color.WHITE else 0xff17181a.toInt())
+                setBounds(x-15,48,x+15,78)
                 draw(canvas)
             }
         }
-        return Scene(content)
+        val radius = minOf(w, h) * (cornerPercent.coerceIn(0, 50) / 100f)
+        return Scene(content, shape = smoothRoundMask(w, h, radius))
     }
 
     private fun roundMask(w:Int,h:Int,radius:Float)=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888).apply {
@@ -224,11 +286,11 @@ internal object NativePreviewScenes {
         if(previewIcon!=null)builder.setLargeIcon(previewIcon)
         when(style){
             1->builder.setContentTitle("Mail").setContentText(context.getString(com.cosmod.launcherglass.R.string.ui_preview_mail_text))
-            2->builder.setContentTitle("Music").setContentText("CPI Kostubet Edition").setStyle(Notification.MediaStyle())
+            2->builder.setContentTitle("Music").setContentText("OFlow").setStyle(Notification.MediaStyle())
                 .addAction(android.R.drawable.ic_media_previous,"Previous",null).addAction(android.R.drawable.ic_media_pause,"Pause",null)
             else->builder.setContentTitle("SMS").setContentText(context.getString(com.cosmod.launcherglass.R.string.ui_preview_sms_text))
                 .setStyle(Notification.MessagingStyle(Person.Builder().setName("You").build())
-                    .addMessage(context.getString(com.cosmod.launcherglass.R.string.ui_preview_sms_text),System.currentTimeMillis(),Person.Builder().setName("CPI").apply {
+                    .addMessage(context.getString(com.cosmod.launcherglass.R.string.ui_preview_sms_text),System.currentTimeMillis(),Person.Builder().setName("OFlow").apply {
                         previewIcon?.let {setIcon(android.graphics.drawable.Icon.createWithBitmap(it))}
                     }.build()))
         }
@@ -240,19 +302,23 @@ internal object NativePreviewScenes {
             val drawable=context.packageManager.getApplicationIcon(context.packageName).mutate()
             drawable.setBounds(0,0,size,size);drawable.draw(Canvas(bitmap))
         }
-        val builder=notificationBuilder(context,style,"cpi_preview",icon)
-        val template=builder.createHeadsUpContentView() ?: builder.createContentView()
-        val view=template.apply(context,FrameLayout(context))
-        fun contrast(item:View){
-            if(item is TextView)item.setTextColor(if(dark)Color.WHITE else 0xff161616.toInt())
-            if(item is ViewGroup)for(i in 0 until item.childCount)contrast(item.getChildAt(i))
+        val builder = notificationBuilder(context, style, "cpi_preview", icon)
+        return try {
+            val template = builder.createHeadsUpContentView() ?: builder.createContentView()
+            val view = template.apply(context, FrameLayout(context))
+            fun contrast(item: View) {
+                if (item is TextView) item.setTextColor(if (dark) Color.WHITE else 0xff161616.toInt())
+                if (item is ViewGroup) for (i in 0 until item.childCount) contrast(item.getChildAt(i))
+            }
+            contrast(view); view.background = null
+            val density = context.resources.displayMetrics.density
+            // Fit the platform template to the actual usable window width.
+            // Lay it out at full density, then scale the recorded result.
+            val width = (context.resources.displayMetrics.widthPixels - 32 * density).toInt()
+            render(view, width, (132 * density).toInt(), false, wrapContent = true)
+        } finally {
+            icon.recycle()
         }
-        contrast(view);view.background=null
-        val density=context.resources.displayMetrics.density
-        // Fit the platform template to the actual usable window width.
-        // Lay it out at full density, then scale the recorded result.
-        val width = (context.resources.displayMetrics.widthPixels - 32 * density).toInt()
-        render(view,width,(132*density).toInt(),false,wrapContent=true)
     }.getOrNull()
     private fun render(view:View,width:Int,height:Int,extractText:Boolean,wrapContent:Boolean=false):Scene {
         val layoutWidth = width.coerceIn(1, 1600)
@@ -280,21 +346,30 @@ internal object NativePreviewScenes {
             }
         }
         val text=if(extractText)Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888).also {bitmap->
+            val c=Canvas(bitmap)
             fun visit(item:View,x:Float,y:Float){
                 if(item.visibility!=View.VISIBLE)return
                 if(item is TextView && item.layout!=null){
-                    val c=Canvas(bitmap);c.scale(scale,scale);c.translate(x+item.totalPaddingLeft-item.scrollX,y+item.totalPaddingTop-item.scrollY)
+                    val save=c.save()
+                    c.scale(scale,scale)
+                    c.translate(x+item.totalPaddingLeft-item.scrollX,y+item.totalPaddingTop-item.scrollY)
                     item.layout.draw(c)
+                    c.restoreToCount(save)
                 }
                 if(item is ViewGroup)for(i in 0 until item.childCount){val child=item.getChildAt(i);visit(child,x+child.left-item.scrollX,y+child.top-item.scrollY)}
             }
             visit(view,0f,0f)
         }else null
         val logos=if(extractText)Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888).also {bitmap->
+            val canvas=Canvas(bitmap)
             fun visit(item:View,x:Float,y:Float){
                 if(item.visibility!=View.VISIBLE)return
                 if(item is ImageView && com.cosmod.launcherglass.util.WidgetTintPolicy.logo(item.width,item.height,layoutWidth,actualHeight)){
-                    val canvas=Canvas(bitmap);canvas.scale(scale,scale);canvas.translate(x,y);item.draw(canvas)
+                    val save=canvas.save()
+                    canvas.scale(scale,scale)
+                    canvas.translate(x,y)
+                    item.draw(canvas)
+                    canvas.restoreToCount(save)
                 }
                 if(item is ViewGroup)for(i in 0 until item.childCount){val child=item.getChildAt(i);visit(child,x+child.left-item.scrollX,y+child.top-item.scrollY)}
             }

@@ -1,8 +1,56 @@
-# CPI Kostubet Edition 0.3.6
+# CPI Kostubet Edition 0.3.10
 
 [Русский](#русский) · [English](#english)
 
 ## Русский
+
+### Сборка 511
+
+- В горизонтальной шторке плитки распределяются по обеим панелям и сохраняют размеры. Свайпы и индикатор переключают страницы обеих панелей.
+- В редакторе можно перетащить обычную плитку на центр другой и объединить их в папку. Нажатие на папку открывает плитки и действие «Разгруппировать».
+- Подписи и значки мягче перестраиваются при растягивании. Стекло сохраняет штатный белый цвет активных плиток.
+- В гибкой сетке «+» внутри ячейки открывает полный список плиток. Пустые ячейки рассчитываются по текущей странице и размерам плиток.
+- Исправлено падение SystemUI при открытии редактора общей сетки с несколькими страницами. Учёт занятых ячеек поддерживает все страницы при переносе и растягивании плиток.
+- Горизонтальные свайпы по общей сетке перелистывают плитки в обе стороны. Плитка слегка тянется за пальцем и пружиной переходит к следующему размеру, как иконка на рабочем столе. Значок, подложка и подпись меняются вместе с формой.
+- Для плеера 4×2 добавлены варианты с обложкой слева и с названием по центру. В обоих вариантах можно перематывать дорожку, если это поддерживает приложение. Плеер растягивается той же пружиной, что и плитки, а в размере 4×1 убрана полоса подсветки.
+- Плитки 2×2 сохраняют скруглённый квадрат, название и дополнительную строку. Вертикальные плитки 1×2 показывают значок без подписи. Исправлена точка захвата при перетаскивании плиток.
+- При растягивании размер плитки фиксируется по положению пальца при отпускании. Вернулся прежний округлый маркер, контур редактора стал тоньше и тусклее. Стекло плиток 2×1 сохраняет штатный контур, а раздельные ползунки яркости и громкости пропускают размер 1×1.
+- Содержимое плеера плавно перестраивается и размывается вместе с плиткой. Дорожка использует штатное свечение ColorOS 17 и участвует в переходе между плиткой и открытым плеером. Кнопки стали компактнее, круглая подложка воспроизведения и паузы убрана.
+- Редактор передаёт движение и отпускание активной ручке и завершает режим перетаскивания при отмене. Дорожка удерживает жест перемотки, штатное свечение может выходить за границы её строки внутри карточки.
+- Новый размер плитки и позиции соседей сохраняются вместе. Вытесненные плитки занимают свободные ячейки на своей странице или переходят на следующую.
+- Блики повторяют скругление вертикальных плиток 1×2. Текст и кнопки плеера перестраиваются чуть медленнее при растягивании. Таймеры сохраняют ширину дорожки при перемотке.
+- При захвате плитки для перетаскивания её копия сохраняет исходный размер и остаётся под пальцем. Значки плиток и содержимое плеера мягче перестраиваются при растягивании. Широкий плеер использует штатную волну света ColorOS при смене трека.
+- В разделе «Цвета» центра управления добавлена настройка фона плиток и плеера с оттенком, насыщенностью, яркостью и прозрачностью цветовой подложки.
+- В «Цветах» центра управления можно включить чёрный контур элементов и настроить его прозрачность и ширину с шагом 0,25 dp.
+- Уровень штатного размытия подложек плиток и ползунков яркости и громкости настраивается в разделе «Стиль» центра управления. 100% соответствует настройке ColorOS.
+- При повороте экрана плитки сохраняют размеры и разделение на страницы.
+- Отдаление подложки при открытии шторки можно отключить. В классическом режиме настройки цвета и контура применяются к обычным и крупным плиткам.
+
+### Сборка 510
+
+- Верхняя и нижняя области гибкой сетки объединены в общий свободный пейджер. Сохранённые позиции и размеры сохраняются; новые плитки занимают свободные ячейки. Индикатор страниц связан с общей сеткой.
+- Медиаплеер использует совместимый штатный макет, включая широкие формы 4×1 и 4×2. Устранён вызов старого большого макета, вызывавшего падение SystemUI на ColorOS 17.
+- Контур стекла использует актуальное скругление растянутой плитки. При повороте экрана пересечения плиток исправляются в экранной проекции без изменения портретной раскладки.
+
+### Сборка 509
+
+- Обычные плитки в нижней области можно растягивать в портретном режиме. Пейджер освобождает ячейки под новый размер, а размер сохраняется после нажатия «Готово» и перезапуска SystemUI.
+- Раздельные ползунки сохраняют собственный контур при обновлении темы.
+
+### Сборка 507
+
+- Исправлены геометрия личной области и размер карточек «Мои устройства». В квадратных ячейках знак «+» сохраняет пропорции.
+- Яркость и громкость остаются отдельными при загрузке и восстановлении раскладки. Исправлено растягивание обычных плиток, маркер скруглён и повторяет угол плитки.
+- Плитки шириной в одну ячейку сохраняются в личной области после выхода из редактора.
+- Плитки быстрее переходят к следующей форме. Белая подложка активной плитки размывается вместе с содержимым, а маркер остаётся чётким.
+- При регулировке отдельного ползунка яркости используется его место в сетке. Горизонтальные ползунки реагируют вдоль своей оси.
+- Растянутые плитки используют скругление ползунков. Исправлено повторное использование значков и подписей соседними плитками после жеста.
+- При уменьшении до 1×1 значок плавно смещается к центру, подпись постепенно скрывается. Если штатная сетка допускает прямой сдвиг соседей, он виден во время жеста.
+- Обычная плитка, добавленная через свободную ячейку, начинает с размера 1×1. Контур редактора и маркер ползунка следуют за ячейкой.
+
+### Сборка 497
+
+- Добавлена экспериментальная «Гибкая сетка» для центра управления ColorOS 17. Личную область можно настроить отдельно от штатной раскладки, включая размеры плиток и раздельное размещение яркости и громкости. Обе функции выключены по умолчанию. Переключение раскладки применяется после перезапуска SystemUI.
 
 ### Сборка 496
 
@@ -515,6 +563,54 @@
 - Основная конфигурация разработки — **OnePlus 13, ColorOS 17**. Набор системных эффектов зависит от версии System UI и лаунчера. Стекло обеих шторок рассчитано на ColorOS 17. Для его работы включите **System UI** в области LSPosed, а для стекла иконок выберите **Flux** в ColorOS. [Инструкция по установке](https://github.com/Kostubet/CPI-Kostubet-Edition/blob/main/INSTALL.md#русский)
 
 ## English
+
+### Build 511
+
+- In landscape, tiles fill both panels at their saved sizes. Swipes and the page indicator move both panels through the pages.
+- In the editor, drop a tile onto the center of another tile to group them in a folder. Tap the folder for its tiles and the Ungroup action.
+- Labels and icons transition more smoothly during resizing. Glass preserves the native white of active tiles.
+- An empty cell’s plus button opens the full tile picker. Empty cells use the current page and tile footprints.
+- Fixed SystemUI crashing when opening the combined-grid editor with multiple pages. Cell occupancy supports every page when moving and resizing tiles.
+- Horizontal swipes on the combined grid page through tiles in both directions. Tiles stretch slightly under the finger and spring to the next size like home screen icons. Icons, icon backgrounds, and labels follow the change in shape.
+- The 4×2 player has layouts with left-aligned artwork or a centered title, both with seeking when supported by the media app. The player now resizes with the same spring as tiles. Removed the lighting stripe from the 4×1 player.
+- 2×2 tiles retain their rounded-square outline, title, and secondary text. Vertical 1×2 tiles show the icon alone. Fixed the grab point when dragging tiles.
+- The editor chooses the tile size using the final finger position. Restored the rounded resize handle and softened the editor outline. 2×1 tiles retain the native glass contour, and separate brightness and volume sliders skip the 1×1 size.
+- Player content reflows and blurs during resizing. The progress bar uses the native ColorOS 17 glow and participates in the transition between the tile and the open player. Playback controls are smaller and the play/pause button has a plain background.
+- The editor sends movement and release to the active resize handle and exits drag mode on cancel. Scrubbing retains the touch gesture, and the native glow can extend beyond the progress row within the card.
+- Tile sizes and neighboring positions are saved together. Displaced tiles fill free cells on their current page or continue onto the next page.
+- Edge highlights follow the contour of vertical 1×2 tiles. Player text and controls reflow slightly more slowly during resizing. The track keeps a fixed width while scrubbing.
+- The dragged tile keeps its original size and stays under the finger. Tile icons and player content reflow more smoothly. The wide player uses the ColorOS light pulse on track changes.
+- The Control Center colors section adds background hue, saturation, brightness, and color overlay transparency for tiles and the player.
+- Control Center colors now include an optional black outline with adjustable transparency and width in 0.25 dp steps.
+- The Control Center Style tab lets you adjust the native blur behind tiles and the brightness and volume sliders. 100% uses the original ColorOS level.
+- Rotating the screen preserves tile sizes and keeps pages separate.
+- The shade background zoom can be disabled. Tile color and outline settings apply to regular and large tiles in Classic mode.
+
+### Build 510
+
+- Combined the upper and lower flexible-grid areas into one free-form pager. Saved positions and sizes stay in place; new tiles fill empty cells. The page indicator follows the combined grid.
+- The media player uses the compatible native layout, including wide 4×1 and 4×2 footprints. Removed the old large-layout inflation that crashed SystemUI on ColorOS 17.
+- Glass outlines use the resized tile's current corner radius. Landscape collisions are repaired in the display projection without changing the portrait layout.
+
+### Build 509
+
+- Regular tiles in the lower area can be resized in portrait. The pager makes room for the new size and restores it after tapping Done and restarting SystemUI.
+- Separate sliders keep their own outlines through theme updates.
+
+### Build 507
+
+- Fixed the personal area's grid geometry and the size of My Devices cards. Plus signs keep their proportions in square cells.
+- Brightness and volume stay separate when loading and restoring a layout. Fixed resizing for regular tiles and rounded the resize handle to follow the tile corner.
+- One-column tiles stay in the personal area after leaving the editor.
+- Tiles snap faster between shapes. Active white tile surfaces blur with their content while the resize handle stays sharp.
+- The separate brightness slider stays in its grid position during adjustment. Horizontal sliders respond along their own axis.
+- Resized tiles use the sliders' corner rounding. Icons and labels stay with their own tiles after a gesture.
+- When a tile shrinks to 1×1, its icon moves to the center and its label fades. When the grid can push neighbors along a row or column, they move during the gesture.
+- Regular tiles placed in an empty cell start at 1×1. The slider's editing outline and handle follow its grid cell.
+
+### Build 497
+
+- Added the experimental Flexible Grid for the ColorOS 17 Control Center. The personal area has its own layout, with resizable tiles and independently placed brightness and volume sliders. Both options are off by default. Restart System UI to switch layouts.
 
 ### Build 496
 

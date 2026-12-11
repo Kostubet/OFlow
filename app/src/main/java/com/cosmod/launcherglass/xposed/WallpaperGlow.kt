@@ -39,6 +39,8 @@ internal object WallpaperGlow {
         val shader=RuntimeShader(SOURCE)
         var wallpaper:Bitmap?=null
         var source:BitmapShader?=null
+        val dest = RectF()
+        val matrix = Matrix()
     }
     private var shared:Optics?=null
     @androidx.annotation.RequiresApi(33)
@@ -46,13 +48,15 @@ internal object WallpaperGlow {
         val amount=lightAmount(style)
         val diffusion=diffusion(style)
         if(amount<=0f && diffusion<=0f)return null
-        val dest=RectF(0f,0f,w.toFloat(),h.toFloat())
+        val dest=optics.dest
+        dest.set(0f,0f,w.toFloat(),h.toFloat())
         if(optics.wallpaper!==wallpaper){
             optics.wallpaper=wallpaper
             optics.source=GlassGeometry.wallpaperShader(wallpaper)
         }
         val sampled=optics.source!!
-        sampled.setLocalMatrix(Matrix().apply {setRectToRect(source,dest,Matrix.ScaleToFit.FILL)})
+        optics.matrix.setRectToRect(source,dest,Matrix.ScaleToFit.FILL)
+        sampled.setLocalMatrix(optics.matrix)
         val processing=settings.processing
         optics.shader.setInputShader("diffuse",sampled)
         optics.shader.setFloatUniform("diffusionMix",diffusion)

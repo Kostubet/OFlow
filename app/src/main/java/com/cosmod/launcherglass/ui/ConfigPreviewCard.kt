@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,7 +64,7 @@ internal fun ConfigPreviewCard(
     var show by remember { mutableStateOf(true) }
     var apply by remember { mutableStateOf(false) }
     var choosing by remember { mutableStateOf(false) }
-    var selected by remember { mutableIntStateOf(0) }
+    var selected by remember(document) { mutableIntStateOf(0) }
     CouiConfirmation(
         show = show,
         title = stringResource(R.string.ui_config_preview_title),
@@ -80,12 +81,15 @@ internal fun ConfigPreviewCard(
         content = {
             val scenes = remember(document) { createScenes() }
             val groups = remember(scenes) { scenes.options.indices.groupBy { scenes.options[it].second } }
-            val (selection, material) = scenes.options[selected]
+            val safeSelected = selected.coerceIn(scenes.options.indices)
+            val (selection, material) = scenes.options[safeSelected]
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AndroidView(
-                    factory = { scenes.view },
-                    modifier = Modifier.fillMaxWidth().height(144.dp),
-                )
+                key(scenes) {
+                    AndroidView(
+                        factory = { scenes.view },
+                        modifier = Modifier.fillMaxWidth().height(144.dp),
+                    )
+                }
                 scenes.wallpaperMessage.value?.let { message ->
                     Text(stringResource(message), modifier = Modifier.padding(horizontal = 4.dp),
                         color = COUITheme.colorScheme.labelSecondary, style = COUITheme.textStyles.bodyM)
@@ -113,7 +117,7 @@ internal fun ConfigPreviewCard(
                                             item {
                                                 RadioButtonPreference(
                                                     title = scenes.options[index].first,
-                                                    selected = selected == index,
+                                                    selected = safeSelected == index,
                                                     onClick = {
                                                         selected = index
                                                         scenes.select(index)

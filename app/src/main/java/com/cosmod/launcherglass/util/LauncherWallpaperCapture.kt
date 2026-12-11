@@ -116,6 +116,7 @@ object LauncherWallpaperCapture {
         }
     }
     private val main = Handler(Looper.getMainLooper())
+    @Volatile private var isLiveWallpaper: Boolean? = null
     @Volatile private var window: WeakReference<View>? = null
     private var focusListener:android.view.ViewTreeObserver.OnWindowFocusChangeListener?=null
     @Volatile private var motionFactory: Any? = null
@@ -145,8 +146,14 @@ object LauncherWallpaperCapture {
             val now = SystemClock.uptimeMillis()
             if (now - watchStartedMs > 2500L && lastFrameMs < watchStartedMs) {
                 stopMotionWatch()
-            } else main.postDelayed(this, 100L)
+            } else if (lastFrameMs < watchStartedMs) {
+                main.postDelayed(this, 100L)
+            }
         }
+    }
+
+    fun onWallpaperChanged() {
+        isLiveWallpaper = null
     }
 
     fun setWindow(view: View) {
@@ -212,7 +219,10 @@ object LauncherWallpaperCapture {
             PrefsHelper.blurMode != SettingsProvider.BLUR_MODE_LIVE) return
         // Static glass already has a wallpaper sample. Capturing its window
         // transform here would move the texture separately from the icon's RenderNode.
-        if (runCatching { WallpaperManager.getInstance(context).wallpaperInfo == null }.getOrDefault(true)) return
+        val live = isLiveWallpaper ?: runCatching {
+            WallpaperManager.getInstance(context).wallpaperInfo != null
+        }.getOrDefault(false).also { isLiveWallpaper = it }
+        if (!live) return
         val now = SystemClock.uptimeMillis()
         val api=api(context) ?: return
         if (motionFactory != null) {
@@ -256,12 +266,17 @@ object LauncherWallpaperCapture {
                             try {
                                 val copy = frame.copy(Bitmap.Config.HARDWARE, false)
                                 if (copy == null) frameBusy.set(false)
-                                else WallpaperHelper.processLiveFrame(copy,true,{epoch==motionEpoch}) { signature ->
+                                else WallpaperHelper.processLiveFrame(copy, LiveBlurEngine.hasRecentMotion, { epoch == motionEpoch }) { signature ->
                                     frameBusy.set(false)
-                                    if(signature!=null)main.post {
+                                    if (signature != null) main.post {
                                         if (epoch == motionEpoch && motionFactory != null) {
-                                            motionState.observe(signature, SystemClock.uptimeMillis())
-                                            if ((PrefsHelper.idlePause || PerformancePolicy.economy) && motionState.isSettled(SystemClock.uptimeMillis())) {
+                                            val now = SystemClock.uptimeMillis()
+                                            if (LiveBlurEngine.hasRecentMotion) motionState.wake(now)
+                                            motionState.observe(signature, now)
+                                            if ((PrefsHelper.idlePause || PerformancePolicy.economy) &&
+                                                !LiveBlurEngine.hasRecentMotion &&
+                                                motionState.isSettled(now)
+                                            ) {
                                                 stopMotionWatch()
                                             }
                                         }

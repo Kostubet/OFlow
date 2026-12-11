@@ -1,14 +1,32 @@
 [versions]
 kotlin = "2.4.10"
+coui = "2.1.0"
+lifecycle = "2.11.0"
+serialization = "1.11.0"
 
 [libraries]
 androidx-compose-bom = { module = "androidx.compose:compose-bom", version = "2026.08.00" }
+androidx-activity-compose = { module = "androidx.activity:activity-compose", version = "1.13.0" }
+androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose-android", version.ref = "lifecycle" }
+androidx-lifecycle-viewmodel-savedstate = { module = "androidx.lifecycle:lifecycle-viewmodel-savedstate-android", version.ref = "lifecycle" }
+androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose-android", version.ref = "lifecycle" }
+androidx-lifecycle-viewmodel-base = { module = "androidx.lifecycle:lifecycle-viewmodel-android", version.ref = "lifecycle" }
+androidx-lifecycle-runtime-base = { module = "androidx.lifecycle:lifecycle-runtime-android", version.ref = "lifecycle" }
+androidx-core = { module = "androidx.core:core", version = "1.18.0" }
+androidx-compose-foundation = { module = "androidx.compose.foundation:foundation-android", version = "1.12.0" }
 coui-foundation = { module = "org.jetbrains.compose.foundation:foundation", version = "1.11.1" }
-coui-lifecycle-runtime = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime", version = "2.11.0" }
+coui-lifecycle-runtime = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime", version.ref = "lifecycle" }
 coui-navigation-event = { module = "androidx.navigationevent:navigationevent-compose", version = "1.1.2" }
 coui-compose-window-size = { module = "org.jetbrains.compose.material3:material3-window-size-class", version = "1.9.0" }
 coui-material-kolor = { module = "com.materialkolor:material-color-utilities", version = "5.0.0" }
+coui-ui = { module = "io.github.suqi8.coui.kmp:coui-ui-android", version.ref = "coui" }
+coui-preference = { module = "io.github.suqi8.coui.kmp:coui-preference-android", version.ref = "coui" }
+coui-icons = { module = "io.github.suqi8.coui.kmp:coui-icons-android", version.ref = "coui" }
+coui-blur = { module = "io.github.suqi8.coui.kmp:coui-blur-android", version.ref = "coui" }
+coui-nav = { module = "io.github.suqi8.coui.kmp:coui-nav-android", version.ref = "coui" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 
 [plugins]
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

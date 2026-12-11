@@ -52,7 +52,7 @@ internal class SoftGlassSliderMaterial(context: Context) {
         underlay: Drawable? = null,
     ): Boolean {
         val kind = target.kind
-        val radius = target.radius
+        val radius = target.cornerRadius(native)
         val role = kind.role
         val selectedTile = selection > 0f
         val alpha = if (selectedTile) Color.alpha(tileColor) else native.alpha

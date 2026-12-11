@@ -81,7 +81,8 @@ internal object SoftGlassShader {
                         mapCoords, matrixScale, $distance, $contour);
                     if (tileTint > 0.0) {
                         float3 tint = mix(float3(.52),float3(inputColor.rgb),mix(.33,1.0,onbKeepWhite) * inputColor.a);
-                        float keepWhite = onbKeepWhite * smoothstep(.89,.99,nativeTone) * smoothstep(.70,1.0,inputColor.a);
+                        float stockWhite = step(.94,nativeTone) * smoothstep(.70,1.0,inputColor.a);
+                        float keepWhite = max(stockWhite,onbKeepWhite * smoothstep(.89,.99,nativeTone));
                         float whiteRim = 1.0-smoothstep(0.0,.18*min(u_size.x,u_size.y),-($distance));
                         float3 lit = mix(tint,float3(inputColor.rgb),keepWhite) +
                             (float3(optics)-float3(.60)) * mix(.72,.22*whiteRim,keepWhite) *
@@ -266,7 +267,8 @@ internal object SoftGlassShader {
                 // A missing sample leaves the same fill and alpha in place.
                 half3 activeGlass = onbMaterial(half3(.66), capture, p, p, float2(1.0), sdf, true);
                 float neutral = min(min(cpiTileFill.r,cpiTileFill.g),cpiTileFill.b);
-                float keepWhite = onbKeepWhite * smoothstep(.89,.99,neutral) * smoothstep(.70,1.0,cpiTileTone.y);
+                float stockWhite = step(.94,neutral) * smoothstep(.70,1.0,cpiTileTone.y);
+                float keepWhite = max(stockWhite,onbKeepWhite * smoothstep(.89,.99,neutral));
                 float whiteRim = 1.0-smoothstep(0.0,.18*min(u_size.x,u_size.y),-sdf);
                 float transmission = mix(.66,.16*whiteRim,keepWhite);
                 float baseTint = smoothstep(.72,.90,neutral) * smoothstep(.18,.65,cpiTileTone.y);
@@ -449,10 +451,10 @@ internal object SoftGlassShader {
             bool volumeMore = onbPanelSurface.x == 6.0;
             bool sideVolumeGlass = volumeTrack || volumeMore;
             bool externalPanel = onbPanelSurface.x == 4.0 || onbPanelSurface.x == 5.0 || onbPanelSurface.x == 7.0;
-            if (cpiControlSurface() && cpiMaterialStyle != 1.0)
-                return cpiControlGlass(stock,capture,p,uv,scale,sdf,rounded);
             float fill = min(min(stock.r,stock.g),stock.b);
             if (onbPreservesWhite(stock)) return stock;
+            if (cpiControlSurface() && cpiMaterialStyle != 1.0)
+                return cpiControlGlass(stock,capture,p,uv,scale,sdf,rounded);
             float showMaterial = (1.0-smoothstep(.82,.97,fill))*smoothstep(.0,.85,capture.a);
             if (showMaterial < .001) return stock;
             float3 color = capture.rgb/max(.001,capture.a);

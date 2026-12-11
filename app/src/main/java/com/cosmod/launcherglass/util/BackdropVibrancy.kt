@@ -32,6 +32,7 @@ object BackdropVibrancy {
                 return half4(half3(vivid*a),c.a);
             }
         """.trimIndent())
+        @Synchronized
         fun effect(level:Int):RenderEffect {
             shader.setFloatUniform("amount",level.coerceIn(0,200)/100f)
             return RenderEffect.createRuntimeShaderEffect(shader,"image")

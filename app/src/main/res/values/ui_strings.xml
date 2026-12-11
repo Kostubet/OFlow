@@ -91,6 +91,10 @@
     <string name="ui_restart_launcher">Restart launcher</string>
     <string name="ui_launcher_restarted">Launcher restarted</string>
     <string name="ui_launcher_restart_error">Could not restart launcher</string>
+    <string name="ui_restart_camera">Restart camera</string>
+    <string name="ui_restart_camera_confirm">Force stop the stock camera app so zoom hook changes take effect immediately?</string>
+    <string name="ui_camera_restarted">Camera restarted</string>
+    <string name="ui_camera_restart_error">Failed to restart camera (root access required)</string>
     <string name="ui_close">Close</string>
     <string name="ui_folder_blur_description">Blurs miniature icon backgrounds in folders.</string>
     <string name="ui_language">Language</string>

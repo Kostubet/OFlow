@@ -133,7 +133,8 @@ internal class HapticPreview(
         player.setOnPreparedListener {
             if (media === it && playing) {
                 runCatching {
-                    endPosition = minOf(next.end, it.duration)
+                    val mediaDuration = it.duration
+                    endPosition = if (mediaDuration > 0) minOf(next.end, mediaDuration) else next.end
                     when {
                         endPosition <= at -> fail()
                         at == 0 -> startCycle()

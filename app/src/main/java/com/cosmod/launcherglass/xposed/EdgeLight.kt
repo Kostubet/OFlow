@@ -230,15 +230,21 @@ internal object EdgeLight:SensorEventListener {
         lastFrame=now
         if(abs(angle-presentedAngle)>threshold){
             presentedAngle=angle
-            for((view,target) in views){
-                if(!visible(view) || !view.getGlobalVisibleRect(visibleBounds))continue
-                if(target.direct)view.postInvalidateOnAnimation()
-                if(target.rims.isEmpty())continue
-                target.rims.forEach(::recordRim)
-                redrawRoots.add(view.rootView)
+            try {
+                for ((view, target) in views) {
+                    if (!visible(view) || !view.getGlobalVisibleRect(visibleBounds)) continue
+                    if (target.direct) view.postInvalidateOnAnimation()
+                    if (target.rims.isEmpty()) continue
+                    target.rims.forEach(::recordRim)
+                    redrawRoots.add(view.rootView)
+                }
+                for (root in redrawRoots) {
+                    root.postInvalidateOnAnimation()
+                    rimRootFrames++
+                }
+            } finally {
+                redrawRoots.clear()
             }
-            for(root in redrawRoots){root.postInvalidateOnAnimation();rimRootFrames++}
-            redrawRoots.clear()
         }
     }
     private fun optics(mask:Bitmap,profile:Profile,insetQuarters:Int,sharp:Boolean):Optics {
@@ -412,11 +418,16 @@ internal object EdgeLight:SensorEventListener {
         rimRecords++
     }
 
+    private val scratchShapeMatrix = Matrix()
+    private val scratchSourceRect = RectF()
+    private val scratchDestRect = RectF()
+
     private fun drawOptics(canvas:Canvas,bounds:Rect,optics:Optics){
         if(!optics.placed || optics.bounds!=bounds){
-            optics.shape.setLocalMatrix(Matrix().apply {
-                setRectToRect(RectF(0f,0f,optics.image.width.toFloat(),optics.image.height.toFloat()),RectF(bounds),Matrix.ScaleToFit.FILL)
-            })
+            scratchSourceRect.set(0f, 0f, optics.image.width.toFloat(), optics.image.height.toFloat())
+            scratchDestRect.set(bounds)
+            scratchShapeMatrix.setRectToRect(scratchSourceRect, scratchDestRect, Matrix.ScaleToFit.FILL)
+            optics.shape.setLocalMatrix(scratchShapeMatrix)
             optics.bounds.set(bounds);optics.placed=true
         }
         lighting(bounds.exactCenterX(),bounds.exactCenterY(),optics.profile)

@@ -16,7 +16,7 @@ object SettingsDefaults {
         EditionMigration.copy(context,prefs)
         val hadSavedValues = prefs.all.isNotEmpty()
         if(!prefs.getBoolean("island_view_discovery_v2",false))prefs.edit()
-            .putBoolean("island_glass_enabled",false).putBoolean("island_view_discovery_v2",true).commit()
+            .putBoolean("island_glass_enabled",false).putBoolean("island_view_discovery_v2",true).apply()
         val removed=listOf("refraction_before_blur","folder_refraction_before_blur","photo_widget_refraction_before_blur")
         if(removed.any(prefs::contains))prefs.edit().apply {removed.forEach {remove(it)}}.apply()
         if(prefs.contains("blur_dither") || prefs.contains("blur_dither_strength"))prefs.edit().apply {
@@ -165,7 +165,7 @@ object SettingsDefaults {
         }
         editor.remove("color_theme").putInt("color_profiles_revision", 1).apply()
     }
-    private val booleans = OpticalSettings.booleans + com.cosmod.launcherglass.camera.CameraZoomSettings.booleans + mapOf(
+    private val booleans = OpticalSettings.booleans + FlexibleGridSettings.booleans + com.cosmod.launcherglass.camera.CameraZoomSettings.booleans + mapOf(
         StatusBarBlurSettings.ENABLED to false,
         WinterEffects.SNOW to true,
         WinterEffects.MELODY to true,
@@ -195,7 +195,7 @@ object SettingsDefaults {
         SettingsProvider.KEY_DESIGN_ENABLED to true,
         SettingsProvider.KEY_VOLUME_ENABLED to true
     )
-    private val integers = OpticalSettings.integers + WallpaperGlowSettings.defaults + com.cosmod.launcherglass.camera.CameraZoomSettings.integers + StatusBarBlurSettings.integers + mapOf(
+    private val integers = OpticalSettings.integers + FlexibleGridSettings.integers + WallpaperGlowSettings.defaults + com.cosmod.launcherglass.camera.CameraZoomSettings.integers + StatusBarBlurSettings.integers + mapOf(
         SettingsProvider.KEY_PHOTO_WIDGET_MATERIAL to 1,
         SettingsProvider.KEY_DOCK_BLUR to 14,
 

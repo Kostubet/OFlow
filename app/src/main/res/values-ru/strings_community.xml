@@ -3,13 +3,13 @@
     <string name="community_title">Каталог конфигов</string>
     <string name="community_keywords">Искать найти конфиги поиск аккаунт публикация сообщество чужие настройки</string>
     <string name="community_unavailable">Каталог пока недоступен</string>
-    <string name="community_unavailable_hint">Эта сборка не подключена к серверу каталога CPI.</string>
+    <string name="community_unavailable_hint">Эта сборка не подключена к серверу каталога OFlow.</string>
     <string name="community_search">Название, описание или ник</string>
     <string name="community_find">Искать</string>
     <string name="community_publish">Опубликовать конфиг</string>
     <string name="community_publish_action">Опубликовать</string>
-    <string name="community_account">Аккаунт CPI</string>
-    <string name="community_github_hint">Войди через GitHub, чтобы создать или открыть аккаунт CPI. В каталоге будет виден только выбранный тобой ник CPI.</string>
+    <string name="community_account">Аккаунт OFlow</string>
+    <string name="community_github_hint">Войди через GitHub, чтобы создать или открыть аккаунт OFlow. В каталоге будет виден только выбранный тобой ник OFlow.</string>
     <string name="community_github_sign_in">Войти через GitHub</string>
     <string name="community_github_connected">Вход через GitHub выполнен</string>
     <string name="community_github_cancelled">Вход через GitHub отменён.</string>
@@ -20,7 +20,7 @@
     <string name="community_saved">Ник сохранён</string>
     <string name="community_sign_out">Выйти из аккаунта</string>
     <string name="community_sign_in_required">Войди в аккаунт и выбери ник, чтобы публиковать конфиги.</string>
-    <string name="community_publish_hint">Текущие настройки CPI будут доступны всем под ником @%1$s.</string>
+    <string name="community_publish_hint">Текущие настройки OFlow будут доступны всем под ником @%1$s.</string>
     <string name="community_config_name">Название конфига</string>
     <string name="community_description">Описание</string>
     <string name="community_back_to_catalog">Вернуться в каталог</string>
@@ -37,7 +37,7 @@
     <string name="community_name_taken">Этот ник уже занят.</string>
     <string name="community_rate_limited">Достигнут лимит. Попробуй позже.</string>
     <string name="community_missing_entry">Этот конфиг больше недоступен.</string>
-    <string name="community_open_account">Открыть аккаунт CPI</string>
+    <string name="community_open_account">Открыть аккаунт OFlow</string>
     <string name="community_glass_frosted">Frosted</string>
     <string name="community_glass_liquid">Liquid Glass</string>
     <string name="community_glass_new_engine">Liquid Glass (NewEngine)</string>

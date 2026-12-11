@@ -3,13 +3,13 @@
     <string name="community_title">Config catalog</string>
     <string name="community_keywords">Find configs search community public publish presets account</string>
     <string name="community_unavailable">Catalog unavailable</string>
-    <string name="community_unavailable_hint">This build is not connected to the CPI catalog server.</string>
+    <string name="community_unavailable_hint">This build is not connected to the OFlow catalog server.</string>
     <string name="community_search">Title, description or nickname</string>
     <string name="community_find">Search</string>
     <string name="community_publish">Publish a config</string>
     <string name="community_publish_action">Publish</string>
-    <string name="community_account">CPI account</string>
-    <string name="community_github_hint">Sign in with GitHub to create or open your CPI account. Only your chosen CPI nickname appears in the catalog.</string>
+    <string name="community_account">OFlow account</string>
+    <string name="community_github_hint">Sign in with GitHub to create or open your OFlow account. Only your chosen OFlow nickname appears in the catalog.</string>
     <string name="community_github_sign_in">Sign in with GitHub</string>
     <string name="community_github_connected">Signed in with GitHub</string>
     <string name="community_github_cancelled">GitHub sign-in was cancelled.</string>
@@ -20,7 +20,7 @@
     <string name="community_saved">Nickname saved</string>
     <string name="community_sign_out">Sign out</string>
     <string name="community_sign_in_required">Sign in and choose a nickname to publish.</string>
-    <string name="community_publish_hint">Your current CPI settings will be visible to everyone under @%1$s.</string>
+    <string name="community_publish_hint">Your current OFlow settings will be visible to everyone under @%1$s.</string>
     <string name="community_config_name">Config title</string>
     <string name="community_description">Description</string>
     <string name="community_back_to_catalog">Back to catalog</string>
@@ -37,7 +37,7 @@
     <string name="community_name_taken">That nickname is already taken.</string>
     <string name="community_rate_limited">Limit reached. Try again later.</string>
     <string name="community_missing_entry">This config is no longer available.</string>
-    <string name="community_open_account">Open CPI account</string>
+    <string name="community_open_account">Open OFlow account</string>
     <string name="community_glass_frosted">Frosted</string>
     <string name="community_glass_liquid">Liquid Glass</string>
     <string name="community_glass_new_engine">Liquid Glass (NewEngine)</string>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">CPI Kostubet Edition</string>
+    <string name="app_name">OFlow</string>
     <string name="ui_photo_original">Исходный</string>
     <string name="ui_photo_timer">Стекло таймера</string>
     <string name="ui_glass_corner">Скругление</string>

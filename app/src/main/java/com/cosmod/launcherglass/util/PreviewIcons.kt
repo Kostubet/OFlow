@@ -65,7 +65,12 @@ internal object PreviewIcons {
         val drawable = icon.constantState?.newDrawable()?.mutate() ?: icon.mutate()
         drawable.setBounds(0, 0, size, size)
         drawable.draw(Canvas(source))
-        return IconBitmapProcessor.previewLayers(source, 100)?.let { Icon(source, it) }
+        val layers = IconBitmapProcessor.previewLayers(source, 100)
+        if (layers == null) {
+            source.recycle()
+            return null
+        }
+        return Icon(source, layers)
     }
 
     fun write(context: Context, uri: Uri, icons: List<Icon>): Boolean = runCatching {

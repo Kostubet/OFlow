@@ -40,7 +40,8 @@ data class GlassStyle(val liquid:Boolean,val width:Int,val distortion:Int,
     val folderBackdrop:Boolean=false,val largeFolderBackdrop:Boolean=false,val useWallpaperBrightness:Boolean=false,
     val openFolderBackdrop:Boolean=false,
     val darkIconFace: Boolean = false){
-    val backdropFilter get()=if(useWallpaperBrightness) filter else BackdropBrightness.filter(filter,engineOptics.backdropBrightness)
+    val backdropFilter: ColorMatrixColorFilter? =
+        if (useWallpaperBrightness) filter else BackdropBrightness.filter(filter, engineOptics.backdropBrightness)
 
     companion object {
         fun icons(): GlassStyle {

@@ -2,10 +2,24 @@ package com.cosmod.launcherglass.util
 
 import android.graphics.*
 import android.os.Build
+import androidx.annotation.RequiresApi
 import kotlin.math.roundToInt
 
 /** Blur detail control: 50 is neutral; lower diffuses, higher restores local contrast. */
 object BackdropSharpness {
+    @RequiresApi(33)
+    private object Gpu {
+        private val shader = RuntimeShader(SOURCE)
+
+        @Synchronized
+        fun effect(input: RenderEffect?, value: Int, scale: Float): RenderEffect {
+            shader.setFloatUniform("amount", (value - 50) / 50f * 1.5f)
+            shader.setFloatUniform("radius", (2.5f * scale).coerceAtLeast(.75f))
+            val sharp = RenderEffect.createRuntimeShaderEffect(shader, "image")
+            return if (input == null) sharp else RenderEffect.createChainEffect(sharp, input)
+        }
+    }
+
     fun effect(input:RenderEffect?,value:Int,scale:Float):RenderEffect? {
         val v=value.coerceIn(0,100)
         if(v==50)return input
@@ -15,12 +29,7 @@ object BackdropSharpness {
                 else RenderEffect.createBlurEffect(radius,radius,input,Shader.TileMode.CLAMP)
         }
         if(Build.VERSION.SDK_INT<33)return input
-        val shader=RuntimeShader(SOURCE).apply {
-            setFloatUniform("amount",(v-50)/50f*1.5f)
-            setFloatUniform("radius",(2.5f*scale).coerceAtLeast(.75f))
-        }
-        val sharp=RenderEffect.createRuntimeShaderEffect(shader,"image")
-        return if(input==null)sharp else RenderEffect.createChainEffect(sharp,input)
+        return Gpu.effect(input, v, scale)
     }
     fun applyCpu(source:Bitmap,value:Int):Bitmap {
         val v=value.coerceIn(0,100)

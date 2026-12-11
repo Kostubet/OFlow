@@ -91,9 +91,7 @@ internal class ColorOsDialogMaterialView(
             setBackgroundEffect(null)
             clearButtonStroke()
         }
-        blurManager?.let { manager ->
-            runCatching { manager.javaClass.getMethod("setBlurRadius", Int::class.javaPrimitiveType).invoke(manager, 0) }
-        }
+        OplusMaterialCompat.clearPanelBlurRadius(blurManager)
         blurManager = null
         removeCallbacks(updateMaterial)
         super.onDetachedFromWindow()
@@ -126,63 +124,37 @@ internal class ColorOsDialogMaterialView(
         invalidate()
     }
 
-    private fun applyButtonStroke(): Boolean = runCatching {
-        val util = Class.forName("com.oplus.view.material.OplusMaterialUtil")
-        val edgeClass = Class.forName("com.oplus.view.material.OplusMaterialEdgeParams")
-        val shadowClass = Class.forName("com.oplus.view.material.OplusMaterialShadowParams")
-        val cornerClass = Class.forName("com.oplus.view.material.OplusMaterialCornerParams")
+    private fun applyButtonStroke(): Boolean {
         val primary = kind == Kind.Primary
         val edgeAlpha = if (primary) { if (darkTheme) .26f else .3f } else .5f
         val fadeIn = if (primary) { if (darkTheme) .08f else .1f } else if (darkTheme) .05f else .1f
         val fadeScale = if (primary && darkTheme) .8f else 1f
-        val edge = edgeClass.getConstructor(Int::class.javaPrimitiveType, Float::class.javaPrimitiveType,
-            Float::class.javaPrimitiveType, Float::class.javaPrimitiveType).newInstance(1, 2.8f * density, edgeAlpha, 0f)
-        val shadow = shadowClass.getConstructor(Int::class.javaPrimitiveType, Float::class.javaPrimitiveType,
-            Float::class.javaPrimitiveType, Float::class.javaPrimitiveType).newInstance(1, fadeScale, fadeIn, 1f)
-        val corner = cornerClass.getConstructor(Float::class.javaPrimitiveType, Float::class.javaPrimitiveType)
-            .newInstance(min(width, height) / 2f, 1f)
-        val cornerApplied = util.getMethod("setCornerParams", View::class.java, cornerClass).invoke(null, this, corner)
-        val edgeApplied = util.getMethod("setEdgeParams", View::class.java, edgeClass).invoke(null, this, edge)
-        val shadowApplied = util.getMethod("setShadowParams", View::class.java, shadowClass).invoke(null, this, shadow)
-        cornerApplied != false && edgeApplied != false && shadowApplied != false
-    }.getOrDefault(false)
-
-    private fun clearButtonStroke() {
-        runCatching {
-            val util = Class.forName("com.oplus.view.material.OplusMaterialUtil")
-            for ((method, type) in listOf(
-                "setCornerParams" to "OplusMaterialCornerParams",
-                "setEdgeParams" to "OplusMaterialEdgeParams",
-                "setShadowParams" to "OplusMaterialShadowParams",
-            )) {
-                util.getMethod(method, View::class.java, Class.forName("com.oplus.view.material.$type"))
-                    .invoke(null, this, null)
-            }
-        }
+        val cornerApplied = OplusMaterialCompat.setCornerParams(this, min(width, height) / 2f, 1f)
+        val edgeApplied = OplusMaterialCompat.setEdgeParams(this, 1, 2.8f * density, edgeAlpha)
+        val shadowApplied = OplusMaterialCompat.setShadowParams(this, 1, fadeScale, fadeIn, 1f)
+        return cornerApplied && edgeApplied && shadowApplied
     }
 
-    private fun applyPanelBlur(): Boolean = runCatching {
-        val managerClass = Class.forName("com.oplus.view.ViewRootManager")
-        val paramsClass = Class.forName("com.oplus.graphics.OplusBlurParam")
-        val manager = blurManager ?: managerClass.getConstructor(View::class.java).newInstance(this).also { blurManager = it }
-        val params = paramsClass.getConstructor().newInstance()
-        val drawable = managerClass.getMethod("getBackgroundBlurDrawable").invoke(manager) as? Drawable ?: return false
+    private fun clearButtonStroke() {
+        OplusMaterialCompat.clearAllMaterialParams(this)
+    }
+
+    private fun applyPanelBlur(): Boolean {
+        val drawable = OplusMaterialCompat.createOrUpdatePanelBlur(
+            view = this,
+            existingManager = blurManager,
+            blurType = 2,
+            mode = if (darkTheme) 2 else 3,
+            blendFloats = colorFloats(if (darkTheme) 0xB2292929.toInt() else 0x509F9F9F),
+            mixFloats = colorFloats(if (darkTheme) 0x8C777777.toInt() else 0xDC909090.toInt()),
+            smoothWeight = 3f,
+            blurRadius = 200,
+            cornerRadius = panelRadius(width.toFloat(), height.toFloat()),
+            tintColor = Color.TRANSPARENT,
+        ) { blurManager = it } ?: return false
         background = drawable
-        paramsClass.getMethod("setBlurType", Int::class.javaPrimitiveType).invoke(params, 2)
-        paramsClass.getMethod("setMaterialParams", Int::class.javaPrimitiveType, FloatArray::class.java, FloatArray::class.java)
-            .invoke(params, if (darkTheme) 2 else 3,
-                colorFloats(if (darkTheme) 0xB2292929.toInt() else 0x509F9F9F),
-                colorFloats(if (darkTheme) 0x8C777777.toInt() else 0xDC909090.toInt()))
-        paramsClass.getMethod("setSmoothCornerWeight", Float::class.javaPrimitiveType).invoke(params, 3f)
-        paramsClass.getMethod("setSmoothCornerType", Int::class.javaPrimitiveType).invoke(params, 1)
-        managerClass.getMethod("setBlurParams", paramsClass).invoke(manager, params)
-        managerClass.getMethod("setBlurRadius", Int::class.javaPrimitiveType).invoke(manager, 200)
-        val radius = panelRadius(width.toFloat(), height.toFloat())
-        managerClass.getMethod("setCornerRadius", Float::class.javaPrimitiveType, Float::class.javaPrimitiveType, Float::class.javaPrimitiveType, Float::class.javaPrimitiveType)
-            .invoke(manager, radius, radius, radius, radius)
-        managerClass.getMethod("setColor", Int::class.javaPrimitiveType).invoke(manager, Color.TRANSPARENT)
-        true
-    }.getOrDefault(false)
+        return true
+    }
 
     private fun applyButtonBlur(): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
@@ -197,12 +169,8 @@ internal class ColorOsDialogMaterialView(
         return setBackgroundEffect(second)
     }
 
-    private fun setBackgroundEffect(effect: RenderEffect?): Boolean = runCatching {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return@runCatching false
-        Class.forName("com.oplus.view.OplusViewBackgroundRenderEffect")
-            .getMethod("setBackgroundRenderEffect", RenderEffect::class.java, View::class.java).invoke(null, effect, this)
-        true
-    }.getOrDefault(false)
+    private fun setBackgroundEffect(effect: RenderEffect?): Boolean =
+        OplusMaterialCompat.setBackgroundRenderEffect(this, effect)
 
     private fun updateEdgeShader(w: Float, h: Float) {
         val shader = edgeShader ?: return

@@ -26,6 +26,11 @@ object SuUtil {
         return execute("am force-stop com.android.launcher; am force-stop com.oppo.launcher; am force-stop com.oplus.launcher; am start -a android.intent.action.MAIN -c android.intent.category.HOME")
     }
 
+    fun restartCamera(): Boolean {
+        val pkg = com.cosmod.launcherglass.camera.CameraZoomSettings.PACKAGE
+        return execute("am force-stop $pkg || { p=\$(pidof $pkg); [ -n \"\$p\" ] && kill -TERM \$p; }")
+    }
+
     fun restartSidebar(context: android.content.Context): Boolean {
         val pkg = com.cosmod.launcherglass.ui.SoftGlassSettings.SIDEBAR_PACKAGE
         if (HostControl.request(context, pkg, HostControl.RESTART_SIDEBAR).first == SystemUiControl.ACCEPTED) return true

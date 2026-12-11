@@ -309,14 +309,14 @@ internal fun ColorOsDropdownMenuContent(
 
 @Composable
 private fun ColorOsPopupCheck(tint: Color) {
+    val path = remember { Path() }
     Canvas(modifier = Modifier.size(24.dp)) {
         val scaleX = size.width / 24f
         val scaleY = size.height / 24f
-        val path = Path().apply {
-            moveTo(9f * scaleX, 12.435f * scaleY)
-            lineTo(13.388f * scaleX, 17f * scaleY)
-            lineTo(23f * scaleX, 7f * scaleY)
-        }
+        path.reset()
+        path.moveTo(9f * scaleX, 12.435f * scaleY)
+        path.lineTo(13.388f * scaleX, 17f * scaleY)
+        path.lineTo(23f * scaleX, 7f * scaleY)
         drawPath(
             path = path,
             color = tint,

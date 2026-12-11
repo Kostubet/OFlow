@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">CPI Kostubet Edition</string>
+    <string name="app_name">OFlow</string>
     <string name="ui_photo_original">Original</string>
     <string name="ui_photo_timer">Timer glass</string>
     <string name="ui_glass_corner">Corner radius</string>

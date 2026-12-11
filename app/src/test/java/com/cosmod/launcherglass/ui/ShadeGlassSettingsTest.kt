@@ -7,6 +7,42 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ShadeGlassSettingsTest {
+    @Test fun nativeTileBlurScalesTheStockRadiusAndDefaultsToStock() {
+        val settings = ShadeGlassSettings
+        val key = settings.CONTROL_NATIVE_TILE_BLUR
+        assertEquals(100, SettingsDefaults.portable()[key])
+        assertEquals(0, OpticalSettings.minimum(key))
+        assertEquals(200, OpticalSettings.maximum(key))
+        assertEquals(0, settings.nativeTileBlurRadius(250, -20))
+        assertEquals(125, settings.nativeTileBlurRadius(250, 50))
+        assertEquals(250, settings.nativeTileBlurRadius(250, 100))
+        assertEquals(500, settings.nativeTileBlurRadius(250, 220))
+        assertEquals(0, settings.nativeTileBlurRadius(0, 200))
+        assertFalse(key in settings.panelKeys(Panel.NOTIFICATIONS))
+    }
+
+    @Test fun blackOutlineIsOptionalAndClampsWidthAndOpacity() {
+        val settings = ShadeGlassSettings
+        val defaults = SettingsDefaults.portable()
+        assertEquals(false, defaults[settings.CONTROL_OUTLINE])
+        assertNull(settings.outline(false, settings.integers::getValue))
+        fun outline(width: Int, opacity: Int, steps: Int = 0) = settings.outline(true) { key ->
+            when (key) {
+                settings.CONTROL_OUTLINE_WIDTH -> width
+                settings.CONTROL_OUTLINE_WIDTH_STEPS -> steps
+                settings.CONTROL_OUTLINE_OPACITY -> opacity
+                else -> error("Unexpected key: $key")
+            }
+        }
+        assertNull(outline(4, 0))
+        assertEquals(ShadeGlassSettings.Outline(8f, 255), outline(12, 120))
+        assertEquals(ShadeGlassSettings.Outline(1f, 128), outline(-2, 50))
+        assertEquals(ShadeGlassSettings.Outline(0.25f, 128), outline(8, 50, steps = 1))
+        assertEquals(ShadeGlassSettings.Outline(1.75f, 128), outline(8, 50, steps = 7))
+        assertEquals(ShadeGlassSettings.Outline(8f, 255), outline(1, 100, steps = 40))
+        assertFalse(settings.CONTROL_OUTLINE in settings.panelKeys(Panel.NOTIFICATIONS))
+    }
+
     @Test fun releaseAppearanceAndBrightnessAreIndependentForEachShade() {
         val control = SoftGlassSettings.Surface.CONTROL
         val notifications = SoftGlassSettings.Surface.SHADE
