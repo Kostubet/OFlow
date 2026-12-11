@@ -13,7 +13,6 @@ import android.view.animation.PathInterpolator
 import com.cosmod.launcherglass.BuildConfig
 import com.cosmod.launcherglass.camera.CameraZoomSettings as Settings
 import com.cosmod.launcherglass.camera.LensSwitchCropBridge
-import com.cosmod.launcherglass.camera.LensSwitchRules
 import com.cosmod.launcherglass.camera.PHOTO_ZOOM_BEZIER_X1
 import com.cosmod.launcherglass.camera.PHOTO_ZOOM_BEZIER_X2
 import com.cosmod.launcherglass.camera.PHOTO_ZOOM_BEZIER_Y1
@@ -86,7 +85,7 @@ internal object CameraVideoZoom {
             val engine: ZoomSmoothing? = null,
             val photoEngine: PhotoZoomAnimation? = null,
             val region: Int,
-            val crossesBoundary: Boolean = false,
+            var crossesBoundary: Boolean = false,
             var startRatio: Float = 1f,
             var lastCommand: Float,
             var stockTarget: Float,
@@ -99,6 +98,7 @@ internal object CameraVideoZoom {
         private val main = Handler(Looper.getMainLooper())
         private val input = ThreadLocal<Input?>()
         private val inScaleProcess = ThreadLocal<Int>()
+        private val forcedScaleForDraw = ThreadLocal<Boolean>()
         private val cropBridge = LensSwitchCropBridge()
         private val glCropHookLock = Any()
         @Volatile private var glCropHooked = false
@@ -302,24 +302,29 @@ internal object CameraVideoZoom {
                         if (activePresenter?.get() !== host) activePresenter = WeakReference(host)
                         val data = param.args[0] ?: return
                         val waiting = stalledPresenter?.get() === host
-                        val needLiveCrop = !failed && config.lensCrop && cropBridge.isActive(now) && resultGet != null
+                        val getter: Method? = resultGet
+                        val needLiveCrop = !failed && config.lensCrop && cropBridge.isActive(now)
                         val needFrameTick = !failed && (movement != null || waiting || (config.diagnostics && now - lastStatus >= 500))
                         if (!needLiveCrop && !needFrameTick) return
                         if (runCatching { stage.getInt(data) }.getOrNull() != 1) return
                         if (needLiveCrop) {
-                            val liveRatio = runCatching {
-                                resultGet?.invoke(null, CaptureResult.CONTROL_ZOOM_RATIO, getResult.invoke(data)) as? Float
-                            }.getOrNull()
-                            if (liveRatio != null && liveRatio.isFinite() && liveRatio > 0f) {
-                                cropBridge.onDeliveredRatio(liveRatio.toDouble(), now)
-                            }
+                            val liveRatio = if (getter != null) {
+                                runCatching {
+                                    getter.invoke(null, CaptureResult.CONTROL_ZOOM_RATIO, getResult.invoke(data)) as? Float
+                                }.getOrNull()
+                            } else null
+                            val ratioDouble = if (liveRatio != null && liveRatio.isFinite() && liveRatio > 0f) {
+                                hasHardwareRatio = true
+                                liveRatio.toDouble()
+                            } else Double.NaN
+                            cropBridge.onPreviewFrame(ratioDouble, now)
                         }
                         if (!needFrameTick) return
                         if (movement != null && movement.presenter.get() !== host && !waiting) return
                         if (!frameQueued.compareAndSet(false, true)) return
-                        val applied = if (resultGet != null && config.diagnostics && now - lastStatus >= 350) {
+                        val applied = if (getter != null && config.diagnostics && now - lastStatus >= 350) {
                             runCatching {
-                                resultGet.invoke(null, CaptureResult.CONTROL_ZOOM_RATIO, getResult.invoke(data)) as? Float
+                                getter.invoke(null, CaptureResult.CONTROL_ZOOM_RATIO, getResult.invoke(data)) as? Float
                             }.getOrNull() ?: Float.NaN
                         } else Float.NaN
                         main.post {
@@ -331,28 +336,6 @@ internal object CameraVideoZoom {
                         }
                     }
                 })
-                if (presenter.name == "fm.g0") {
-                    runCatching {
-                        val crossAnimCheck = presenter.getDeclaredMethod("e3").apply { isAccessible = true }
-                        hook(crossAnimCheck, object : XC_MethodHook() {
-                            override fun afterHookedMethod(param: MethodHookParam) {
-                                if (!failed && config.lensCrop && allowedForVideoMode(param.thisObject)) {
-                                    param.result = true
-                                }
-                            }
-                        })
-                    }
-                    runCatching {
-                        val crossBlendCount = type("mo.l").getDeclaredMethod("b", float).apply { isAccessible = true }
-                        hook(crossBlendCount, object : XC_MethodHook() {
-                            override fun afterHookedMethod(param: MethodHookParam) {
-                                if (!failed && config.lensCrop && (param.result as? Float) == 0f) {
-                                    param.result = 100f
-                                }
-                            }
-                        })
-                    }
-                }
                 if (zoomAnimMethod != null && zoomAnimCallbackField != null &&
                     zoomAnimValueField != null && uiOnCallback != null) {
                     hook(zoomAnimMethod, object : XC_MethodHook() {
@@ -373,12 +356,12 @@ internal object CameraVideoZoom {
                             val durationMs = (photoZoomDurationSeconds(start.toDouble(), target.toDouble()) * 1000.0).toLong()
                             if (settings.lensCrop) {
                                 ensureGlCropHook(host)
-                                cropBridge.beginTransition(
-                                    start.toDouble(),
-                                    target.toDouble(),
-                                    durationMs,
-                                    SystemClock.uptimeMillis(),
-                                )
+                                val animNow = SystemClock.uptimeMillis()
+                                if (settings.photoAnim) {
+                                    cropBridge.beginAnimatedMove(start.toDouble(), target.toDouble(), durationMs, animNow)
+                                } else {
+                                    cropBridge.onDiscreteLensSwitch(start.toDouble(), target.toDouble(), durationMs, animNow)
+                                }
                             }
                             if (settings.photoAnim) {
                                 animator.interpolator = PathInterpolator(
@@ -470,6 +453,7 @@ internal object CameraVideoZoom {
                         cropBridge.onDiscreteLensSwitch(
                             cur.toDouble(),
                             target.toDouble(),
+                            (photoZoomDurationSeconds(cur.toDouble(), target.toDouble()) * 1000.0).toLong(),
                             SystemClock.uptimeMillis(),
                         )
                     }
@@ -513,7 +497,7 @@ internal object CameraVideoZoom {
             if (photoIntercept) {
                 if (settings.lensCrop) {
                     ensureGlCropHook(host)
-                    cropBridge.beginTransition(
+                    cropBridge.beginAnimatedMove(
                         current.toDouble(),
                         target.toDouble(),
                         (photoZoomDurationSeconds(current.toDouble(), target.toDouble()) * 1000.0).toLong(),
@@ -534,6 +518,8 @@ internal object CameraVideoZoom {
                     watchdog = ZoomFrameWatchdog(now, ZoomFrameWatchdog.PHOTO_SWITCH_TIMEOUT_MS),
                 )
                 active.startRatio = current
+                active.crossesBoundary = crosses
+                active.watchdog.acceptFrame(now)
                 active.photoEngine?.aim(target.toDouble(), now / 1000.0)
                 active.stockTarget = target
                 active.stockFinal = final
@@ -592,21 +578,13 @@ internal object CameraVideoZoom {
                     return
                 }
                 if (!movement.watchdog.acceptFrame(time)) return
-                val rawNext = photoEngine.step(time / 1000.0)
-                val bridgedNext = if (config.lensCrop) {
-                    LensSwitchRules.applyLensDeadZoneSkip(
-                        rawNext,
-                        movement.startRatio.toDouble(),
-                        movement.stockTarget.toDouble(),
-                    )
-                } else rawNext
-                val next = bridgedNext.toFloat().coerceIn(movement.lower, movement.upper)
+                val next = photoEngine.step(time / 1000.0).toFloat().coerceIn(movement.lower, movement.upper)
                 if (photoEngine.active) {
                     if (abs(next - movement.lastCommand) >= maxOf(.001f, next * .0005f)) {
                         dispatch.invoke(host, next, true)
                         movement.lastCommand = next
                         if (config.lensCrop && !hasHardwareRatio) {
-                            cropBridge.onDeliveredRatio(next.toDouble(), time)
+                            cropBridge.onPreviewFrame(next.toDouble(), time)
                         }
                     }
                     if (config.diagnostics && time - lastStatus >= 350) status(Settings.STATE_ACTIVE, PHOTO_PATH)
@@ -618,7 +596,7 @@ internal object CameraVideoZoom {
                         dispatch.invoke(host, settledTarget, true)
                         movement.lastCommand = settledTarget
                         if (config.lensCrop && !hasHardwareRatio) {
-                            cropBridge.onDeliveredRatio(settledTarget.toDouble(), time)
+                            cropBridge.onPreviewFrame(settledTarget.toDouble(), time)
                         }
                         clear()
                         status(Settings.STATE_READY, PHOTO_PATH)
@@ -693,8 +671,29 @@ internal object CameraVideoZoom {
                         }
                         override fun afterHookedMethod(param: MethodHookParam) {
                             inScaleProcess.remove()
+                            forcedScaleForDraw.remove()
                         }
                     })
+                    val isScaleMethod = processor.javaClass.declaredMethods.firstOrNull {
+                        it.name == "isScaleEnable" && it.parameterTypes.isEmpty() && !Modifier.isAbstract(it.modifiers)
+                    } ?: processor.javaClass.methods.firstOrNull {
+                        it.name == "isScaleEnable" && it.parameterTypes.isEmpty() && !Modifier.isAbstract(it.modifiers)
+                    }
+                    if (isScaleMethod != null) {
+                        isScaleMethod.isAccessible = true
+                        XposedBridge.hookMethod(isScaleMethod, object : XC_MethodHook() {
+                            override fun afterHookedMethod(param: MethodHookParam) {
+                                if (inScaleProcess.get() != null) return
+                                val stockEnabled = param.result == true
+                                val needForce = !stockEnabled && !failed && config.lensCrop &&
+                                    cropBridge.currentScale(SystemClock.uptimeMillis()) > 1.0005f
+                                forcedScaleForDraw.set(needForce)
+                                if (needForce) {
+                                    param.result = true
+                                }
+                            }
+                        })
+                    }
                     glCropHooked = true
                 }.onFailure {
                     glCropHooked = true
@@ -727,11 +726,17 @@ internal object CameraVideoZoom {
                             if (step != 0) return
                             val sx = param.args[0] as Float
                             val sy = param.args[1] as Float
-                            if (!sx.isFinite() || !sy.isFinite() || sx <= 0f) return
+                            if (!sx.isFinite() || !sy.isFinite() || abs(sx) < 1e-4f || abs(sy) < 1e-4f) return
+                            val forced = forcedScaleForDraw.get() == true
+                            val baseX = if (forced) (if (sx < 0f) -1f else 1f) else sx
+                            val baseY = if (forced) (if (sy < 0f) -1f else 1f) else sy
                             val cropScale = cropBridge.currentScale(SystemClock.uptimeMillis())
                             if (cropScale > 1.0005f) {
-                                param.args[0] = sx * cropScale
-                                param.args[1] = sy * cropScale
+                                param.args[0] = baseX * cropScale
+                                param.args[1] = baseY * cropScale
+                            } else if (forced) {
+                                param.args[0] = baseX
+                                param.args[1] = baseY
                             }
                         }
                     })

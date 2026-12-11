@@ -2,210 +2,241 @@ package com.cosmod.launcherglass.camera
 
 import kotlin.math.abs
 import kotlin.math.exp
-import kotlin.math.ln
 
-/**
- * Pure-Kotlin lens-boundary and GL preview-crop coordinator for Video mode lens transitions.
- *
- * Dead-zone thresholds mirror CPH2649's hardware [SATSkipBezielPointZoom] config so ascending
- * animations never linger in the outgoing sensor's optical distortion band immediately prior to
- * a physical module handover, while [LensSwitchCropBridge] supplies real-time lock-free GL center
- * cropping across physical lens swaps.
- */
+/** Pure rules for identifying physical camera lens bands. */
 internal object LensSwitchRules {
-    private const val WIDE_THRESHOLD = 1.0
-    private const val TELE_THRESHOLD = 3.0
+    private const val ULTRAWIDE_UPPER = 0.999
+    private const val WIDE_UPPER = 2.999
 
-    // From /odm/etc/camera/CameraHWConfiguration.config [SATSkipBezielPointZoom]
-    private const val UW_SKIP_OVER = 0.93
-    private const val WIDE_SKIP_OVER = 2.69
-    private const val WIDE_HANDOVER_TARGET = 1.005
-    private const val TELE_HANDOVER_TARGET = 3.005
-
+    /** Maps a zoom ratio onto physical lens index (0 = ultrawide, 1 = wide, 2 = tele). */
     fun lensIndex(ratio: Double): Int = when {
-        ratio < WIDE_THRESHOLD -> 0
-        ratio < TELE_THRESHOLD -> 1
+        ratio < ULTRAWIDE_UPPER -> 0
+        ratio < WIDE_UPPER -> 1
         else -> 2
     }
 
-    /**
-     * When animating toward a higher physical lens, jumps over the narrow dead zone just below
-     * `1.0x` (`0.93..0.999`) or `3.0x` (`2.69..2.999`) so the sensor handover completes cleanly
-     * without sluggish optical distortion or double-popping.
-     */
-    fun applyLensDeadZoneSkip(candidate: Double, start: Double, target: Double): Double {
-        if (!candidate.isFinite() || !start.isFinite() || !target.isFinite()) return candidate
-        if (target <= start) return candidate
-        if (target >= TELE_THRESHOLD && candidate >= WIDE_SKIP_OVER && candidate < TELE_THRESHOLD) {
-            return TELE_HANDOVER_TARGET.coerceAtMost(target)
-        }
-        if (target >= WIDE_THRESHOLD && candidate >= UW_SKIP_OVER && candidate < WIDE_THRESHOLD) {
-            return WIDE_HANDOVER_TARGET.coerceAtMost(target)
-        }
-        return candidate
-    }
+    fun crossesLensBoundary(startRatio: Double, targetRatio: Double): Boolean =
+        lensIndex(startRatio) != lensIndex(targetRatio)
 }
 
 /**
- * Thread-safe, lock-free GL preview center-crop state shared between camera/main threads and the
- * GLSurfaceView render thread inside `scaleEffectProcess` -> `glCanvas.e(sx, sy)`.
+ * Coordinates temporary OpenGL preview/video cropping across physical lens swaps.
  *
- * Compares the desired smooth Photo-mode curve (`desired`) against the latest hardware-delivered
- * ratio (`deliveredRatio`): during ascending lens-switch stalls it crops the outgoing sensor frame
- * smoothly toward the target FOV, and during descending switches it crops the incoming wider
- * sensor frame down to match the outgoing FOV and un-crops back to `1.0f`.
+ * - In [MODE_ANIMATED], Camera2 zoom frames normally flow every ~16ms without distortion.
+ *   GL cropping stays neutral (`1.0f`) unless preview delivery stalls past [STALL_THRESHOLD_MS]
+ *   (ascending swap freeze) or physical `CONTROL_ZOOM_RATIO` drops across a wide-lens handover
+ *   (`liveRatio < prevRatio * 0.90`).
+ * - In [MODE_DISCRETE], a discrete stock lens jump receives a bounded bridge scale that
+ *   relaxes smoothly back to `1.0f`.
  */
 internal class LensSwitchCropBridge {
-    @Volatile
-    private var active: Boolean = false
+    private val lock = Any()
 
-    @Volatile
-    private var startRatio: Double = 1.0
+    private var mode = MODE_IDLE
+    private var startRatio = 1.0
+    private var targetRatio = 1.0
+    private var startTimeMs = 0L
+    private var durationMs = 1L
+    private var lastFrameAtMs = 0L
+    private var lastEvaluatedAtMs = 0L
+    private var lastLiveRatio = 1.0
+    private var settleUntilMs = 0L
+    private var ascending = true
+    private var currentScale = 1.0
+    private var discreteHandoverComplete = false
 
-    @Volatile
-    private var targetRatio: Double = 1.0
-
-    @Volatile
-    private var deliveredRatio: Double = 1.0
-
-    @Volatile
-    private var startMs: Long = -1L
-
-    @Volatile
-    private var durationMs: Long = 500L
-
-    @Volatile
-    private var smoothScale: Float = 1.0f
-
-    @Volatile
-    private var lastGlMs: Long = -1L
-
-    fun reset() {
-        active = false
-        startRatio = 1.0
-        targetRatio = 1.0
-        deliveredRatio = 1.0
-        startMs = -1L
-        durationMs = 500L
-        smoothScale = 1.0f
-        lastGlMs = -1L
-    }
-
-    fun beginTransition(startRatio: Double, targetRatio: Double, durationMs: Long, nowMs: Long) {
-        if (!startRatio.isFinite() || !targetRatio.isFinite() ||
-            startRatio <= 0.0 || targetRatio <= 0.0 || nowMs <= 0L
-        ) return
-        if (LensSwitchRules.lensIndex(startRatio) == LensSwitchRules.lensIndex(targetRatio)) return
-
-        val clampedDuration = durationMs.coerceIn(MIN_DURATION_MS, MAX_DURATION_MS)
-        this.startRatio = startRatio
-        this.targetRatio = targetRatio
-        this.durationMs = clampedDuration
-        val currentDelivered = deliveredRatio
-        if (!active || !currentDelivered.isFinite() || currentDelivered <= 0.0) {
-            this.deliveredRatio = startRatio
+    fun beginAnimatedMove(startRatio: Double, targetRatio: Double, durationMs: Long, nowMs: Long) {
+        synchronized(lock) {
+            if (!isValidTransition(startRatio, targetRatio)) {
+                resetLocked()
+                return
+            }
+            val wasActive = isActiveLocked(nowMs)
+            mode = MODE_ANIMATED
+            this.startRatio = startRatio
+            this.targetRatio = targetRatio
+            this.startTimeMs = nowMs
+            this.durationMs = maxOf(1L, durationMs)
+            this.lastFrameAtMs = nowMs
+            this.lastEvaluatedAtMs = nowMs
+            this.lastLiveRatio = if (wasActive && lastLiveRatio > 0.0) lastLiveRatio else startRatio
+            this.settleUntilMs = 0L
+            this.ascending = targetRatio > startRatio
+            if (!wasActive) {
+                this.currentScale = 1.0
+            }
+            this.discreteHandoverComplete = false
         }
-        this.startMs = nowMs
-        this.lastGlMs = nowMs
-        this.active = true
     }
 
-    fun onDiscreteLensSwitch(fromRatio: Double, toRatio: Double, nowMs: Long) {
-        if (!fromRatio.isFinite() || !toRatio.isFinite() || fromRatio <= 0.0 || toRatio <= 0.0) return
-        val duration = (photoZoomDurationSeconds(fromRatio, toRatio) * 1000.0).toLong()
-        beginTransition(fromRatio, toRatio, duration, nowMs)
+    fun onDiscreteLensSwitch(startRatio: Double, targetRatio: Double, durationMs: Long, nowMs: Long) {
+        synchronized(lock) {
+            if (!isValidTransition(startRatio, targetRatio)) {
+                resetLocked()
+                return
+            }
+            mode = MODE_DISCRETE
+            this.startRatio = startRatio
+            this.targetRatio = targetRatio
+            this.startTimeMs = nowMs
+            this.durationMs = maxOf(1L, durationMs)
+            this.lastFrameAtMs = nowMs
+            this.lastEvaluatedAtMs = nowMs
+            this.lastLiveRatio = startRatio
+            this.ascending = targetRatio > startRatio
+            this.discreteHandoverComplete = false
+            this.settleUntilMs = nowMs + this.durationMs + SETTLE_TAIL_MS
+            this.currentScale = if (!ascending) {
+                (startRatio / targetRatio).coerceIn(1.0, MAX_DESCENDING_CROP_SCALE.toDouble())
+            } else {
+                1.0
+            }
+        }
     }
 
-    fun onDeliveredRatio(actualRatio: Double, nowMs: Long) {
-        if (!actualRatio.isFinite() || actualRatio <= 0.0) return
-        deliveredRatio = actualRatio
-    }
-
-    fun isActive(nowMs: Long): Boolean {
-        if (!active) return false
-        val start = startMs
-        if (start <= 0L) return false
-        return nowMs < start + durationMs + SETTLE_TAIL_MS || smoothScale > 1.001f
+    fun onPreviewFrame(liveRatio: Double, nowMs: Long) {
+        synchronized(lock) {
+            if (mode == MODE_IDLE) return
+            stepLocked(nowMs)
+            val prevLive = lastLiveRatio
+            val validRatio = liveRatio.isFinite() && liveRatio > 0.0
+            if (mode == MODE_ANIMATED) {
+                if (!ascending && validRatio && prevLive > 0.0 && liveRatio < prevLive * DESCENDING_DROP_FACTOR) {
+                    val desired = desiredAnimatedRatio(nowMs)
+                    val compensation = (desired / liveRatio).coerceIn(1.0, MAX_DESCENDING_CROP_SCALE.toDouble())
+                    currentScale = maxOf(currentScale, compensation)
+                    settleUntilMs = maxOf(settleUntilMs, nowMs + SETTLE_TAIL_MS)
+                } else if (currentScale > SETTLED_EPSILON) {
+                    settleUntilMs = maxOf(settleUntilMs, nowMs + SETTLE_TAIL_MS)
+                }
+            } else if (mode == MODE_DISCRETE && validRatio) {
+                val targetLens = LensSwitchRules.lensIndex(targetRatio)
+                if (LensSwitchRules.lensIndex(liveRatio) == targetLens) {
+                    discreteHandoverComplete = true
+                    settleUntilMs = maxOf(settleUntilMs, nowMs + SETTLE_TAIL_MS)
+                }
+            }
+            if (validRatio) {
+                lastLiveRatio = liveRatio
+            }
+            lastFrameAtMs = maxOf(lastFrameAtMs, nowMs)
+        }
     }
 
     fun currentScale(nowMs: Long): Float {
-        if (!active || nowMs <= 0L) {
-            val prev = smoothScale
-            if (prev <= 1.0005f) {
-                smoothScale = 1.0f
-                return 1.0f
-            }
-            val decayed = dampScale(prev, 1.0f, computeDtSeconds(nowMs), rising = false)
-            smoothScale = if (decayed <= 1.0015f) 1.0f else decayed
-            return smoothScale
+        synchronized(lock) {
+            if (mode == MODE_IDLE) return 1.0f
+            stepLocked(nowMs)
+            return currentScale.toFloat()
         }
+    }
 
-        val start = startMs
-        if (start <= 0L || nowMs < start) {
-            return smoothScale
+    fun isActive(nowMs: Long): Boolean {
+        synchronized(lock) {
+            if (mode == MODE_IDLE) return false
+            stepLocked(nowMs)
+            return isActiveLocked(nowMs)
         }
+    }
 
-        val elapsed = nowMs - start
-        val dur = durationMs.coerceIn(MIN_DURATION_MS, MAX_DURATION_MS)
-        val dtSec = computeDtSeconds(nowMs)
+    fun reset() {
+        synchronized(lock) {
+            resetLocked()
+        }
+    }
 
-        val rawScale: Float = if (elapsed >= dur) {
-            1.0f
-        } else {
-            val s = startRatio
-            val t = targetRatio
-            val d = deliveredRatio
-            if (!s.isFinite() || !t.isFinite() || !d.isFinite() || s <= 0.0 || t <= 0.0 || d <= 0.0) {
-                1.0f
-            } else {
-                val progress = elapsed.toDouble() / dur.toDouble()
-                val eased = photoZoomEase(progress)
-                val desired = exp(ln(s) + (ln(t) - ln(s)) * eased)
-                val ratioScale = (desired / d).toFloat()
-                if (!ratioScale.isFinite()) {
-                    1.0f
-                } else if (t > s) {
-                    ratioScale.coerceIn(1.0f, MAX_ASCENDING_CROP_SCALE)
+    private fun isValidTransition(start: Double, target: Double): Boolean {
+        if (!start.isFinite() || !target.isFinite() || start <= 0.0 || target <= 0.0) return false
+        if (abs(target - start) < 1e-4) return false
+        return LensSwitchRules.crossesLensBoundary(start, target)
+    }
+
+    private fun isActiveLocked(nowMs: Long): Boolean {
+        if (mode == MODE_IDLE) return false
+        val endMs = maxOf(startTimeMs + durationMs + SETTLE_TAIL_MS, settleUntilMs)
+        if (nowMs >= endMs && currentScale <= SETTLED_EPSILON) {
+            resetLocked()
+            return false
+        }
+        return true
+    }
+
+    private fun desiredAnimatedRatio(nowMs: Long): Double {
+        val elapsed = (nowMs - startTimeMs).coerceAtLeast(0L).toDouble()
+        val progress = (elapsed / durationMs.toDouble()).coerceIn(0.0, 1.0)
+        val eased = photoZoomEase(progress)
+        return startRatio + (targetRatio - startRatio) * eased
+    }
+
+    private fun stepLocked(nowMs: Long) {
+        val dt = ((nowMs - lastEvaluatedAtMs).coerceAtLeast(0L)) / 1000.0
+        lastEvaluatedAtMs = nowMs
+
+        val desiredScale = when (mode) {
+            MODE_ANIMATED -> {
+                val stalledMs = nowMs - lastFrameAtMs
+                if (ascending && nowMs <= startTimeMs + durationMs && stalledMs > STALL_THRESHOLD_MS) {
+                    val desired = desiredAnimatedRatio(nowMs)
+                    val base = if (lastLiveRatio > 0.0) lastLiveRatio else startRatio
+                    (desired / base).coerceIn(1.0, MAX_ASCENDING_STALL_SCALE.toDouble())
                 } else {
-                    ratioScale.coerceIn(1.0f, MAX_DESCENDING_CROP_SCALE)
+                    1.0
                 }
             }
+            MODE_DISCRETE -> {
+                if (ascending && !discreteHandoverComplete && nowMs < startTimeMs + DISCRETE_ASCENDING_PEAK_MS) {
+                    (targetRatio / startRatio).coerceIn(1.0, MAX_ASCENDING_DISCRETE_SCALE.toDouble())
+                } else {
+                    1.0
+                }
+            }
+            else -> 1.0
         }
 
-        val prev = smoothScale
-        val next = dampScale(prev, rawScale, dtSec, rising = rawScale > prev)
-        if (elapsed >= dur + SETTLE_TAIL_MS ||
-            (elapsed >= dur && abs(next - 1.0f) < 0.0015f)
-        ) {
-            smoothScale = 1.0f
-            active = false
-            return 1.0f
+        if (dt > 0.0) {
+            val tau = if (desiredScale > currentScale) RISE_TAU_SECONDS else RELAX_TAU_SECONDS
+            val alpha = 1.0 - exp(-dt / tau)
+            currentScale += (desiredScale - currentScale) * alpha
+        } else if (desiredScale > currentScale && mode == MODE_DISCRETE && !ascending) {
+            currentScale = desiredScale
         }
-        smoothScale = next
-        return next
+
+        if (abs(currentScale - 1.0) < 0.0005 && desiredScale == 1.0) {
+            currentScale = 1.0
+        }
+        isActiveLocked(nowMs)
     }
 
-    private fun computeDtSeconds(nowMs: Long): Double {
-        val prevMs = lastGlMs
-        lastGlMs = nowMs
-        if (prevMs <= 0L || nowMs <= prevMs) return DEFAULT_GL_DT_SECONDS
-        return ((nowMs - prevMs).toDouble() / 1000.0).coerceIn(0.001, 0.050)
-    }
-
-    private fun dampScale(current: Float, target: Float, dtSec: Double, rising: Boolean): Float {
-        val tau = if (rising) RISE_TAU_SECONDS else RELAX_TAU_SECONDS
-        val alpha = (1.0 - exp(-dtSec / tau)).toFloat().coerceIn(0.05f, 1.0f)
-        return (current + (target - current) * alpha).coerceAtLeast(1.0f)
+    private fun resetLocked() {
+        mode = MODE_IDLE
+        startRatio = 1.0
+        targetRatio = 1.0
+        startTimeMs = 0L
+        durationMs = 1L
+        lastFrameAtMs = 0L
+        lastEvaluatedAtMs = 0L
+        lastLiveRatio = 1.0
+        settleUntilMs = 0L
+        ascending = true
+        currentScale = 1.0
+        discreteHandoverComplete = false
     }
 
     companion object {
-        const val MIN_DURATION_MS = 160L
-        const val MAX_DURATION_MS = 900L
-        const val SETTLE_TAIL_MS = 260L
-        const val MAX_ASCENDING_CROP_SCALE = 1.45f
+        private const val MODE_IDLE = 0
+        private const val MODE_ANIMATED = 1
+        private const val MODE_DISCRETE = 2
+
+        const val STALL_THRESHOLD_MS = 38L
+        const val MAX_ASCENDING_STALL_SCALE = 1.28f
         const val MAX_DESCENDING_CROP_SCALE = 1.75f
-        private const val RISE_TAU_SECONDS = 0.032
-        private const val RELAX_TAU_SECONDS = 0.045
-        private const val DEFAULT_GL_DT_SECONDS = 0.016
+        const val MAX_ASCENDING_DISCRETE_SCALE = 1.55f
+        const val SETTLE_TAIL_MS = 280L
+        const val RISE_TAU_SECONDS = 0.035
+        const val RELAX_TAU_SECONDS = 0.055
+
+        private const val DESCENDING_DROP_FACTOR = 0.90
+        private const val DISCRETE_ASCENDING_PEAK_MS = 140L
+        private const val SETTLED_EPSILON = 1.003
     }
 }
