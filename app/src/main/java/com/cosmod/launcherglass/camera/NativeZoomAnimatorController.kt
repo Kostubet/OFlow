@@ -72,14 +72,25 @@ internal class NativeZoomAnimatorController<T>(
         var stockInterpolator: T,
     ) {
         val keyRef = WeakReference(key)
+        var appliedDurationMs: Long = 0L
+        var generation: Long = 0L
         var activeHandle: ZoomAnimatorHandle<T>? = null
         var hostRef: WeakReference<Any>? = null
         var active: Boolean = false
     }
 
+    private class RestoredEntry<T>(
+        val handle: ZoomAnimatorHandle<T>,
+        val stockDurationMs: Long,
+        val stockInterpolator: T,
+        val appliedDurationMs: Long,
+        val host: Any?,
+    )
+
+    private val lock = Any()
     private val entries = mutableListOf<Entry<T>>()
 
-    private fun pruneDeadAndFind(key: Any): Entry<T>? {
+    private fun pruneDeadAndFindLocked(key: Any): Entry<T>? {
         var match: Entry<T>? = null
         val iterator = entries.iterator()
         while (iterator.hasNext()) {
@@ -95,10 +106,35 @@ internal class NativeZoomAnimatorController<T>(
     }
 
     fun restoreBeforeStart(handle: ZoomAnimatorHandle<T>) {
-        val entry = pruneDeadAndFind(handle.key) ?: return
-        if (!entry.active) return
-        deactivateAndRestore(entry, handle)
+        val restored = synchronized(lock) {
+            val entry = pruneDeadAndFindLocked(handle.key) ?: return@synchronized null
+            if (!entry.active) return@synchronized null
+            extractRestoredLocked(entry, handle)
+        } ?: return
+        applyRestoreToHandle(restored)
     }
+
+    /**
+     * Applies Photo-mode duration and [mode] interpolator right before a confirmed stock
+     * `ValueAnimator.start()` call, without relying on [ZoomAnimatorHandle.isStarted] or
+     * [ZoomAnimatorHandle.initialValue] from a previous run.
+     */
+    fun applyBeforeStart(
+        handle: ZoomAnimatorHandle<T>,
+        host: Any,
+        start: Double,
+        target: Double,
+        mode: PhotoInterpolatorMode,
+        buildInterpolator: (PhotoInterpolatorMode) -> T,
+    ): Boolean = applyOverride(
+        handle = handle,
+        host = host,
+        start = start,
+        target = target,
+        mode = mode,
+        restoreActiveOnReject = true,
+        buildInterpolator = buildInterpolator,
+    )
 
     fun applyAfterStart(
         handle: ZoomAnimatorHandle<T>,
@@ -107,44 +143,38 @@ internal class NativeZoomAnimatorController<T>(
         target: Double,
         buildInterpolator: (PhotoInterpolatorMode) -> T,
     ): Boolean {
-        if (!handle.isStarted || handle.repeatCount != 0 || handle.propertyValueCount != 1 ||
-            handle.durationMs !in 1L..MAX_STOCK_DURATION_MS
-        ) {
-            return false
-        }
+        if (!handle.isStarted) return false
         val mode = resolvePhotoInterpolatorMode(handle.initialValue, start, target)
-        if (mode == PhotoInterpolatorMode.Unsupported) return false
-
-        var entry = pruneDeadAndFind(handle.key)
-        if (entry == null) {
-            val currentInterpolator = handle.interpolator
-            if (isOwnInterpolator(currentInterpolator)) return false
-            entry = Entry(handle.key, handle.durationMs, currentInterpolator)
-            entries += entry
-        } else if (!entry.active) {
-            val currentInterpolator = handle.interpolator
-            if (isOwnInterpolator(currentInterpolator)) return false
-            entry.stockDurationMs = handle.durationMs
-            entry.stockInterpolator = currentInterpolator
-        }
-
-        val photoDurationMs = photoZoomDurationMs(start, target)
-        val photoInterpolator = buildInterpolator(mode)
-        entry.active = true
-        entry.activeHandle = handle
-        entry.hostRef = WeakReference(host)
-        handle.attachFinishListener { onAnimationFinished(handle) }
-        handle.durationMs = photoDurationMs
-        handle.interpolator = photoInterpolator
-        return true
+        return applyOverride(
+            handle = handle,
+            host = host,
+            start = start,
+            target = target,
+            mode = mode,
+            restoreActiveOnReject = false,
+            buildInterpolator = buildInterpolator,
+        )
     }
 
     fun onAnimationFinished(handle: ZoomAnimatorHandle<T>) {
-        val entry = pruneDeadAndFind(handle.key) ?: return
-        if (!entry.active) return
-        val host = entry.hostRef?.get()
-        deactivateAndRestore(entry, handle)
-        if (host != null) onRestored?.invoke(host)
+        finishInternal(handle, expectedGeneration = null)
+    }
+
+    fun onAnimationFinished(handle: ZoomAnimatorHandle<T>, generation: Long) {
+        finishInternal(handle, expectedGeneration = generation)
+    }
+
+    private fun finishInternal(handle: ZoomAnimatorHandle<T>, expectedGeneration: Long?) {
+        val restored = synchronized(lock) {
+            val entry = pruneDeadAndFindLocked(handle.key) ?: return@synchronized null
+            if (!entry.active) return@synchronized null
+            if (expectedGeneration != null && entry.generation != expectedGeneration) {
+                return@synchronized null
+            }
+            extractRestoredLocked(entry, handle)
+        } ?: return
+        applyRestoreToHandle(restored)
+        restored.host?.let { onRestored?.invoke(it) }
     }
 
     fun restoreForHost(host: Any): Boolean =
@@ -155,49 +185,134 @@ internal class NativeZoomAnimatorController<T>(
     }
 
     private fun restoreMatching(predicate: (Entry<T>) -> Boolean): Boolean {
-        val pending = mutableListOf<Triple<ZoomAnimatorHandle<T>, Long, T>>()
-        val iterator = entries.iterator()
-        while (iterator.hasNext()) {
-            val entry = iterator.next()
-            val key = entry.keyRef.get()
-            if (key == null) {
-                iterator.remove()
-                continue
+        val pending = synchronized(lock) {
+            val list = mutableListOf<RestoredEntry<T>>()
+            val iterator = entries.iterator()
+            while (iterator.hasNext()) {
+                val entry = iterator.next()
+                val key = entry.keyRef.get()
+                if (key == null) {
+                    iterator.remove()
+                    continue
+                }
+                if (entry.active && predicate(entry)) {
+                    val handle = entry.activeHandle
+                    if (handle != null) {
+                        list += extractRestoredLocked(entry, handle)
+                    } else {
+                        clearEntryStateLocked(entry)
+                    }
+                }
             }
-            if (entry.active && predicate(entry)) {
-                val handle = entry.activeHandle
-                val duration = entry.stockDurationMs
-                val interp = entry.stockInterpolator
-                clearEntryState(entry)
-                if (handle != null) pending += Triple(handle, duration, interp)
-            }
+            list
         }
-        for ((handle, duration, interp) in pending) {
-            handle.durationMs = duration
-            handle.interpolator = interp
-            handle.detachFinishListener()
+        for (restored in pending) {
+            applyRestoreToHandle(restored)
         }
         return pending.isNotEmpty()
     }
 
-    fun hasActiveOverride(): Boolean = entries.any { it.keyRef.get() != null && it.active }
-
-    fun hasActiveOverrideFor(host: Any): Boolean = entries.any {
-        it.keyRef.get() != null && it.active && it.hostRef?.get() === host
+    fun hasActiveOverride(): Boolean = synchronized(lock) {
+        entries.any { it.keyRef.get() != null && it.active }
     }
 
-    private fun deactivateAndRestore(entry: Entry<T>, handle: ZoomAnimatorHandle<T>) {
-        val stockDuration = entry.stockDurationMs
-        val stockInterpolator = entry.stockInterpolator
-        clearEntryState(entry)
-        handle.durationMs = stockDuration
-        handle.interpolator = stockInterpolator
+    fun hasActiveOverrideFor(host: Any): Boolean = synchronized(lock) {
+        entries.any { it.keyRef.get() != null && it.active && it.hostRef?.get() === host }
+    }
+
+    private fun applyOverride(
+        handle: ZoomAnimatorHandle<T>,
+        host: Any,
+        start: Double,
+        target: Double,
+        mode: PhotoInterpolatorMode,
+        restoreActiveOnReject: Boolean,
+        buildInterpolator: (PhotoInterpolatorMode) -> T,
+    ): Boolean {
+        val currentDuration = handle.durationMs
+        val currentInterpolator = handle.interpolator
+        val contractValid = isValidZoomSpan(start, target) &&
+            isSupportedMode(mode) &&
+            handle.repeatCount == 0 &&
+            handle.propertyValueCount == 1 &&
+            currentDuration in 1L..MAX_STOCK_DURATION_MS
+
+        if (!contractValid) {
+            if (restoreActiveOnReject) restoreBeforeStart(handle)
+            return false
+        }
+
+        val photoDurationMs = photoZoomDurationMs(start, target)
+        val photoInterpolator = buildInterpolator(mode)
+
+        val runGeneration = synchronized(lock) {
+            var entry = pruneDeadAndFindLocked(handle.key)
+            if (entry == null) {
+                if (isOwnInterpolator(currentInterpolator)) return@synchronized null
+                entry = Entry(handle.key, currentDuration, currentInterpolator)
+                entries += entry
+            } else {
+                if (!isOwnInterpolator(currentInterpolator)) {
+                    entry.stockDurationMs = currentDuration
+                    entry.stockInterpolator = currentInterpolator
+                } else if (!entry.active) {
+                    return@synchronized null
+                } else if (currentDuration != entry.appliedDurationMs) {
+                    // Stock updated duration on a reused animator without replacing our interpolator.
+                    entry.stockDurationMs = currentDuration
+                }
+            }
+            val nextGeneration = ++entry.generation
+            entry.active = true
+            entry.activeHandle = handle
+            entry.hostRef = WeakReference(host)
+            entry.appliedDurationMs = photoDurationMs
+            nextGeneration
+        } ?: return false
+
+        handle.detachFinishListener()
+        handle.attachFinishListener { onAnimationFinished(handle, runGeneration) }
+        handle.durationMs = photoDurationMs
+        handle.interpolator = photoInterpolator
+        return true
+    }
+
+    private fun extractRestoredLocked(entry: Entry<T>, handle: ZoomAnimatorHandle<T>): RestoredEntry<T> {
+        val restored = RestoredEntry(
+            handle = handle,
+            stockDurationMs = entry.stockDurationMs,
+            stockInterpolator = entry.stockInterpolator,
+            appliedDurationMs = entry.appliedDurationMs,
+            host = entry.hostRef?.get(),
+        )
+        clearEntryStateLocked(entry)
+        return restored
+    }
+
+    private fun applyRestoreToHandle(restored: RestoredEntry<T>) {
+        val handle = restored.handle
+        val ownInterpolatorActive = isOwnInterpolator(handle.interpolator)
+        if (ownInterpolatorActive && handle.durationMs == restored.appliedDurationMs) {
+            handle.durationMs = restored.stockDurationMs
+        }
+        if (ownInterpolatorActive) {
+            handle.interpolator = restored.stockInterpolator
+        }
         handle.detachFinishListener()
     }
 
-    private fun clearEntryState(entry: Entry<T>) {
+    private fun clearEntryStateLocked(entry: Entry<T>) {
         entry.active = false
         entry.activeHandle = null
         entry.hostRef = null
+    }
+
+    private fun isValidZoomSpan(start: Double, target: Double): Boolean =
+        start.isFinite() && target.isFinite() && start > 0.0 && target > 0.0 && abs(target - start) >= 0.001
+
+    private fun isSupportedMode(mode: PhotoInterpolatorMode): Boolean = when (mode) {
+        is PhotoInterpolatorMode.LogRatio -> isValidZoomSpan(mode.start, mode.target)
+        PhotoInterpolatorMode.DirectBezier -> true
+        PhotoInterpolatorMode.Unsupported -> false
     }
 }
