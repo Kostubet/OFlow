@@ -6,7 +6,7 @@
 
 ### Сборка 514
 
-- Переходы между 0,6×, 1× и 3× в видео используют кривую фоторежима с замедлением к концу. Штатный обработчик камеры получает промежуточные значения зума во время анимации.
+- В программном режиме переключение между 0,6×, 1× и 3× проходит через штатный аниматор с кривой фоторежима и замедлением к концу. В аппаратном режиме камера сама управляет переходом.
 - Кнопка перезапуска камеры перенесена в правый верхний угол настроек камеры и оформлена как кнопка «Назад».
 
 ### Сборка 513
@@ -580,7 +580,7 @@
 
 ### Build 514
 
-- Video transitions between 0.6×, 1×, and 3× use the Photo-mode curve and ease into the target. The stock camera handler receives intermediate zoom ratios during the animation.
+- Software transitions between 0.6×, 1×, and 3× use the stock camera animator with the Photo-mode curve and ease into the target. The camera controls hardware ramps.
 - The restart camera button moved to the upper-right corner of camera settings and uses the same material as the Back button.
 
 ### Build 513

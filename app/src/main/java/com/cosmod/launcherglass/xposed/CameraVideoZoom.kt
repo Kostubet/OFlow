@@ -158,8 +158,8 @@ internal object CameraVideoZoom {
         private class StockZoomCall(
             val owner: Any,
             val host: Any,
-            val callback: Any,
             val directTap: DirectLensTap?,
+            val applyPhotoCurve: Boolean,
         ) {
             var animator: ValueAnimator? = null
             var start = Float.NaN
@@ -169,8 +169,6 @@ internal object CameraVideoZoom {
 
         private class StockPhotoRun(call: StockZoomCall, animator: ValueAnimator) {
             val host = WeakReference(call.host)
-            val owner = WeakReference(call.owner)
-            val callback = WeakReference(call.callback)
             val animator = WeakReference(animator)
             val target = call.target
         }
@@ -181,10 +179,9 @@ internal object CameraVideoZoom {
         private val stockZoomCall = ThreadLocal<StockZoomCall>()
         private var stockZoomUtilOnUi: Field? = null
         private var stockZoomMethod: Method? = null
-        private var stockZoomHost: ((Any) -> Any?)? = null
+        private var stockSoftwareZoomHost: ((Any) -> Any?)? = null
         private var stockTapFlag: Field? = null
-        private val stockStartHost = ThreadLocal<Any>()
-        private var stockPhotoRun: StockPhotoRun? = null
+        @Volatile private var stockPhotoRun: StockPhotoRun? = null
         private val frameCrop = ThreadLocal<Float>()
         private val glCropHookLock = Any()
         @Volatile private var cropSession: LensCropSession? = null
@@ -232,6 +229,8 @@ internal object CameraVideoZoom {
         private fun restoreStockZoom(host: Any? = null) {
             if (host == null || stockPhotoRun?.host?.get() === host) stockPhotoRun = null
             if (host == null) nativeAnimator.restoreAll() else nativeAnimator.restoreForHost(host)
+            if (!failed && move == null && state == Settings.STATE_ACTIVE && mechanism == PHOTO_PATH &&
+                !nativeAnimator.hasActiveOverride()) status(Settings.STATE_READY, PHOTO_PATH)
         }
 
         private val timeout = object : Runnable {
@@ -264,7 +263,10 @@ internal object CameraVideoZoom {
                 val previous = config
                 config = next
                 if (previous.lensCrop && !next.lensCrop) cropSession = null
-                if (previous.photoAnim && !next.photoAnim) restoreStockZoom()
+                if (previous.photoAnim && !next.photoAnim) {
+                    stockPhotoRun?.animator?.get()?.cancel()
+                    restoreStockZoom()
+                }
                 if ((previous.enabled && (!next.enabled || previous.inputs != next.inputs)) ||
                     (previous.photoAnim && !next.photoAnim)) {
                     finishWithStockTarget()
@@ -355,22 +357,16 @@ internal object CameraVideoZoom {
                 Input.STEP_ANIM to listOf(uiCallbackClass.getDeclaredMethod("a", float, bool, bool)),
             )
             val zoomAnimUtil = runCatching { type("com.oplus.camera.feature.zoom.ui.f") }.getOrNull()
-            // These builds share the verified start callback and per-frame capture contract.
+            // These versions use a separate hardware-ramp capability for the same animator.
             val appVersion = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull()
             val hardwareZoomMethod = when (presenter.name to appVersion) {
                 "fm.g0" to "7.006.317" -> "Q2"
                 "zl.c0" to "7.006.144" -> "P2"
                 else -> null
             }?.let { name ->
-                runCatching { presenter.getDeclaredMethod(name) }.getOrNull()?.takeIf { it.returnType == bool }
+                runCatching { presenter.getDeclaredMethod(name).apply { isAccessible = true } }
+                    .getOrNull()?.takeIf { it.returnType == bool }
             }
-            val stockStartCallback = runCatching { type("com.oplus.camera.feature.zoom.ui.f\$a") }.getOrNull()
-            val stockStart = runCatching {
-                stockStartCallback?.getDeclaredMethod("onAnimationStart", Animator::class.java)
-            }.getOrNull()?.takeIf { it.returnType == Void.TYPE }
-            val stockStartOwner = runCatching {
-                stockStartCallback?.getDeclaredField("a")?.apply { isAccessible = true }
-            }.getOrNull()?.takeIf { it.type == zoomAnimUtil }
             val tapFlag = runCatching { ui.getDeclaredField("R0").apply { isAccessible = true } }
                 .getOrNull()?.takeIf { it.type == bool }
             val zoomAnimMethod = zoomAnimUtil?.let { cls ->
@@ -476,45 +472,14 @@ internal object CameraVideoZoom {
                 })
                 if (zoomAnimMethod != null && zoomAnimValueField != null && zoomAnimCallbackField != null &&
                     uiOnCallback != null) {
-                    if (hardwareZoomMethod != null && stockStart != null && stockStartOwner != null) {
-                        hook(hardwareZoomMethod, object : XC_MethodHook() {
-                            override fun beforeHookedMethod(param: MethodHookParam) {
-                                if (stockStartHost.get() === param.thisObject) param.result = false
-                            }
-                        })
-                        hook(stockStart, object : XC_MethodHook() {
-                            override fun beforeHookedMethod(param: MethodHookParam) {
-                                if (Looper.myLooper() != Looper.getMainLooper()) return
-                                val run = stockPhotoRun ?: return
-                                if (run.animator.get() !== param.args[0] ||
-                                    run.owner.get() !== stockStartOwner.get(param.thisObject)) return
-                                val host = run.host.get() ?: return
-                                param.setObjectExtra("cpiPhotoStartScope", true)
-                                param.setObjectExtra("cpiPreviousPhotoStartHost", stockStartHost.get())
-                                // The stock listener otherwise submits the final ratio before the first frame.
-                                stockStartHost.set(host)
-                            }
-
-                            override fun afterHookedMethod(param: MethodHookParam) {
-                                if (param.getObjectExtra("cpiPhotoStartScope") == true) {
-                                    stockStartHost.set(param.getObjectExtra("cpiPreviousPhotoStartHost"))
-                                }
-                            }
-                        })
-                        hook(sources.getValue(Input.STEP_ANIM).single(), object : XC_MethodHook() {
-                            override fun beforeHookedMethod(param: MethodHookParam) {
-                                if (Looper.myLooper() != Looper.getMainLooper()) return
-                                val run = stockPhotoRun ?: return
-                                if (run.callback.get() === param.thisObject &&
-                                    param.args[1] == false && param.args[2] == false) {
-                                    // Use the stock capture-submit branch for the confirmed animator's samples.
-                                    param.args[2] = true
-                                }
-                            }
-                        })
+                    if (hardwareZoomMethod != null) {
                         stockZoomUtilOnUi = zoomAnimOnUi
                         stockZoomMethod = zoomAnimMethod
-                        stockZoomHost = ::resolveZoomAnimHost
+                        stockSoftwareZoomHost = { owner ->
+                            runCatching {
+                                resolveZoomAnimHost(owner)?.takeIf { hardwareZoomMethod.invoke(it) == false }
+                            }.getOrNull()
+                        }
                         stockTapFlag = tapFlag
                     }
                     hook(ValueAnimator::class.java.getDeclaredMethod("setFloatValues", FloatArray::class.java),
@@ -537,12 +502,12 @@ internal object CameraVideoZoom {
                             call.starting = true
                             param.setObjectExtra("cpiStockZoomStart", call)
 
+                            if (!call.applyPhotoCurve) return
                             val start = call.start
                             val target = call.target
                             if (call.animator !== animator || !start.isFinite() || !target.isFinite() ||
                                 start <= 0f || target <= 0f || abs(target - start) < 0.001f ||
                                 !ValueAnimator.areAnimatorsEnabled()) return
-                            check(hardwareZoomMethod != null && stockStart != null && stockStartOwner != null)
                             val mode = PhotoInterpolatorMode.LogRatio(start.toDouble(), target.toDouble())
                             val applied = nativeAnimator.applyBeforeStart(
                                 handleFor(animator), call.host, start.toDouble(), target.toDouble(), mode,
@@ -576,15 +541,19 @@ internal object CameraVideoZoom {
                             if (failed || (!config.photoAnim && !config.lensCrop && move == null)) return
                             runCatching {
                                 val host = resolveZoomAnimHost(param.thisObject) ?: return@runCatching
-                                val callback = zoomAnimCallbackField.get(param.thisObject) ?: return@runCatching
                                 val target = param.args[0] as Float
                                 val start = param.args[1] as Float
                                 if (!target.isFinite() || !start.isFinite() || target <= 0f || start <= 0f ||
                                     abs(target - start) < 0.001f) return@runCatching
                                 val canAnimate = allowedForVideoMode(host)
                                 val routed = directLensTap.get()?.takeIf { it.host === host }
-                                if (routed != null || config.photoAnim && canAnimate && stockZoomHost != null) {
-                                    stockZoomCall.set(StockZoomCall(param.thisObject, host, callback, routed))
+                                if (routed != null || config.photoAnim && canAnimate && hardwareZoomMethod != null) {
+                                    // Hardware ramps submit one target by design. Retiming those callbacks would
+                                    // either leave the capture unaffected or trigger a new capture action per frame.
+                                    val usePhotoCurve = runCatching {
+                                        config.photoAnim && canAnimate && hardwareZoomMethod?.invoke(host) == false
+                                    }.getOrDefault(false)
+                                    stockZoomCall.set(StockZoomCall(param.thisObject, host, routed, usePhotoCurve))
                                 }
                                 if (move?.presenter?.get() === host) {
                                     clear()
@@ -609,20 +578,22 @@ internal object CameraVideoZoom {
                         }
                     })
                 }
-                fun cancel(host: Any, duringSessionChange: Boolean = false) {
+                fun cancel(host: Any, configuredSession: Boolean = false) {
                     val movement = move?.takeIf { it.presenter.get() === host }
                     val crop = cropSession?.takeIf { it.presenter.get() === host }
+                    val photo = stockPhotoRun?.takeIf { it.host.get() === host }
                     val work = Runnable {
-                        val photo = stockPhotoRun?.takeIf { it.host.get() === host }
-                        // A session event can be part of a lens handover during an ongoing clip.
-                        val recordingHandover = duringSessionChange && runCatching {
+                        // A new session can be part of a lens handover during an ongoing clip.
+                        val recordingHandover = configuredSession && runCatching {
                             checks[0].invoke(host) == true && checks[2].invoke(host) == true &&
                                 checks[3].invoke(host) == false && checks[6].invoke(host) == false
                         }.getOrDefault(false)
                         if (!recordingHandover) {
                             if (crop != null && cropSession === crop) cropSession = null
-                            photo?.animator?.get()?.cancel()
-                            restoreStockZoom(host)
+                            if (photo != null && stockPhotoRun === photo) {
+                                photo.animator.get()?.cancel()
+                                if (stockPhotoRun === photo) restoreStockZoom(host)
+                            }
                         }
                         if (movement != null && move === movement) {
                             clear()
@@ -637,7 +608,7 @@ internal object CameraVideoZoom {
                 hook(session, object : XC_MethodHook() {
                     override fun beforeHookedMethod(param: MethodHookParam) {
                         val stage = runCatching { sessionStage.getInt(param.args[0]) }.getOrNull()
-                        if (stage == 1 || stage == 5) cancel(param.thisObject, duringSessionChange = true)
+                        if (stage == 1 || stage == 5) cancel(param.thisObject, configuredSession = stage == 1)
                     }
                 })
             } catch (failure: Throwable) {
@@ -660,23 +631,24 @@ internal object CameraVideoZoom {
                 }
                 return
             }
-            if (param.args[2] != true) return
-            val settings = config
-            val running = move?.takeIf { it.presenter.get() === host }
             val target = param.args[0] as Float
+            val final = param.args[1] as Float
+            val end = if (final > 0f) final else target
             val existingPhoto = stockPhotoRun?.takeIf { it.host.get() === host }
-            if (existingPhoto != null && source != null) {
+            if (existingPhoto != null && (source?.gesture == true || source == Input.STEP_TAP && param.args[2] == true)) {
                 val existingAnimator = existingPhoto.animator.get()
                 // The in-flight stock animation already owns this destination.
                 if (source == Input.STEP_TAP && existingAnimator?.isStarted == true &&
-                    abs(target - existingPhoto.target) < 0.001f &&
-                    abs((param.args[1] as Float) - target) < 0.001f) {
+                    abs(target - existingPhoto.target) < 0.001f && abs(end - target) < 0.001f) {
                     param.result = null
                     return
                 }
-                // Cancel before the stock preparation sends the new hardware zoom target.
+                // Cancel before preparing the next camera zoom target.
                 existingAnimator?.cancel()
             }
+            if (param.args[2] != true) return
+            val settings = config
+            val running = move?.takeIf { it.presenter.get() === host }
             val trackCrop = settings.lensCrop && source == Input.STEP_TAP
             val wantsPhoto = settings.photoAnim && source == Input.STEP_TAP
             val canUseVideoMode = (trackCrop || wantsPhoto || settings.diagnostics && source != null) &&
@@ -699,7 +671,6 @@ internal object CameraVideoZoom {
             }
 
             val current = running?.lastCommand ?: currentRatio.getFloat(zoomState.get(host))
-            val final = param.args[1] as Float
             val controls = zoomUi.get(host) ?: return
             val rawMin = recordMin.getFloat(controls)
             val rawMax = recordMax.getFloat(controls)
@@ -717,7 +688,6 @@ internal object CameraVideoZoom {
             }
 
             val region = region(host, current)
-            val end = if (final > 0f) final else target
             val endOnSameLens = end == target || staysOnLens(host, current, end, region)
             val sameLens = endOnSameLens && staysOnLens(host, current, target, region)
             val destination = if (endOnSameLens) target else end
@@ -892,7 +862,7 @@ internal object CameraVideoZoom {
             val animatorOwner = field.get(controls) ?: return false
             val flag = stockTapFlag ?: return false
             if (directLensTap.get() != null || stockZoomCall.get() != null ||
-                !ValueAnimator.areAnimatorsEnabled() || stockZoomHost?.invoke(animatorOwner) !== host) return false
+                !ValueAnimator.areAnimatorsEnabled() || stockSoftwareZoomHost?.invoke(animatorOwner) !== host) return false
             val tap = DirectLensTap(host)
             val originalFlag = flag.getBoolean(controls)
             directLensTap.set(tap)
@@ -900,7 +870,7 @@ internal object CameraVideoZoom {
                 runCatching { method.invoke(animatorOwner, target, start, true, true) }
             } finally {
                 directLensTap.remove()
-                if (!tap.started && !tap.submitted) flag.setBoolean(controls, originalFlag)
+                flag.setBoolean(controls, originalFlag)
             }
             return tap.started || tap.submitted
         }
