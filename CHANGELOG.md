@@ -1,8 +1,13 @@
-# CPI Kostubet Edition 0.3.11
+# CPI Kostubet Edition 0.3.12
 
 [Русский](#русский) · [English](#english)
 
 ## Русский
+
+### Сборка 513
+
+- Возвращена кривая зума из фоторежима при смене объективов во время записи. В конце перехода масштаб замедляется до целевой кратности.
+- Локальная release-сборка проверяет сертификат OFlow перед упаковкой APK.
 
 ### Сборка 512
 
@@ -567,6 +572,11 @@
 - Основная конфигурация разработки — **OnePlus 13, ColorOS 17**. Набор системных эффектов зависит от версии System UI и лаунчера. Стекло обеих шторок рассчитано на ColorOS 17. Для его работы включите **System UI** в области LSPosed, а для стекла иконок выберите **Flux** в ColorOS. [Инструкция по установке](https://github.com/Kostubet/CPI-Kostubet-Edition/blob/main/INSTALL.md#русский)
 
 ## English
+
+### Build 513
+
+- Restored the Photo-mode zoom curve for lens switches during video recording, including the slowdown into the target zoom.
+- Local release builds check the OFlow certificate before packaging the APK.
 
 ### Build 512
 

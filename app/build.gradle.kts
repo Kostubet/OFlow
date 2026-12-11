@@ -1,4 +1,7 @@
 import java.net.URI
+import java.security.KeyStore
+import java.security.MessageDigest
+import java.util.HexFormat
 
 plugins {
     id("com.android.application")
@@ -25,6 +28,18 @@ if (communityUrl.isNotEmpty()) {
     }
 }
 
+// The local path file contains only a path to the established OFlow keystore.
+val configuredOFlowStore = providers.gradleProperty("OFLOW_SIGNING_STORE_FILE").orElse(
+    providers.fileContents(rootProject.layout.projectDirectory.file("oflow-signing.path")).asText,
+)
+val oFlowStore = configuredOFlowStore.map { rootProject.file(it.trim()) }.getOrElse(file("debug.keystore"))
+val oFlowStorePassword = "android"
+val oFlowKeyAlias = "androiddebugkey"
+val expectedOFlowCertificate = "b9eaafce8384fc75a005903b08d025f403ac582c7200d1f94cf45b4e7efadd21"
+// The existing Actions workflow re-signs its CI artifact before publication.
+val useCiPlaceholderSigning = providers.environmentVariable("GITHUB_ACTIONS").orNull == "true" &&
+    !configuredOFlowStore.isPresent && !oFlowStore.isFile
+
 android {
     namespace = "com.cosmod.launcherglass"
     compileSdk = 37
@@ -33,17 +48,17 @@ android {
         applicationId = "com.kostubet.cpi"
         minSdk = 31
         targetSdk = 35
-        versionCode = 512
+        versionCode = 513
         buildConfigField("String", "CPI_COMMUNITY_URL", "\"$communityUrl\"")
         buildConfigField("String", "CPI_COMMUNITY_KEY", "\"$communityKey\"")
-        versionName = "0.3.11"
+        versionName = "0.3.12"
     }
 
     signingConfigs {
-        if (file("debug.keystore").isFile) create("release") {
-            storeFile = file("debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
+        create("release") {
+            storeFile = oFlowStore
+            storePassword = oFlowStorePassword
+            keyAlias = oFlowKeyAlias
             keyPassword = "android"
         }
     }
@@ -51,7 +66,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (useCiPlaceholderSigning) "debug" else "release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -59,7 +74,7 @@ android {
         }
         debug {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (oFlowStore.isFile) "release" else "debug")
         }
     }
 
@@ -80,6 +95,24 @@ android {
     lint {
         abortOnError = true
         checkReleaseBuilds = true
+    }
+}
+
+if (!useCiPlaceholderSigning) {
+    tasks.matching { it.name == "validateSigningRelease" }.configureEach {
+        doFirst {
+            check(oFlowStore.isFile) {
+                "OFlow signing keystore missing. Set the path in oflow-signing.path or OFLOW_SIGNING_STORE_FILE."
+            }
+            val keyStore = KeyStore.getInstance(oFlowStore, oFlowStorePassword.toCharArray())
+            val certificate = checkNotNull(keyStore.getCertificate(oFlowKeyAlias)) {
+                "The configured keystore does not contain the OFlow signing alias."
+            }
+            val digest = MessageDigest.getInstance("SHA-256").digest(certificate.encoded)
+            check(HexFormat.of().formatHex(digest) == expectedOFlowCertificate) {
+                "The configured keystore does not match the OFlow signing certificate."
+            }
+        }
     }
 }
 

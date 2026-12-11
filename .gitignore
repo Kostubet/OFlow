@@ -19,3 +19,4 @@ Thumbs.db
 *.log
 /reference/
 __pycache__/
+/oflow-signing.path
