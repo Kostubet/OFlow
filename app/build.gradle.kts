@@ -48,10 +48,10 @@ android {
         applicationId = "com.kostubet.cpi"
         minSdk = 31
         targetSdk = 35
-        versionCode = 513
+        versionCode = 514
         buildConfigField("String", "CPI_COMMUNITY_URL", "\"$communityUrl\"")
         buildConfigField("String", "CPI_COMMUNITY_KEY", "\"$communityKey\"")
-        versionName = "0.3.12"
+        versionName = "0.3.13"
     }
 
     signingConfigs {

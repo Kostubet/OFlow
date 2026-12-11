@@ -1,8 +1,13 @@
-# CPI Kostubet Edition 0.3.12
+# OFlow 0.3.13
 
 [Русский](#русский) · [English](#english)
 
 ## Русский
+
+### Сборка 514
+
+- Переходы между 0,6×, 1× и 3× в видео используют кривую фоторежима с замедлением к концу. Штатный обработчик камеры получает промежуточные значения зума во время анимации.
+- Кнопка перезапуска камеры перенесена в правый верхний угол настроек камеры и оформлена как кнопка «Назад».
 
 ### Сборка 513
 
@@ -572,6 +577,11 @@
 - Основная конфигурация разработки — **OnePlus 13, ColorOS 17**. Набор системных эффектов зависит от версии System UI и лаунчера. Стекло обеих шторок рассчитано на ColorOS 17. Для его работы включите **System UI** в области LSPosed, а для стекла иконок выберите **Flux** в ColorOS. [Инструкция по установке](https://github.com/Kostubet/CPI-Kostubet-Edition/blob/main/INSTALL.md#русский)
 
 ## English
+
+### Build 514
+
+- Video transitions between 0.6×, 1×, and 3× use the Photo-mode curve and ease into the target. The stock camera handler receives intermediate zoom ratios during the animation.
+- The restart camera button moved to the upper-right corner of camera settings and uses the same material as the Back button.
 
 ### Build 513
 

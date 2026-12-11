@@ -217,12 +217,7 @@ internal class ModuleActions(
             kind = ConfirmKind.RESTART_SYSTEM_UI,
             positiveLabel = activity.getString(R.string.ui_restart_systemui_action),
         )
-        "Перезапустить камеру", "Restart camera" -> DialogModel(
-            title = activity.getString(R.string.ui_restart_camera),
-            summary = activity.getString(R.string.ui_restart_camera_confirm),
-            kind = ConfirmKind.RESTART_CAMERA,
-            positiveLabel = activity.getString(R.string.ui_restart_systemui_action),
-        )
+        "Перезапустить камеру", "Restart camera" -> cameraRestartDialog()
         else -> DialogModel(
             title = activity.getString(R.string.ui_soft_restart),
             summary = activity.getString(R.string.ui_soft_restart_confirm),
@@ -230,6 +225,13 @@ internal class ModuleActions(
             positiveLabel = activity.getString(R.string.ui_restart_systemui_action),
         )
     }
+
+    fun cameraRestartDialog() = DialogModel(
+        title = activity.getString(R.string.ui_restart_camera),
+        summary = activity.getString(R.string.ui_restart_camera_confirm),
+        kind = ConfirmKind.RESTART_CAMERA,
+        positiveLabel = activity.getString(R.string.ui_restart_systemui_action),
+    )
 
     fun handleRowAction(row: Setting, showDialog: (DialogModel) -> Unit) {
         when (row.id) {
@@ -261,16 +263,7 @@ internal class ModuleActions(
                     positiveLabel = activity.getString(R.string.ui_restart_systemui_action),
                 ),
             )
-            "camera-restart",
-            "restarts-camera",
-            -> showDialog(
-                DialogModel(
-                    title = activity.getString(R.string.ui_restart_camera),
-                    summary = activity.getString(R.string.ui_restart_camera_confirm),
-                    kind = ConfirmKind.RESTART_CAMERA,
-                    positiveLabel = activity.getString(R.string.ui_restart_systemui_action),
-                ),
-            )
+            "restarts-camera" -> showDialog(cameraRestartDialog())
             "restarts-ui_soft_restart" -> showDialog(
                 DialogModel(
                     title = activity.getString(R.string.ui_soft_restart),

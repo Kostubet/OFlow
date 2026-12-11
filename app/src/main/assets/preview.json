@@ -5269,11 +5269,6 @@
             "id": "camera-camera_zoom_refresh",
             "kind": "button",
             "label": "Обновить диагностику"
-          },
-          {
-            "id": "camera-restart",
-            "kind": "button",
-            "label": "Перезапустить камеру"
           }
         ]
       },

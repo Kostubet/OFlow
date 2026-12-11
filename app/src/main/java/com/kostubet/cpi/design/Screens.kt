@@ -281,11 +281,15 @@ internal fun DetailPage(
         topBarStyle = iconDetailBarStyle(tabs, if (refreshed) CouiTopBarStyle.Refreshed else CouiTopBarStyle.Large),
         wide = isWideWindow(),
         actions = {
-            if (page.id == "community") {
-                ModuleToolbarButton(
+            when (page.id) {
+                "community" -> ModuleToolbarButton(
                     icon = COUIIcons.Contacts,
                     label = stringResource(R.string.community_account),
                 ) { open("account") }
+                "camera" -> ModuleToolbarButton(
+                    icon = ModuleGlyphs.restart,
+                    label = stringResource(R.string.ui_restart_camera),
+                ) { pending = actions.cameraRestartDialog() }
             }
         },
         topBarBottomContent = {
