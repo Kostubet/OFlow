@@ -146,7 +146,10 @@ internal object RecordedVideoEncoder {
                 audioBuffer.clear()
                 val count = audio.readSampleData(audioBuffer, 0)
                 check(count > 0 && count <= audioBuffer.capacity())
-                audioInfo.set(0, count, audio.sampleTime, audio.sampleFlags)
+                val sampleFlags = audio.sampleFlags
+                check(sampleFlags and (MediaExtractor.SAMPLE_FLAG_ENCRYPTED or MediaExtractor.SAMPLE_FLAG_PARTIAL_FRAME) == 0)
+                val flags = if (sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
+                audioInfo.set(0, count, audio.sampleTime, flags)
                 muxer.writeSampleData(audioTrack, audioBuffer, audioInfo)
                 audio.advance()
             }
