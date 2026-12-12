@@ -12,12 +12,14 @@ internal object FlexibleGridSettings {
     const val HAPTICS = "flexible_grid_haptics"
     const val RESET_GENERATION = "flexible_grid_reset_generation"
     const val PLAYER_LAYOUT = "flexible_grid_player_layout"
+    const val PLAYER_SEEK = "flexible_grid_player_seek"
 
     enum class PlayerLayout { STOCK, COVER, CENTERED }
 
     fun playerLayout(value: Int) = PlayerLayout.entries.getOrElse(value) { PlayerLayout.STOCK }
 
-    val booleans = listOf(RESIZE, SPLIT_SLIDERS, ANIMATE, BLUR, HAPTICS).associateWith { false }
+    val booleans = listOf(RESIZE, SPLIT_SLIDERS, ANIMATE, BLUR, HAPTICS).associateWith { false } +
+        (PLAYER_SEEK to true)
     val integers = mapOf(BLUR_STRENGTH to 50, PLAYER_LAYOUT to PlayerLayout.STOCK.ordinal)
 
     fun copy(prefs: SharedPreferences, bundle: Bundle) {

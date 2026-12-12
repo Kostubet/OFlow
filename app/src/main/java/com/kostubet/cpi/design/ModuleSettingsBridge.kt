@@ -306,7 +306,7 @@ internal object ModuleSettingBindings {
         bool("flex-grid-flexible_grid_haptics", FlexibleGridSettings.HAPTICS)
         slider("flex-grid-flexible_grid_blur_strength", FlexibleGridSettings.BLUR_STRENGTH, 0, 100, "%")
         choice("flex-grid-flexible_grid_player_layout", FlexibleGridSettings.PLAYER_LAYOUT)
-        bool("flex-grid-flexible_grid_player_seek", "flexible_grid_player_seek")
+        bool("flex-grid-flexible_grid_player_seek", FlexibleGridSettings.PLAYER_SEEK)
 
         // Icons
         bool("icons-3-0", SettingsProvider.KEY_BLUR_ENABLED, alsoEnableOnTrue = listOf(FeatureSections.key("ICONS")))
@@ -577,8 +577,6 @@ internal object ModuleSettingBindings {
             slider("$prefix-soft_glass_response", surface.key(SoftGlassSettings.Parameter.RESPONSE), 0, SoftGlassSettings.Parameter.RESPONSE.range.last, "%")
             slider("$prefix-soft_glass_width", surface.key(SoftGlassSettings.Parameter.WIDTH), 0, SoftGlassSettings.Parameter.WIDTH.range.last, "%")
             m["$prefix-shade_glass_mode"] = PrefBinding.ShadeComponentMode(panel)
-            intBool("$prefix-shade_glass_live", panel.key(ShadeGlassSettings.Parameter.LIVE), 1, 0)
-            intBool("$prefix-shade_glass_economy", panel.key(ShadeGlassSettings.Parameter.ECONOMY), 1, 0)
             bool("$prefix-shade_glass_120fps", panel.highRefresh)
             intBool("$prefix-shade_glass_auto_theme", panel.key(ShadeGlassSettings.Parameter.AUTO_THEME), 1, 0)
             slider("$prefix-shade_glass_outer_shadow", panel.key(ShadeGlassSettings.Parameter.OUTER_SHADOW), 0, 100, "%")
@@ -694,7 +692,6 @@ internal object ModuleSettingBindings {
         // Performance
         choice("performance-2-0", "performance_profile")
         bool("performance-2-2", "performance_light_drawer")
-        slider("performance-2-1", "performance_resolution", 25, 100, "%")
         bool("performance-ui_transition_live_glass", "performance_live_transition_glass")
         bool("performance-ui_ltpo_idle", "performance_ltpo_idle")
         bool("performance-ui_165hz_pacing", "performance_high_refresh_pacing")

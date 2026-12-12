@@ -2,6 +2,7 @@ package com.kostubet.cpi.design
 
 import com.cosmod.launcherglass.ui.DesktopAppearance
 import com.cosmod.launcherglass.ui.FeatureSections
+import com.cosmod.launcherglass.ui.FlexibleGridSettings
 import com.cosmod.launcherglass.ui.SettingsProvider
 import com.cosmod.launcherglass.ui.SettingsDefaults
 import com.cosmod.launcherglass.ui.SettingsTransfer
@@ -91,9 +92,10 @@ class ModuleBindingsCoverageTest {
         assertEquals(FeatureSections.key("LOCKSCREEN"), ModuleSettingBindings.get("lock-3-0")?.prefKey)
         assertEquals(FeatureSections.key("VOLUME"), ModuleSettingBindings.get("volume-3-0")?.prefKey)
         assertEquals("volume_glass_enabled", ModuleSettingBindings.get("volume-ui_volume_glass")?.prefKey)
+        assertEquals(FlexibleGridSettings.PLAYER_SEEK, ModuleSettingBindings.get("flex-grid-flexible_grid_player_seek")?.prefKey)
+        assertEquals(true, SettingsDefaults.portable()[FlexibleGridSettings.PLAYER_SEEK])
         assertEquals(SettingsProvider.KEY_DRAWER_BLUR_ENABLED, ModuleSettingBindings.get("icons-ui_drawer_blur")?.prefKey)
         assertEquals("large_folder_glass_own", ModuleSettingBindings.get("folders-ui_large_folder_glass")?.prefKey)
-        assertEquals("performance_resolution", ModuleSettingBindings.get("performance-2-1")?.prefKey)
         assertEquals(SettingsProvider.KEY_GLYPH_STROKE, ModuleSettingBindings.get("light-ui_logo_outline")?.prefKey)
         assertEquals("banner_glass_enabled", ModuleSettingBindings.get("banners-3-0")?.prefKey)
         assertEquals("island_glass_enabled", ModuleSettingBindings.get("live-3-0")?.prefKey)

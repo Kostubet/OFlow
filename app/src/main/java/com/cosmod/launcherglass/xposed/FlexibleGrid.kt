@@ -40,11 +40,14 @@ internal object FlexibleGrid {
         val motion = Motion(prefs.getBoolean(Keys.ANIMATE),
             if (prefs.getBoolean(Keys.BLUR)) prefs.getInt(Keys.BLUR_STRENGTH).coerceIn(0, 100) else 0,
             prefs.getBoolean(Keys.HAPTICS))
+        val playerLayout = Keys.playerLayout(prefs.getInt(Keys.PLAYER_LAYOUT))
+        val playerSeek = prefs.getBoolean(Keys.PLAYER_SEEK, true)
         if (!initialized) {
             initialized = true
             if (requestedMode.enabled && android.os.Build.VERSION.SDK_INT >= 37) {
                 val host = Host(loader, requestedMode, motion).apply {
-                    playerLayout = Keys.playerLayout(prefs.getInt(Keys.PLAYER_LAYOUT))
+                    this.playerLayout = playerLayout
+                    this.playerSeek = playerSeek
                 }
                 val guard = startupGuard(context, host.mode)
                 val started = SystemClock.elapsedRealtime()
@@ -68,9 +71,9 @@ internal object FlexibleGrid {
         }
         live?.motion = motion
         live?.let { host ->
-            val layout = Keys.playerLayout(prefs.getInt(Keys.PLAYER_LAYOUT))
-            if (host.playerLayout != layout) {
-                host.playerLayout = layout
+            if (host.playerLayout != playerLayout || host.playerSeek != playerSeek) {
+                host.playerLayout = playerLayout
+                host.playerSeek = playerSeek
                 host.refreshPlayerLayout()
             }
         }
@@ -101,6 +104,7 @@ internal object FlexibleGrid {
         var creatingSplitSlider: () -> Boolean = { false }
         var projectedRight: (Any?) -> RightProjection? = { null }
         @Volatile var playerLayout = Keys.PlayerLayout.STOCK
+        @Volatile var playerSeek = true
         var refreshPlayerLayout: () -> Unit = {}
 
         fun avoidInlining(member: Member) {

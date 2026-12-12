@@ -4249,18 +4249,6 @@
             "selected": 0
           },
           {
-            "id": "shade-shade_glass_live",
-            "kind": "switchRow",
-            "label": "Update backdrop in real time",
-            "checked": false
-          },
-          {
-            "id": "shade-shade_glass_economy",
-            "kind": "switchRow",
-            "label": "Reduce capture rate and resolution",
-            "checked": false
-          },
-          {
             "id": "shade-shade_glass_120fps",
             "kind": "switchRow",
             "label": "Glass at up to 120 FPS",
@@ -4563,18 +4551,6 @@
               }
             ],
             "selected": 0
-          },
-          {
-            "id": "notifications-shade_glass_live",
-            "kind": "switchRow",
-            "label": "Update backdrop in real time",
-            "checked": false
-          },
-          {
-            "id": "notifications-shade_glass_economy",
-            "kind": "switchRow",
-            "label": "Reduce capture rate and resolution",
-            "checked": false
           },
           {
             "id": "notifications-shade_glass_120fps",
@@ -4912,13 +4888,6 @@
             "kind": "switchRow",
             "label": "Lightweight glass in the app drawer",
             "checked": false
-          },
-          {
-            "id": "performance-2-1",
-            "kind": "sliderRow",
-            "label": "Backdrop resolution",
-            "value": 60,
-            "end": "60%"
           }
         ]
       },
@@ -5521,7 +5490,8 @@
             "id": "flex-grid-flexible_grid_player_seek",
             "kind": "switchRow",
             "label": "Playback position",
-            "checked": false
+            "supporting": "Seek bar in the large player with left artwork or a centered title",
+            "checked": true
           }
         ]
       },

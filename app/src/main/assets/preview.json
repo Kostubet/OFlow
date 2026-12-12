@@ -4249,18 +4249,6 @@
             "selected": 0
           },
           {
-            "id": "shade-shade_glass_live",
-            "kind": "switchRow",
-            "label": "Обновлять фон в реальном времени",
-            "checked": false
-          },
-          {
-            "id": "shade-shade_glass_economy",
-            "kind": "switchRow",
-            "label": "Снизить частоту захвата и разрешение",
-            "checked": false
-          },
-          {
             "id": "shade-shade_glass_120fps",
             "kind": "switchRow",
             "label": "Стекло до 120 к/с",
@@ -4563,18 +4551,6 @@
               }
             ],
             "selected": 0
-          },
-          {
-            "id": "notifications-shade_glass_live",
-            "kind": "switchRow",
-            "label": "Обновлять фон в реальном времени",
-            "checked": false
-          },
-          {
-            "id": "notifications-shade_glass_economy",
-            "kind": "switchRow",
-            "label": "Снизить частоту захвата и разрешение",
-            "checked": false
           },
           {
             "id": "notifications-shade_glass_120fps",
@@ -4912,13 +4888,6 @@
             "kind": "switchRow",
             "label": "Облегчённое стекло в меню приложений",
             "checked": false
-          },
-          {
-            "id": "performance-2-1",
-            "kind": "sliderRow",
-            "label": "Разрешение фона",
-            "value": 60,
-            "end": "60%"
           }
         ]
       },
@@ -5521,7 +5490,8 @@
             "id": "flex-grid-flexible_grid_player_seek",
             "kind": "switchRow",
             "label": "Позиция воспроизведения",
-            "checked": false
+            "supporting": "Полоса перемотки в большом плеере с обложкой слева или названием по центру",
+            "checked": true
           }
         ]
       },

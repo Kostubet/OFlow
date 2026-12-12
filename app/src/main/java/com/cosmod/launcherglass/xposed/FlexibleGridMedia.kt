@@ -181,7 +181,10 @@ internal object FlexibleGridMedia {
                 val old = if (alpha == 255) lightAlpha.remove(lighting) else lightAlpha.put(lighting, alpha)
                 if ((old ?: 255) != alpha) lighting.invalidateSelf()
             }
-            content.layout(view, width, height, host.playerLayout, editing.getBoolean(view), primaryColor.getInt(view), resize)
+            content.layout(
+                view, width, height, host.playerLayout, editing.getBoolean(view),
+                primaryColor.getInt(view), host.playerSeek, resize,
+            )
         }
         val helper = host.edit("view.animation.deform.DragResizeHelper")
         val frameField = helper.getDeclaredField("cellHostView").apply { isAccessible = true }
@@ -374,7 +377,7 @@ internal object FlexibleGridMedia {
         fun centeredArtworkShown() = extraArtwork.get()?.visibility == View.VISIBLE
 
         fun layout(root: View, width: Int, height: Int, style: PlayerLayout, editing: Boolean, trackColor: Int,
-            resize: ResizeLayout?,
+            showProgress: Boolean, resize: ResizeLayout?,
         ) {
             if (width <= 0 || height <= 0) return
             val container = panel.get() as? ViewGroup ?: return
@@ -489,7 +492,7 @@ internal object FlexibleGridMedia {
                 place(it, x(width - expandedInset - appSize, appSize), expandedInset, appSize, appSize)
             }
             val styleSeekBar = seekStyle
-            val rail = extraProgress.get() ?: if (expansion > 0f && canCreateProgress && styleSeekBar != null) {
+            val rail = extraProgress.get() ?: if (showProgress && expansion > 0f && canCreateProgress && styleSeekBar != null) {
                 runCatching { PlaybackProgress(root.context, styleSeekBar) }.onFailure { error ->
                     canCreateProgress = false
                     GlassLogger.limited(FlexibleGrid.TAG, "player_seek") { "Native media seek bar: $error" }
@@ -502,10 +505,10 @@ internal object FlexibleGridMedia {
                 }
             } else null
             rail?.let {
-                val show = expansion > 0f && controller != null
+                val show = showProgress && expansion > 0f && controller != null
                 it.setShown(show)
                 it.alpha = expansion
-                it.setSeekingAllowed(!editing && expansion >= .98f)
+                it.setSeekingAllowed(show && !editing && expansion >= .98f)
                 it.setPlayerVisible(visible || launching)
                 it.tint((title.get() as? TextView)?.currentTextColor ?: Color.WHITE, trackColor)
                 place(it, expandedInset, scrubY, width - expandedInset * 2, scrubHeight)
