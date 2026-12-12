@@ -4,6 +4,10 @@
 
 ## Русский
 
+### Сборка 519
+
+- Исправлен уменьшенный дубль контура жидкого стекла при открытии панели громкости.
+
 ### Исправления после аудита
 
 - Исправлена отрисовка стекла клавиш PIN поверх штатной клавиатуры на ColorOS 16 и 17.
@@ -585,6 +589,10 @@
 - Основная конфигурация разработки — **OnePlus 13, ColorOS 17**. Набор системных эффектов зависит от версии System UI и лаунчера. Стекло обеих шторок рассчитано на ColorOS 17. Для его работы включите **System UI** в области LSPosed, а для стекла иконок выберите **Flux** в ColorOS. [Инструкция по установке](https://github.com/Kostubet/CPI-Kostubet-Edition/blob/main/INSTALL.md#русский)
 
 ## English
+
+### Build 519
+
+- Fixed a smaller duplicate liquid glass outline when the volume panel opens.
 
 ### Audit fixes
 

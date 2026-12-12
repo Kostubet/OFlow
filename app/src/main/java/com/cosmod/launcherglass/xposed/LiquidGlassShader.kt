@@ -42,7 +42,12 @@ internal class LiquidGlassShader private constructor(private val shader:RuntimeS
     }
     /** Lens over a RenderEffect input of [wrapperW]x[wrapperH] whose plate starts at [margin]. */
     fun updateLifted(mask:Shader,width:Int,height:Int,margin:Float,wrapperW:Int,wrapperH:Int,filter:ColorMatrixColorFilter?,rounding:Float,style:GlassStyle,contourRadii:FloatArray?=null):RuntimeShader {
-        if(previousMask!==mask){shader.setInputShader("mask",mask);previousMask=mask}
+        // A RuntimeShader input is captured with its current uniforms when bound.
+        // Rebind it when a new RenderEffect uses updated contour dimensions.
+        if (previousMask !== mask || mask is RuntimeShader) {
+            shader.setInputShader("mask", mask)
+            previousMask = mask
+        }
         if(previousStyle!=style || previousWidth!=width || previousHeight!=height || previousRounding!=rounding){
             geometry(width,height,rounding,style)
             previousStyle=style;previousWidth=width;previousHeight=height;previousRounding=rounding
