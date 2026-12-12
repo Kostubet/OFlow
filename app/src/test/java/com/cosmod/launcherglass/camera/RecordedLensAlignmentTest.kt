@@ -51,4 +51,15 @@ class RecordedLensAlignmentTest {
         val dark = RecordedLensAlignment.Frame(width, height, ByteArray(width * height))
         assertNull(RecordedLensAlignment.correction(smooth.take(4), List(4) { dark }))
     }
+
+    @Test fun estimatesAConfirmedCutWhenItsFirstFrameHasNoUsableFeatures() {
+        val before = (0..3).map { frame(it, 0) }
+        val unreadable = RecordedLensAlignment.Frame(width, height, ByteArray(width * height))
+        val after = listOf(unreadable) + (5..7).map { frame(it + 4, -3) }
+        val correction = RecordedLensAlignment.correction(before, after)
+        assertNotNull(correction)
+        checkNotNull(correction)
+        assertEquals(-4.0, correction.x, 1.0)
+        assertEquals(3.0, correction.y, 1.0)
+    }
 }

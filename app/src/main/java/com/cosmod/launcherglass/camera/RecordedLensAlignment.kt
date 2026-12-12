@@ -28,10 +28,14 @@ internal object RecordedLensAlignment {
         fun after(inner: Transform) =
             Transform(scale * inner.scale, scale * inner.x + x, scale * inner.y + y)
 
+        fun inverse() = Transform(1 / scale, -x / scale, -y / scale)
+
         companion object {
             val IDENTITY = Transform(1.0, 0.0, 0.0)
         }
     }
+
+    data class Seam(val delayFrames: Int, val warp: Transform)
 
     private data class Point(val x: Int, val y: Int, val patch: IntArray)
     private data class Match(val x: Double, val y: Double, val dx: Double, val dy: Double)
@@ -55,14 +59,33 @@ internal object RecordedLensAlignment {
      * The middle pair crosses a sensor change. The remaining pairs estimate the
      * scene motion, including the zoom, on each side of the change.
      */
-    fun correction(before: List<Frame>, after: List<Frame>): Transform? {
+    fun correction(before: List<Frame>, after: List<Frame>): Transform? =
+        correction(before, after, fit(before.lastOrNull(), after.firstOrNull()), allowBridge = true)
+
+    fun seam(before: List<Frame>, after: List<Frame>): Seam? {
+        val direct = fit(before.lastOrNull(), after.firstOrNull())
+        if (direct != null) {
+            return correction(before, after.take(4), direct, allowBridge = false)?.let { Seam(0, it) }
+        }
+        // The HAL may still be blending or refocusing around the first frame.
+        // Evaluate at most two subsequent frames inside this confirmed switch.
+        for (delay in 1..minOf(2, after.size - 3)) {
+            val pair = fit(after[delay - 1], after[delay]) ?: continue
+            val tail = after.subList(delay, minOf(after.size, delay + 4))
+            val head = (before.takeLast(3) + after.take(delay)).takeLast(4)
+            correction(head, tail, pair, allowBridge = false)?.let { return Seam(delay, it) }
+        }
+        return correction(before, after.take(4), null, allowBridge = true)?.let { Seam(0, it) }
+    }
+
+    private fun correction(
+        before: List<Frame>, after: List<Frame>, direct: Transform?, allowBridge: Boolean,
+    ): Transform? {
         if (before.size < 3 || after.size < 3) return null
         val first = before.last()
-        val second = after.first()
         val pre = before.zipWithNext(::fit).mapIndexedNotNull { i, warp -> warp?.let { Motion(i - before.lastIndex, it) } }
         val post = after.zipWithNext(::fit).mapIndexedNotNull { i, warp -> warp?.let { Motion(i + 1, it) } }
-        if (pre.size < 2 || post.size < 2) return null
-        val step = fit(first, second) ?: return null
+        if (pre.size + post.size < 4 || pre.isEmpty() || post.isEmpty()) return null
         val motion = pre + post
         fun trend(value: (Transform) -> Double): Pair<Double, Double> {
             val slopes = motion.flatMapIndexed { i, a ->
@@ -75,12 +98,9 @@ internal object RecordedLensAlignment {
         val (x, xTrend) = trend { it.x }
         val (y, yTrend) = trend { it.y }
         val expected = Transform(exp(logScale), x, y)
-        val correctionScale = expected.scale / step.scale
-        val result = Transform(
-            correctionScale,
-            expected.x - correctionScale * step.x,
-            expected.y - correctionScale * step.y,
-        )
+        fun predict(index: Int) = Transform(exp(logScale + zoomTrend * index), x + xTrend * index, y + yTrend * index)
+        val step = direct ?: (if (allowBridge) bridge(before, after, pre, post, ::predict) else null) ?: return null
+        val result = expected.after(step.inverse())
         val observedNoise = median(motion.map {
             val expectedX = x + xTrend * it.index
             val expectedY = y + yTrend * it.index
@@ -89,12 +109,53 @@ internal object RecordedLensAlignment {
                 abs(ln(it.warp.scale) - expectedLogScale) * first.height / 2
         })
         val jump = hypot(result.x, result.y) + abs(result.scale - 1.0) * first.height / 2
-        return result.takeIf {
-            jump >= max(.85, observedNoise * 1.9) &&
-                abs(it.scale - 1.0) <= .075 &&
-                it.crop(first.width, first.height) in 0.0..MAX_CROP &&
-                abs(it.x) <= .045 * first.width && abs(it.y) <= .045 * first.height
+        if (jump < max(.85, observedNoise * 1.9) || abs(result.scale - 1.0) > .16 ||
+            abs(result.x) > .075 * first.width || abs(result.y) > .075 * first.height) return null
+        return limitCrop(result, first.width, first.height)
+    }
+
+    private fun bridge(
+        before: List<Frame>, after: List<Frame>, pre: List<Motion>, post: List<Motion>,
+        predict: (Int) -> Transform,
+    ): Transform? {
+        val width = before.last().width
+        val height = before.last().height
+        fun steps(motion: List<Motion>, range: IntRange): Transform =
+            range.fold(Transform.IDENTITY) { warp, index ->
+                (motion.firstOrNull { it.index == index }?.warp ?: predict(index)).after(warp)
+            }
+        val hypotheses = ArrayList<Transform>(6)
+        // The sensor's first frame may be blurred or blended by the camera.
+        // Reconstruct the step at its timestamp from multiple longer matches.
+        for ((back, ahead) in listOf(1 to 1, 0 to 2, 2 to 0, 1 to 2, 2 to 1, 0 to 0)) {
+            // Reverse the lookup when useful so the narrower shot supplies features
+            // that are actually present in both frames.
+            val older = before[before.lastIndex - back]
+            val newer = after[ahead]
+            val expectedScale = predict(0).scale
+            val cross = if (expectedScale < 1) fit(older, newer, wideSearch = true)
+                else fit(newer, older, wideSearch = true)?.inverse()
+            if (cross == null) continue
+            val left = steps(pre, -back until 0)
+            val right = steps(post, 1..ahead)
+            val atSeam = right.inverse().after(cross).after(left.inverse())
+            hypotheses += atSeam
+            val group = hypotheses.filter {
+                abs(ln(it.scale / atSeam.scale)) <= .023 &&
+                    hypot(it.x - atSeam.x, it.y - atSeam.y) <= min(width, height) * .016
+            }
+            if (group.size >= 2) return Transform(
+                median(group.map { it.scale }), median(group.map { it.x }), median(group.map { it.y }),
+            )
         }
+        return null
+    }
+
+    private fun limitCrop(warp: Transform, width: Int, height: Int): Transform? {
+        val maxShift = max(abs(warp.x) * 2 / width, abs(warp.y) * 2 / height)
+        val required = 1 - warp.scale + maxShift
+        val factor = if (required <= 0) 1.0 else ((1 - 1 / MAX_CROP) / required).coerceAtMost(1.0)
+        return warp.at(factor).takeIf { factor >= .50 }
     }
 
     private fun median(values: List<Double>): Double {
@@ -107,13 +168,16 @@ internal object RecordedLensAlignment {
         return 1.0 - t * t * t * (10.0 + t * (-15.0 + t * 6.0))
     }
 
-    private fun fit(from: Frame, to: Frame): Transform? {
+    private fun fit(from: Frame?, to: Frame?): Transform? =
+        if (from != null && to != null) fit(from, to, wideSearch = false) else null
+
+    private fun fit(from: Frame, to: Frame, wideSearch: Boolean): Transform? {
         if (from.width != to.width || from.height != to.height) return null
         val points = points(from)
         val visited = IntArray(to.width * to.height)
         return fitPoints(points.mapIndexedNotNull { index, point -> track(point, from, to, visited, (index + 1) shl 8) },
             from.width, from.height)
-            ?: fitScene(points, from, to)
+            ?: fitScene(points, from, to, wideSearch)
     }
 
     private fun fitPoints(matches: List<Match>, width: Int, height: Int): Transform? {
@@ -163,7 +227,7 @@ internal object RecordedLensAlignment {
      * register the sampled scene as a whole, then require agreement in each
      * populated part of the image.
      */
-    private fun fitScene(points: List<Point>, from: Frame, to: Frame): Transform? {
+    private fun fitScene(points: List<Point>, from: Frame, to: Frame, wideSearch: Boolean): Transform? {
         if (points.size < 8) return null
         val cx = (from.width - 1) * .5
         val cy = (from.height - 1) * .5
@@ -180,13 +244,17 @@ internal object RecordedLensAlignment {
         }
         val cells = samples.groupBy { (if (it.x < 0) 0 else 1) + (if (it.y < 0) 0 else 2) }
             .values.filter { it.size >= 18 }
-        if (cells.size < 3) return null
+        val requiredCells = if (wideSearch) 2 else 3
+        if (cells.size < requiredCells || samples.maxOf { it.x } - samples.minOf { it.x } < from.width * .20 ||
+            samples.maxOf { it.y } - samples.minOf { it.y } < from.height * .18) return null
         val coarse = samples.filterIndexed { index, _ -> index % 9 % 2 == 0 }
         fun score(warp: Transform) = sceneScore(samples, target, to.width, to.height, cx, cy, warp)
-        val shift = (min(from.width, from.height) * .095).roundToInt()
+        val shift = (min(from.width, from.height) * if (wideSearch) .15 else .095).roundToInt()
+        val range = if (wideSearch) -9..9 else -7..7
+        val grid = if (wideSearch) 4 else 3
         val candidates = ArrayList<Search>()
         var best = Search(Transform.IDENTITY, -1.0)
-        for (z in -7..7) for (y in -shift..shift step 3) for (x in -shift..shift step 3) {
+        for (z in range) for (y in -shift..shift step grid) for (x in -shift..shift step grid) {
             val warp = Transform(1.0 + z * .035, x.toDouble(), y.toDouble())
             val current = Search(warp, sceneScore(coarse, target, to.width, to.height, cx, cy, warp, interpolate = false))
             candidates += current
@@ -210,8 +278,9 @@ internal object RecordedLensAlignment {
                 abs(it.warp.scale - warp.scale) > .05) it.score else -1.0
         }
         val ambiguity = alternative?.let { score(it.warp) } ?: -1.0
-        if (best.score < .87 || best.score - ambiguity < .035 ||
-            cells.any { sceneScore(it, target, to.width, to.height, cx, cy, warp) < .77 }) return null
+        val qualifiedCells = cells.count { sceneScore(it, target, to.width, to.height, cx, cy, warp) >= .77 }
+        if (best.score < .87 || best.score - ambiguity < .035 || qualifiedCells < requiredCells ||
+            (!wideSearch && qualifiedCells != cells.size)) return null
         return warp
     }
 

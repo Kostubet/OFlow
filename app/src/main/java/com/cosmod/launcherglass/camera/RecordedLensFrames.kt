@@ -15,7 +15,10 @@ import kotlin.math.roundToInt
 internal class RecordedLensFrames : Closeable {
     private val source = MediaExtractor()
     private var decoder: MediaCodec? = null
-    private var firstWindow = true
+    private var anchor = Long.MIN_VALUE
+    private var lastOutputUs = -1L
+    private var exhausted = false
+    private val cache = LinkedHashMap<Long, RecordedLensAlignment.Frame>()
     private var width = 0
     private var height = 0
 
@@ -35,39 +38,44 @@ internal class RecordedLensFrames : Closeable {
         codec.start()
     }
 
-    fun read(timestamps: List<Long>): List<RecordedLensAlignment.Frame>? {
+    fun read(timestamps: List<Long>, syncUs: Long): List<RecordedLensAlignment.Frame>? {
         val codec = checkNotNull(decoder)
-        if (!firstWindow) codec.flush()
-        firstWindow = false
-        source.seekTo(timestamps.first(), MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-        val wanted = timestamps.toHashSet()
-        val results = HashMap<Long, RecordedLensAlignment.Frame>()
-        var exhausted = false
+        if (anchor != syncUs || timestamps.any { it <= lastOutputUs && it !in cache }) {
+            if (anchor != Long.MIN_VALUE) codec.flush()
+            source.seekTo(syncUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            anchor = syncUs
+            lastOutputUs = -1L
+            exhausted = false
+            cache.clear()
+        }
+        val wanted = timestamps.filterNot(cache::containsKey).toHashSet()
         var lastProgress = SystemClock.elapsedRealtime()
         val info = MediaCodec.BufferInfo()
         while (wanted.isNotEmpty()) {
-            if (!exhausted) {
+            var queued = 0
+            while (!exhausted && queued < 4) {
                 val index = codec.dequeueInputBuffer(0)
-                if (index >= 0) {
-                    val buffer = checkNotNull(codec.getInputBuffer(index)).apply { clear() }
-                    val size = source.readSampleData(buffer, 0)
-                    if (size < 0) {
-                        codec.queueInputBuffer(index, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                        exhausted = true
-                    } else {
-                        codec.queueInputBuffer(index, 0, size, source.sampleTime, 0)
-                        source.advance()
-                    }
-                    lastProgress = SystemClock.elapsedRealtime()
+                if (index < 0) break
+                val buffer = checkNotNull(codec.getInputBuffer(index)).apply { clear() }
+                val size = source.readSampleData(buffer, 0)
+                if (size < 0) {
+                    codec.queueInputBuffer(index, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                    exhausted = true
+                } else {
+                    codec.queueInputBuffer(index, 0, size, source.sampleTime, 0)
+                    source.advance()
                 }
+                lastProgress = SystemClock.elapsedRealtime()
+                queued++
             }
-            val index = codec.dequeueOutputBuffer(info, 10_000)
+            val index = codec.dequeueOutputBuffer(info, 2_000)
             if (index >= 0) {
                 try {
                     val pts = info.presentationTimeUs
+                    if (info.size > 0) lastOutputUs = maxOf(pts, lastOutputUs)
                     if (info.size > 0 && wanted.remove(pts)) {
                         val image = codec.getOutputImage(index) ?: return null
-                        image.use { results[pts] = sample(it) ?: return null }
+                        image.use { cache[pts] = sample(it) ?: return null }
                     }
                 } finally {
                     codec.releaseOutputBuffer(index, false)
@@ -77,7 +85,9 @@ internal class RecordedLensFrames : Closeable {
             }
             if (SystemClock.elapsedRealtime() - lastProgress > 2_500) return null
         }
-        return timestamps.map { results[it] ?: return null }
+        val result = timestamps.map { cache[it] ?: return null }
+        while (cache.size > 16) cache.remove(cache.keys.first())
+        return result
     }
 
     private fun sample(image: Image): RecordedLensAlignment.Frame? {

@@ -16,6 +16,7 @@ import kotlin.math.roundToInt
 
 internal object RecordedLensProcessor {
     private const val WINDOW_FRAMES = 4
+    private const val SENSOR_SETTLE_FRAMES = 2
     private const val FADE_US = 180_000L
     private const val MAX_TIMESTAMP_ERROR_US = 1_500L
 
@@ -27,7 +28,7 @@ internal object RecordedLensProcessor {
     private data class Media(
         val source: RecordedVideoEncoder.Source,
         val pts: List<Long>,
-        val audio: Audio?,
+        val syncPts: List<Long>,
         val durationUs: Long,
     )
 
@@ -43,9 +44,10 @@ internal object RecordedLensProcessor {
         val source = input.source
         val corrections = RecordedLensFrames().use { frames ->
             frames.open(file, source)
-            analyse(frames, source, input.pts, mapped)
+            analyse(frames, input, mapped)
         }
         if (corrections.isEmpty() || stamp(file) != original) return skipped
+        val originalAudio = input.source.audioIndex?.let { readAudio(file, it) ?: return skipped }
         val location = MediaMetadataRetriever().use { retriever ->
             retriever.setDataSource(file.path)
             readLocation(retriever)
@@ -68,6 +70,8 @@ internal object RecordedLensProcessor {
             }
             val output = read(temporary) ?: return skipped
             if (!verified(input, output) || stamp(file) != original) return skipped
+            val outputAudio = output.source.audioIndex?.let { readAudio(temporary, it) ?: return skipped }
+            if (originalAudio != outputAudio) return skipped
             FileOutputStream(temporary, true).use { it.fd.sync() }
             if (stamp(file) != original) return skipped
             Os.rename(temporary.path, file.path)
@@ -86,7 +90,7 @@ internal object RecordedLensProcessor {
             input.source.rotation == output.source.rotation &&
             input.source.video.getString(MediaFormat.KEY_MIME) == output.source.video.getString(MediaFormat.KEY_MIME) &&
             input.source.audio?.getString(MediaFormat.KEY_MIME) == output.source.audio?.getString(MediaFormat.KEY_MIME) &&
-            input.audio == output.audio && input.pts.size == output.pts.size &&
+            input.pts.size == output.pts.size &&
             input.pts.indices.all { abs(input.pts[it] - output.pts[it]) <= MAX_TIMESTAMP_ERROR_US } &&
             abs(input.durationUs - output.durationUs) <= 1_000_000L / input.source.frameRate
 
@@ -124,40 +128,48 @@ internal object RecordedLensProcessor {
                 video.containsKey(MediaFormat.KEY_HDR_STATIC_INFO)) return null
             extractor.selectTrack(videoIndex)
             val pts = ArrayList<Long>()
+            val syncPts = ArrayList<Long>()
             while (extractor.sampleTime >= 0) {
                 if (extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_ENCRYPTED != 0) return null
                 pts += extractor.sampleTime
+                if (extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) syncPts += extractor.sampleTime
                 extractor.advance()
             }
             pts.sort()
-            if (pts.size < 2 * WINDOW_FRAMES || pts.first() < 0 ||
+            syncPts.sort()
+            if (syncPts.isEmpty() || pts.size < 2 * WINDOW_FRAMES || pts.first() < 0 ||
                 pts.zipWithNext().any { (a, b) -> b <= a }) return null
             val cadence = (1_000_000.0 * (pts.size - 1) / (pts.last() - pts.first())).roundToInt()
             if (cadence !in 24..60) return null
-            val audioSignature = if (audioIndex == null || audio == null) null else {
-                extractor.unselectTrack(videoIndex)
-                extractor.selectTrack(audioIndex)
-                extractor.seekTo(0, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-                val digest = MessageDigest.getInstance("SHA-256")
-                val positions = ArrayList<Long>()
-                val buffer = ByteBuffer.allocateDirect(
-                    max(64 * 1024, audio.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 64 * 1024)),
-                )
-                while (extractor.sampleTime >= 0) {
-                    buffer.clear()
-                    val size = extractor.readSampleData(buffer, 0)
-                    if (size <= 0 || size > buffer.capacity() ||
-                        extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_ENCRYPTED != 0) return null
-                    buffer.position(0).limit(size)
-                    digest.update(buffer)
-                    positions += extractor.sampleTime
-                    extractor.advance()
-                }
-                if (positions.isEmpty()) return null
-                Audio(positions, digest.digest().toList())
-            }
             val source = RecordedVideoEncoder.Source(videoIndex, audioIndex, video, audio, width, height, rotation, cadence)
-            return Media(source, pts, audioSignature, video.getLong(MediaFormat.KEY_DURATION))
+            return Media(source, pts, syncPts, video.getLong(MediaFormat.KEY_DURATION))
+        } finally {
+            extractor.release()
+        }
+    }
+
+    private fun readAudio(file: File, track: Int): Audio? {
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(file.path)
+            extractor.selectTrack(track)
+            val format = extractor.getTrackFormat(track)
+            val digest = MessageDigest.getInstance("SHA-256")
+            val positions = ArrayList<Long>()
+            val buffer = ByteBuffer.allocateDirect(
+                max(64 * 1024, format.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 64 * 1024)),
+            )
+            while (extractor.sampleTime >= 0) {
+                buffer.clear()
+                val size = extractor.readSampleData(buffer, 0)
+                if (size <= 0 || size > buffer.capacity() ||
+                    extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_ENCRYPTED != 0) return null
+                buffer.position(0).limit(size)
+                digest.update(buffer)
+                positions += extractor.sampleTime
+                extractor.advance()
+            }
+            return if (positions.isEmpty()) null else Audio(positions, digest.digest().toList())
         } finally {
             extractor.release()
         }
@@ -165,10 +177,11 @@ internal object RecordedLensProcessor {
 
     private fun analyse(
         reader: RecordedLensFrames,
-        source: RecordedVideoEncoder.Source,
-        pts: List<Long>,
+        media: Media,
         seams: List<Long>,
     ): List<Correction> = buildList {
+        val pts = media.pts
+        val source = media.source
         val indices = seams.mapNotNull { seam ->
             val search = pts.binarySearch(seam)
             val index = if (search >= 0) search else {
@@ -180,18 +193,21 @@ internal object RecordedLensProcessor {
         }.distinct().sorted()
         for ((position, index) in indices.withIndex()) {
             val start = max(index - WINDOW_FRAMES, indices.getOrNull(position - 1) ?: 0)
-            val end = min(index + WINDOW_FRAMES, indices.getOrNull(position + 1) ?: pts.size)
+            val end = min(index + WINDOW_FRAMES + SENSOR_SETTLE_FRAMES, indices.getOrNull(position + 1) ?: pts.size)
             val before = index - start
             if (before < 3 || end - index < 3) continue
             val window = pts.subList(start, end)
             if (window.zipWithNext().any { (a, b) -> b - a > 2_000_000L / source.frameRate }) continue
-            val frames = reader.read(window) ?: continue
-            val measured = RecordedLensAlignment.correction(
+            val syncIndex = media.syncPts.binarySearch(window.first()).let { if (it >= 0) it else -it - 2 }
+            val syncUs = media.syncPts.getOrNull(syncIndex) ?: continue
+            val frames = reader.read(window, syncUs) ?: continue
+            val measured = RecordedLensAlignment.seam(
                 frames.subList(0, before), frames.subList(before, frames.size),
             ) ?: continue
-            val full = RecordedLensAlignment.Transform(measured.scale,
-                measured.x * source.width / frames[0].width, measured.y * source.height / frames[0].height)
-            val timeUs = pts[index]
+            val warp = measured.warp
+            val full = RecordedLensAlignment.Transform(warp.scale,
+                warp.x * source.width / frames[0].width, warp.y * source.height / frames[0].height)
+            val timeUs = pts[index + measured.delayFrames]
             val previous = lastOrNull()
             val combined = if (previous != null && timeUs - previous.timeUs < FADE_US) {
                 previous.warp.at(RecordedLensAlignment.remaining(timeUs - previous.timeUs, FADE_US)).after(full)

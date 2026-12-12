@@ -150,7 +150,10 @@ internal object CameraRecordedLens {
                             val id = readResult.invoke(null, CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID, capture) as? String
                             val time = readResult.invoke(null, CaptureResult.SENSOR_TIMESTAMP, capture) as? Long ?: return
                             current.timeline.capture(id, time)
-                        }.onFailure { failed("capture", it) }
+                        }.onFailure {
+                            current.timeline.invalidate()
+                            failed("capture", it)
+                        }
                     }
                 })
                 hooks += XposedBridge.hookMethod(write, object : XC_MethodHook() {
@@ -165,7 +168,10 @@ internal object CameraRecordedLens {
                             if (base >= 0 && sample.presentationTimeUs - base == writtenPts.getLong(current.codec)) {
                                 current.timeline.packet(sample.presentationTimeUs, base)
                             }
-                        }.onFailure { failed("timestamp", it) }
+                        }.onFailure {
+                            current.timeline.invalidate()
+                            failed("timestamp", it)
+                        }
                     }
                 })
                 hooks += XposedBridge.hookMethod(pause, object : XC_MethodHook() {
@@ -211,7 +217,6 @@ internal object CameraRecordedLens {
             ?.getBoolean(CameraZoomSettings.VIDEO_LENS_SMOOTHING) == true
 
         private fun failed(step: String, error: Throwable) {
-            active?.timeline?.invalidate()
             Log.w(TAG, "Recorded lens ${step} skipped: ${error.javaClass.simpleName}")
         }
     }
