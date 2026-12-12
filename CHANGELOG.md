@@ -4,6 +4,11 @@
 
 ## Русский
 
+### Исправления после аудита
+
+- Раздел громкости и стекло панели снова управляются отдельными переключателями. При обновлении размытия ColorOS радиус применяется один раз.
+- Локальный импорт принимает JSON с нестандартным MIME-типом и приводит старые числа к поддерживаемому диапазону. Ошибка импорта показывает причину.
+
 ### Сборка 514
 
 - В программном режиме переключение между 0,6×, 1× и 3× проходит через штатный аниматор с кривой фоторежима и замедлением к концу. В аппаратном режиме камера сама управляет переходом.
@@ -577,6 +582,11 @@
 - Основная конфигурация разработки — **OnePlus 13, ColorOS 17**. Набор системных эффектов зависит от версии System UI и лаунчера. Стекло обеих шторок рассчитано на ColorOS 17. Для его работы включите **System UI** в области LSPosed, а для стекла иконок выберите **Flux** в ColorOS. [Инструкция по установке](https://github.com/Kostubet/CPI-Kostubet-Edition/blob/main/INSTALL.md#русский)
 
 ## English
+
+### Audit fixes
+
+- Volume settings and volume panel glass have separate switches. ColorOS blur updates apply the radius adjustment once.
+- Local import accepts JSON with a nonstandard MIME type and clamps older values to supported ranges. Import failures show the reason.
 
 ### Build 514
 

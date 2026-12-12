@@ -3,6 +3,8 @@ package com.kostubet.cpi.design
 import com.cosmod.launcherglass.ui.DesktopAppearance
 import com.cosmod.launcherglass.ui.FeatureSections
 import com.cosmod.launcherglass.ui.SettingsProvider
+import com.cosmod.launcherglass.ui.SettingsDefaults
+import com.cosmod.launcherglass.ui.SettingsTransfer
 import com.cosmod.launcherglass.ui.SoftGlassSettings
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
@@ -53,8 +55,42 @@ class ModuleBindingsCoverageTest {
     }
 
     @Test
+    fun allPortableControlsStayWithinImportRanges() {
+        val portable = SettingsDefaults.portable()
+        val problems = mutableListOf<String>()
+        val catalog = JSONArray(assetFile("preview.json").readText())
+        for (pageIndex in 0 until catalog.length()) {
+            val sections = catalog.getJSONObject(pageIndex).getJSONArray("sections")
+            for (sectionIndex in 0 until sections.length()) {
+                val items = sections.getJSONObject(sectionIndex).getJSONArray("items")
+                for (rowIndex in 0 until items.length()) {
+                    val row = items.getJSONObject(rowIndex)
+                    val id = row.getString("id")
+                    val binding = ModuleSettingBindings.get(id) ?: continue
+                    if (portable[binding.prefKey] !is Int) continue
+                    val range = SettingsTransfer.range(binding.prefKey)
+                    val values = when (binding) {
+                        is PrefBinding.SliderInt -> listOf(binding.toPref(0f), binding.toPref(100f))
+                        is PrefBinding.ChoiceInt -> (0 until (row.optJSONArray("tabs")?.length() ?: 0))
+                            .map(binding.mapOut)
+                        else -> emptyList()
+                    }
+                    for (value in values) {
+                        if (SettingsTransfer.legacyNumber(binding.prefKey, value.toLong()) !in range) {
+                            problems += "$id stores ${binding.prefKey}=$value outside $range"
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue(problems.joinToString("\n"), problems.isEmpty())
+    }
+
+    @Test
     fun criticalKeyAndDropdownMappingsAreAccurate() {
         assertEquals(FeatureSections.key("LOCKSCREEN"), ModuleSettingBindings.get("lock-3-0")?.prefKey)
+        assertEquals(FeatureSections.key("VOLUME"), ModuleSettingBindings.get("volume-3-0")?.prefKey)
+        assertEquals("volume_glass_enabled", ModuleSettingBindings.get("volume-ui_volume_glass")?.prefKey)
         assertEquals(SettingsProvider.KEY_DRAWER_BLUR_ENABLED, ModuleSettingBindings.get("icons-ui_drawer_blur")?.prefKey)
         assertEquals("large_folder_glass_own", ModuleSettingBindings.get("folders-ui_large_folder_glass")?.prefKey)
         assertEquals("performance_resolution", ModuleSettingBindings.get("performance-2-1")?.prefKey)

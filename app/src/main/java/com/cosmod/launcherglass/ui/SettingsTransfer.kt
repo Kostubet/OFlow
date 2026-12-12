@@ -50,6 +50,13 @@ internal object SettingsTransfer {
         previewDefaults + document.values
 
     fun readDocument(input: InputStream, acceptOutdated: Boolean = false): Document {
+        return parseDocument(readText(input), acceptOutdated)
+    }
+
+    fun readLocalDocument(input: InputStream): Document =
+        parseDocument(readText(input), acceptOutdated = false, clampLegacyValues = true)
+
+    private fun readText(input: InputStream): String {
         val bytes = java.io.ByteArrayOutputStream()
         val buffer = ByteArray(4096)
         while (true) {
@@ -58,12 +65,15 @@ internal object SettingsTransfer {
             require(bytes.size() + count <= MAX_BYTES) { "Preset exceeds 64 KB" }
             bytes.write(buffer, 0, count)
         }
-        return parseDocument(bytes.toString("UTF-8"), acceptOutdated)
+        return bytes.toString("UTF-8")
     }
 
     fun parse(text: String): Map<String, Any> = parseDocument(text).values
 
-    fun parseDocument(text: String, acceptOutdated: Boolean = false): Document {
+    fun parseDocument(text: String, acceptOutdated: Boolean = false): Document =
+        parseDocument(text, acceptOutdated, clampLegacyValues = acceptOutdated)
+
+    private fun parseDocument(text: String, acceptOutdated: Boolean, clampLegacyValues: Boolean): Document {
         require(text.toByteArray(Charsets.UTF_8).size <= MAX_BYTES) { "Preset exceeds 64 KB" }
         val document = JSONObject(text.removePrefix("\uFEFF"))
         require(document.opt("format") == FORMAT) { "Not a CherryPick preset" }
@@ -85,7 +95,7 @@ internal object SettingsTransfer {
                     val number = (value as Number).toLong()
                     val portable=legacyNumber(key,number)
                     val range = range(key)
-                    require(acceptOutdated || portable in range) { "Out of range: $key" }
+                    require(clampLegacyValues || portable in range) { "Out of range: $key" }
                     values[key]=portable.coerceIn(range).toInt()
                 }
             }

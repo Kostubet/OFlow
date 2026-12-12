@@ -2960,7 +2960,7 @@ class LegacyMainActivity : AppCompatActivity() {
             CouiAction(getString(R.string.ui_config_pick_file),primary=true,modifier=Modifier.fillMaxWidth(),
                 onClick={
                     pendingConfigImport=ImportRequest(dialog)
-                    openConfigPicker {importSettings.launch(arrayOf("application/json","text/plain","application/octet-stream"))}
+                    openConfigPicker {importSettings.launch(arrayOf("*/*"))}
                 })
         })
         dialog=anchoredDialog(form,anchor,holdTouch=holdTouch,swipeHeader=true)
@@ -3220,7 +3220,7 @@ class LegacyMainActivity : AppCompatActivity() {
     private fun readConfig(uri:Uri,request:ImportRequest?){
         executor.execute {
             runCatching {
-                contentResolver.openInputStream(uri)?.use(SettingsTransfer::readDocument) ?: error("Cannot open config")
+                contentResolver.openInputStream(uri)?.use(SettingsTransfer::readLocalDocument) ?: error("Cannot open config")
             }.onSuccess {document->runOnUiThread {
                 if(isFinishing || isDestroyed)return@runOnUiThread
                 if(request==null)showConfigPreview(document)

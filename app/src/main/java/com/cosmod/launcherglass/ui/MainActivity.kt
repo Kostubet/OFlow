@@ -74,7 +74,8 @@ class MainActivity : ComponentActivity() {
             onLanguageChanged = { recreate() },
             onRequestImportConfig = {
                 try {
-                    importConfigLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                    // Some document providers give JSON files a different MIME type.
+                    importConfigLauncher.launch(arrayOf("*/*"))
                 } catch (_: ActivityNotFoundException) {
                     Toast.makeText(this, R.string.ui_file_picker_error, Toast.LENGTH_SHORT).show()
                 }

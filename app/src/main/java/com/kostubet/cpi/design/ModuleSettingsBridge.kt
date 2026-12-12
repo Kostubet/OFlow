@@ -292,7 +292,7 @@ internal object ModuleSettingBindings {
         bool("dock-ui_section_enabled", FeatureSections.key("DOCK"))
         bool("banners-3-0", "banner_glass_enabled", extra = listOf(FeatureSections.key("BANNERS")))
         bool("live-3-0", "island_glass_enabled", extra = listOf(FeatureSections.key("LIVE")))
-        bool("volume-3-0", "volume_glass_enabled", extra = listOf(FeatureSections.key("VOLUME")))
+        bool("volume-3-0", FeatureSections.key("VOLUME"))
         bool("lock-3-0", FeatureSections.key("LOCKSCREEN"))
         bool("glass-ui_section_enabled", GlobalGlassSettings.ENABLED)
         bool("app-menu-ui_section_enabled", FeatureSections.key("APP_MENU"))

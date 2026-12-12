@@ -122,7 +122,11 @@ internal object VolumeGlass {
         private val setRadius = params.getMethod("setBlurRadius", Int::class.javaPrimitiveType)
         private val copyParams = params.getMethod("detachedCopy\$app_sdk_release")
         private val views = WeakHashMap<Any, WeakReference<View>>()
-        private val applying = ThreadLocal<View>()
+        private class Apply(val view: View) {
+            val radius = VolumeBlurRadiusPass()
+        }
+
+        private val applying = ThreadLocal<Apply>()
 
         fun install(hooks: MutableList<XC_MethodHook.Unhook>) {
             hooks += XposedBridge.hookMethod(applyConfig, object : XC_MethodHook() {
@@ -130,27 +134,31 @@ internal object VolumeGlass {
                     if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) return
                     param.setObjectExtra("cpiPreviousVolumeTrack", applying.get())
                     param.setObjectExtra("cpiVolumeTrackScope", true)
-                    applying.set(views[param.thisObject]?.get())
+                    val view = views[param.thisObject]?.get()
+                    if (view == null) applying.remove() else applying.set(Apply(view))
                 }
 
                 override fun afterHookedMethod(param: MethodHookParam) {
                     if (param.getObjectExtra("cpiVolumeTrackScope") == true) {
-                        applying.set(param.getObjectExtra("cpiPreviousVolumeTrack") as? View)
+                        val previous = param.getObjectExtra("cpiPreviousVolumeTrack") as? Apply
+                        if (previous == null) applying.remove() else applying.set(previous)
                     }
                 }
             })
             hooks += XposedBridge.hookMethod(setParams, object : XC_MethodHook() {
                 override fun beforeHookedMethod(param: MethodHookParam) {
-                    val view = applying.get() ?: return
+                    val pass = applying.get() ?: return
                     val original = param.args[0] ?: return
                     runCatching {
                         val native = getRadius.invoke(original) as Int
-                        if (native <= 0) return
-                        val radius = scaledRadius(view, native)
+                        val drawable = param.thisObject
+                        if (native <= 0 || pass.radius.alreadyApplied(drawable, native)) return
+                        val radius = scaledRadius(pass.view, native)
                         if (radius == native) return
                         val copy = copyParams.invoke(original) ?: return
                         setRadius.invoke(copy, radius)
                         param.args[0] = copy
+                        pass.radius.record(drawable, radius)
                     }.onFailure {
                         GlassLogger.limited("VolumeGlass", "platform-radius") { "Stock platform radius retained: " + it.javaClass.simpleName }
                     }
@@ -421,5 +429,19 @@ internal object VolumeGlass {
             }
             plate.rim.draw(canvas,rect,nativeRadius,stroke,rimStrength)
         }finally {canvas.restoreToCount(saved)}
+    }
+}
+
+/** Some platform volume configs read back the blur parameters to add a capture region. */
+internal class VolumeBlurRadiusPass {
+    private var drawable: Any? = null
+    private var radius = 0
+
+    fun alreadyApplied(drawable: Any, radius: Int): Boolean =
+        this.drawable === drawable && this.radius == radius
+
+    fun record(drawable: Any, radius: Int) {
+        this.drawable = drawable
+        this.radius = radius
     }
 }

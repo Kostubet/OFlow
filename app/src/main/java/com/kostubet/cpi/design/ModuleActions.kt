@@ -640,12 +640,12 @@ internal class ModuleActions(
     }
 
     fun importConfigFromUri(uri: Uri) {
+        settings.flushPendingCommits()
         executor.execute {
             val result = runCatching {
-                val raw = activity.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                    ?: error("Empty file")
-                val doc = SettingsTransfer.parseDocument(raw)
-                SettingsTransfer.write(prefs.edit(), doc.values, SettingsDefaults.portable().keys).apply()
+                val doc = activity.contentResolver.openInputStream(uri)
+                    ?.use(SettingsTransfer::readLocalDocument) ?: error("Cannot open config")
+                SettingsTransfer.apply(prefs, doc.values)
                 notifyHooks()
                 doc.metadata.title
             }
@@ -660,8 +660,12 @@ internal class ModuleActions(
                             if (settings.isEn) "Configuration imported" else "Конфигурация импортирована"
                         },
                     )
-                }.onFailure {
-                    toast(if (settings.isEn) "Config import error" else "Ошибка импорта конфигурации")
+                }.onFailure { error ->
+                    Toast.makeText(
+                        activity,
+                        activity.getString(R.string.ui_settings_transfer_error, error.message.orEmpty()),
+                        Toast.LENGTH_LONG,
+                    ).show()
                 }
             }
         }

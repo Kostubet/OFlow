@@ -1,10 +1,42 @@
 package com.cosmod.launcherglass.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettingsTransferTest {
+    @Test fun localFilesKeepCompatibleValuesAndClampOldRanges() {
+        val saved = """
+            {
+                "format": "cherrypick-icons-settings",
+                "version": 1,
+                "settings": {
+                    "volume_glass_height": 170,
+                    "volume_glass_enabled": true,
+                    "feature_section_volume": false
+                }
+            }
+        """.trimIndent()
+        assertThrows(IllegalArgumentException::class.java) { SettingsTransfer.parseDocument(saved) }
+        val restored = SettingsTransfer.readLocalDocument(saved.byteInputStream()).values
+        assertEquals(160, restored["volume_glass_height"])
+        assertEquals(true, restored["volume_glass_enabled"])
+        assertEquals(false, restored[FeatureSections.key("VOLUME")])
+    }
+
+    @Test fun localImportStillRejectsInvalidTypesAndOversizeFiles() {
+        val wrongType = """
+            {"format":"cherrypick-icons-settings","version":1,"settings":{"volume_glass_enabled":"true"}}
+        """.trimIndent()
+        assertThrows(IllegalArgumentException::class.java) {
+            SettingsTransfer.readLocalDocument(wrongType.byteInputStream())
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SettingsTransfer.readLocalDocument(ByteArray(64 * 1024 + 1).inputStream())
+        }
+    }
+
     @Test fun softLightProfilesHaveIndependentPortableControls() {
         val defaults = SettingsDefaults.portable()
         val surfaces = SoftGlassSettings.Surface.entries
