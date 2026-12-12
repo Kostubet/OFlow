@@ -5100,6 +5100,13 @@
             "checked": false
           },
           {
+            "id": "camera-video-lens-smoothing",
+            "kind": "switchRow",
+            "label": "Smooth lens switching in video",
+            "supporting": "Smooths the jump when the camera switches lenses after recording.",
+            "checked": false
+          },
+          {
             "id": "camera-2-2",
             "kind": "sliderRow",
             "label": "Zoom-out speed",

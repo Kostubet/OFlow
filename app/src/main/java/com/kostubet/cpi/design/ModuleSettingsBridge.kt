@@ -722,6 +722,7 @@ internal object ModuleSettingBindings {
         bool("camera-2-0", CameraZoomSettings.ENABLED)
         bool("camera-photo-anim", CameraZoomSettings.PHOTO_ANIM)
         bool("camera-lens-crop", CameraZoomSettings.LENS_CROP)
+        bool("camera-video-lens-smoothing", CameraZoomSettings.VIDEO_LENS_SMOOTHING)
         bool("camera-4-0", CameraZoomSettings.PINCH)
         bool("camera-4-1", CameraZoomSettings.SLIDER)
         bool("camera-4-2", CameraZoomSettings.STEPS)

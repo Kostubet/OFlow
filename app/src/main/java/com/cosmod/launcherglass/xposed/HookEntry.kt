@@ -49,7 +49,10 @@ class HookEntry : IXposedHookLoadPackage {
             return
         }
         if (packageName == com.cosmod.launcherglass.camera.CameraZoomSettings.PACKAGE) {
-            if (lpparam.processName == packageName) runCatching { CameraVideoZoom.install(lpparam.classLoader) }
+            if (lpparam.processName == packageName) {
+                runCatching { CameraVideoZoom.install(lpparam.classLoader) }
+                runCatching { CameraRecordedLens.install(lpparam.classLoader) }
+            }
             return
         }
         if (packageName == com.cosmod.launcherglass.ui.SoftGlassSettings.SIDEBAR_PACKAGE) {

@@ -16,6 +16,7 @@ internal object CameraZoomSettings {
     const val ENABLED = "camera_zoom_enabled"
     const val PHOTO_ANIM = "camera_zoom_photo_anim"
     const val LENS_CROP = "camera_zoom_lens_crop"
+    const val VIDEO_LENS_SMOOTHING = "camera_video_lens_smoothing"
     const val DIAGNOSTICS = "camera_zoom_diagnostics"
     const val MODE = "camera_zoom_mode"
     const val CURVE = "camera_zoom_curve"
@@ -40,7 +41,7 @@ internal object CameraZoomSettings {
     const val STATE_ACTIVE = "active"
     const val STATE_ERROR = "error"
 
-    val booleans = listOf(ENABLED, PHOTO_ANIM, LENS_CROP, DIAGNOSTICS, PINCH, SLIDER, STEPS).associateWith { false }
+    val booleans = listOf(ENABLED, PHOTO_ANIM, LENS_CROP, VIDEO_LENS_SMOOTHING, DIAGNOSTICS, PINCH, SLIDER, STEPS).associateWith { false }
     data class Knob(val key: String, val default: Int, val range: IntRange)
     val controls = listOf(
         Knob(IN, 220, 15..350), Knob(OUT, 245, 15..350), Knob(MAX_SPEED, 280, 15..400),

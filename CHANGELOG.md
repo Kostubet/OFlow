@@ -4,6 +4,10 @@
 
 ## Русский
 
+### Сборка 521
+
+- Добавлено опциональное сглаживание стыков при смене физического объектива в сохранённом видео OPPO. Выравнивание привязано к кадрам записи, настройка по умолчанию выключена.
+
 ### Сборка 519
 
 - Исправлен уменьшенный дубль контура жидкого стекла при открытии панели громкости.
@@ -589,6 +593,10 @@
 - Основная конфигурация разработки — **OnePlus 13, ColorOS 17**. Набор системных эффектов зависит от версии System UI и лаунчера. Стекло обеих шторок рассчитано на ColorOS 17. Для его работы включите **System UI** в области LSPosed, а для стекла иконок выберите **Flux** в ColorOS. [Инструкция по установке](https://github.com/Kostubet/CPI-Kostubet-Edition/blob/main/INSTALL.md#русский)
 
 ## English
+
+### Build 521
+
+- Added optional smoothing of physical lens switches in saved OPPO video. Frame alignment uses recording timestamps and is disabled by default.
 
 ### Build 519
 

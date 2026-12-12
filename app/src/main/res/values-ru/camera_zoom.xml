@@ -48,4 +48,6 @@
     <string name="camera_zoom_target">Запрошенный масштаб</string>
     <string name="camera_zoom_applied">Фактический масштаб</string>
     <string name="camera_zoom_refresh">Обновить диагностику</string>
+    <string name="camera_video_lens_smoothing">Плавная смена объективов в видео</string>
+    <string name="camera_video_lens_smoothing_desc">Сглаживает скачок кадра при смене объектива после записи</string>
 </resources>

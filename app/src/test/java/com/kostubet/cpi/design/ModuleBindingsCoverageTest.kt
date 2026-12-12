@@ -135,6 +135,10 @@ class ModuleBindingsCoverageTest {
             com.cosmod.launcherglass.camera.CameraZoomSettings.LENS_CROP,
             ModuleSettingBindings.get("camera-lens-crop")?.prefKey,
         )
+        assertEquals(
+            com.cosmod.launcherglass.camera.CameraZoomSettings.VIDEO_LENS_SMOOTHING,
+            ModuleSettingBindings.get("camera-video-lens-smoothing")?.prefKey,
+        )
 
         val dockMaterial = ModuleSettingBindings.get("dock-style-3-0") as PrefBinding.MaterialChoice
         assertNotNull(dockMaterial)

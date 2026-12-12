@@ -5100,6 +5100,13 @@
             "checked": false
           },
           {
+            "id": "camera-video-lens-smoothing",
+            "kind": "switchRow",
+            "label": "Плавная смена объективов в видео",
+            "supporting": "Сглаживает скачок кадра при смене объектива после записи",
+            "checked": false
+          },
+          {
             "id": "camera-2-2",
             "kind": "sliderRow",
             "label": "Скорость отдаления",

@@ -1435,6 +1435,8 @@ class LegacyMainActivity : AppCompatActivity() {
         add(basics, switchRow(getString(R.string.camera_zoom_photo_anim), zoom.PHOTO_ANIM, getString(R.string.camera_zoom_photo_anim_desc)))
         divider(basics)
         add(basics, switchRow(getString(R.string.camera_zoom_lens_crop), zoom.LENS_CROP, getString(R.string.camera_zoom_lens_crop_desc)))
+        add(basics, switchRow(getString(R.string.camera_video_lens_smoothing), zoom.VIDEO_LENS_SMOOTHING,
+            getString(R.string.camera_video_lens_smoothing_desc)))
         divider(basics)
         modeChoice(basics, R.string.camera_zoom_mode, zoom.MODE,
             listOf("iPhone Style", "Cinematic", "Responsive", "Adaptive", "Custom")) { true }

@@ -48,4 +48,6 @@
     <string name="camera_zoom_target">Requested ratio</string>
     <string name="camera_zoom_applied">Applied ratio</string>
     <string name="camera_zoom_refresh">Refresh diagnostics</string>
+    <string name="camera_video_lens_smoothing">Smooth lens switching in video</string>
+    <string name="camera_video_lens_smoothing_desc">Smooths the jump when the camera switches lenses after recording.</string>
 </resources>

@@ -85,6 +85,7 @@ internal class ModuleRuntimeStatus(
                 )
                 val camEnabled = (prefs.getBoolean(CameraZoomSettings.ENABLED, SettingsDefaults.boolean(CameraZoomSettings.ENABLED)) ||
                     prefs.getBoolean(CameraZoomSettings.PHOTO_ANIM, SettingsDefaults.boolean(CameraZoomSettings.PHOTO_ANIM)) ||
+                    prefs.getBoolean(CameraZoomSettings.VIDEO_LENS_SMOOTHING, false) ||
                     prefs.getBoolean(CameraZoomSettings.LENS_CROP, SettingsDefaults.boolean(CameraZoomSettings.LENS_CROP))) &&
                     masterOn
                 val runtime = CameraZoomSettings.status(context)
@@ -156,6 +157,7 @@ internal class ModuleRuntimeStatus(
             if (disposed) return@execute
             val enabled = (prefs.getBoolean(CameraZoomSettings.ENABLED, SettingsDefaults.boolean(CameraZoomSettings.ENABLED)) ||
                 prefs.getBoolean(CameraZoomSettings.PHOTO_ANIM, SettingsDefaults.boolean(CameraZoomSettings.PHOTO_ANIM)) ||
+                prefs.getBoolean(CameraZoomSettings.VIDEO_LENS_SMOOTHING, false) ||
                 prefs.getBoolean(CameraZoomSettings.LENS_CROP, SettingsDefaults.boolean(CameraZoomSettings.LENS_CROP))) &&
                 prefs.getBoolean(SettingsProvider.KEY_ENABLED, SettingsDefaults.boolean(SettingsProvider.KEY_ENABLED))
             val runtime = CameraZoomSettings.status(context)
