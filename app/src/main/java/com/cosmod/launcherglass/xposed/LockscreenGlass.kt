@@ -57,10 +57,10 @@ internal object LockscreenGlass {
     private const val NOTIFICATION_ROW="com.android.systemui.statusbar.notification.row.ExpandableNotificationRow"
     private const val KEYGUARD_STATE="com.android.systemui.statusbar.policy.KeyguardStateControllerImpl"
     private const val PIN_ROOT="com.android.keyguard.KeyguardPINView"
-    private const val COUI_PIN_ROOT="com.oplus.keyguard.security.view.OplusKeyguardPinBaseInputView"
-    private const val PIN_KEYS="com.coui.appcompat.passworddial.key."
-    private const val NUMERIC_KEYBOARD="com.coui.appcompat.lockview.COUINumericKeyboard"
-    private const val NUMERIC_PIN="com.oplus.keyguard.security.widget.NumericKeyboardWidget"
+    private const val COUI_PIN_ROOT=LockscreenPinContract.COUI_PIN_ROOT
+    private const val NUMERIC_KEYBOARD=LockscreenPinContract.NUMERIC_KEYBOARD
+    private const val NUMERIC_PIN=LockscreenPinContract.NUMERIC_PIN
+    private const val SCRIM_CONTROLLER_EX=LockscreenPinContract.SCRIM_CONTROLLER_EX
     private const val OPLUS_SHORTCUT="com.oplus.systemui.keyguard.view.OplusLaunchableImageView"
     private const val PLUGIN_SHORTCUT="com.oplus.keyguard.ui.base.widget.OplusLaunchableImageView"
     private const val PLUGIN_SHORTCUTS="com.oplus.keyguard.ui.base.view.BottomAffordanceContainer"
@@ -188,6 +188,7 @@ internal object LockscreenGlass {
     private var clockHostId=View.NO_ID
     private var wallpaperRetry=false
     private var wallpaperSource="waiting"
+    private var numericKeyGlassAmount=0f
     private var unlockSpeed=100
     private var unlockSmoothness=0
     private var unlockImpulse=0
@@ -366,7 +367,17 @@ internal object LockscreenGlass {
             return
         }
         profiles=next
-        if(Surface.NOTIFICATIONS !in profiles)clearNotificationMovement()
+        if(Surface.NOTIFICATIONS !in profiles)clearSurfaceMovement(Surface.NOTIFICATIONS)
+        if(Surface.PIN !in profiles)clearSurfaceMovement(Surface.PIN)
+        views.entries.iterator().let {iterator->
+            while(iterator.hasNext()){
+                val entry=iterator.next()
+                if(entry.value.surface !in profiles){
+                    entry.value.discard()
+                    iterator.remove()
+                }
+            }
+        }
         if(next[Surface.NOTIFICATIONS]?.corner?.let {it>=0}!=true)restoreNotificationCorners()
         clearBouncer=clear
         if(profiles.isEmpty() && !clear){
@@ -406,7 +417,7 @@ internal object LockscreenGlass {
                 nativeWidgetEffects.clear()
                 widgetEffectSetter=null
                 profiles=emptyMap()
-                clearNotificationMovement()
+                clearSurfaceMovement()
                 clearBouncer=false
                 GlassLogger.e("LockscreenGlass","Lockscreen hooks unavailable",t)
             }
@@ -448,7 +459,7 @@ internal object LockscreenGlass {
             restoreNotificationCorners()
             capsuleMotion.clear()
             rowMotion.clear()
-            clearNotificationMovement()
+            clearSurfaceMovement()
             movingTargets.clear()
             clearWidgetBackgrounds()
             if(android.os.Build.VERSION.SDK_INT>=33)SoftGlassActivityMaterial.clear()
@@ -594,7 +605,7 @@ internal object LockscreenGlass {
 
     private sealed class MovingTarget {
         object Widget:MovingTarget()
-        class Notification(tree:ViewTreeObserver):MovingTarget(){
+        class Tracked(tree:ViewTreeObserver,val surface:Surface):MovingTarget(){
             val observer=WeakReference(tree)
             val drawn=MovingGeometry()
             val requested=MovingGeometry()
@@ -603,21 +614,21 @@ internal object LockscreenGlass {
         }
     }
 
-    private val notificationMovementAttach=object:View.OnAttachStateChangeListener {
+    private val surfaceMovementAttach=object:View.OnAttachStateChangeListener {
         override fun onViewAttachedToWindow(view:View){}
-        override fun onViewDetachedFromWindow(view:View){removeNotificationMovement(view)}
+        override fun onViewDetachedFromWindow(view:View){removeSurfaceMovement(view)}
     }
 
-    private fun recordNotificationMovement(view:View){
-        if(!visible || Surface.NOTIFICATIONS !in profiles || !view.isAttachedToWindow)return
+    private fun recordSurfaceMovement(view:View,surface:Surface){
+        if(!visible || surface !in profiles || !view.isAttachedToWindow)return
         val tree=view.viewTreeObserver
         if(!tree.isAlive)return
-        val previous=movingTargets[view] as? MovingTarget.Notification
-        val motion=if(previous!=null && previous.observer.get()===tree)previous else {
-            removeNotificationMovement(view)
-            MovingTarget.Notification(tree).also {
+        val previous=movingTargets[view] as? MovingTarget.Tracked
+        val motion=if(previous!=null && previous.surface==surface && previous.observer.get()===tree)previous else {
+            removeSurfaceMovement(view)
+            MovingTarget.Tracked(tree,surface).also {
                 movingTargets[view]=it
-                view.addOnAttachStateChangeListener(notificationMovementAttach)
+                view.addOnAttachStateChangeListener(surfaceMovementAttach)
             }
         }
         // Only an actual glass draw advances the rendered geometry.
@@ -635,29 +646,36 @@ internal object LockscreenGlass {
     }
 
     private fun removeIdleMovementObserver(tree:ViewTreeObserver){
-        if(movingTargets.values.any {it is MovingTarget.Notification && it.observer.get()===tree})return
+        if(movingTargets.values.any {it is MovingTarget.Tracked && it.observer.get()===tree})return
         val listener=movementObservers.remove(tree) ?: return
         if(tree.isAlive)tree.removeOnPreDrawListener(listener)
     }
 
-    private fun removeNotificationMovement(view:View){
-        val motion=movingTargets[view] as? MovingTarget.Notification ?: return
+    private fun removeSurfaceMovement(view:View){
+        val motion=movingTargets[view] as? MovingTarget.Tracked ?: return
         movingTargets.remove(view)
-        view.removeOnAttachStateChangeListener(notificationMovementAttach)
+        view.removeOnAttachStateChangeListener(surfaceMovementAttach)
         motion.observer.get()?.let(::removeIdleMovementObserver)
     }
 
-    private fun clearNotificationMovement(){
+    private fun clearSurfaceMovement(surface:Surface?=null){
+        val affectedTrees=HashSet<ViewTreeObserver>()
         movingTargets.keys.weakSnapshot().forEach {view->
-            if(movingTargets[view] is MovingTarget.Notification){
+            val motion=movingTargets[view] as? MovingTarget.Tracked ?: return@forEach
+            if(surface==null || motion.surface==surface){
                 movingTargets.remove(view)
-                view.removeOnAttachStateChangeListener(notificationMovementAttach)
+                view.removeOnAttachStateChangeListener(surfaceMovementAttach)
+                motion.observer.get()?.let(affectedTrees::add)
             }
         }
-        movementObservers.forEach { (tree,listener)->
-            if(tree.isAlive)tree.removeOnPreDrawListener(listener)
+        if(surface==null){
+            movementObservers.forEach { (tree,listener)->
+                if(tree.isAlive)tree.removeOnPreDrawListener(listener)
+            }
+            movementObservers.clear()
+        }else{
+            affectedTrees.forEach(::removeIdleMovementObserver)
         }
-        movementObservers.clear()
     }
 
     // Share the capsule refresh path and one pre-draw callback per view tree.
@@ -668,16 +686,16 @@ internal object LockscreenGlass {
         movingTargets.keys.weakSnapshot().forEach {view->
             when(val motion=movingTargets[view]){
                 MovingTarget.Widget->if(tree==null && view.isShown)view.invalidate()
-                is MovingTarget.Notification->{
+                is MovingTarget.Tracked->{
                     val observer=motion.observer.get()
                     if(!view.isAttachedToWindow || observer!==view.viewTreeObserver){
-                        removeNotificationMovement(view)
+                        removeSurfaceMovement(view)
                         return@forEach
                     }
                     if(tree!=null && tree!==observer)return@forEach
-                    val profile=profiles[Surface.NOTIFICATIONS]
+                    val profile=profiles[motion.surface]
                     if(profile==null || surfaceAmount<=0f ||
-                        LockscreenBackdrop.frame?.images?.containsKey(profile.sourceRadius(Surface.NOTIFICATIONS))!=true ||
+                        LockscreenBackdrop.frame?.images?.containsKey(profile.sourceRadius(motion.surface))!=true ||
                         !view.isShown || view.alpha<=.01f || (view.parent as? View)?.let {it.alpha<=.01f}==true ||
                         !view.getGlobalVisibleRect(movementVisibleRect)){
                         motion.attempts=0
@@ -707,7 +725,7 @@ internal object LockscreenGlass {
     }
 
     private fun repaint(){
-        for(motion in movingTargets.values)if(motion is MovingTarget.Notification)motion.attempts=0
+        for(motion in movingTargets.values)if(motion is MovingTarget.Tracked)motion.attempts=0
         if(Surface.WIDGETS !in profiles)clearWidgetBackgrounds()
         else if(visible)refreshWidgetEffects()
         refreshClockMaterial()
@@ -753,15 +771,27 @@ internal object LockscreenGlass {
             override fun beforeHookedMethod(p:MethodHookParam){
                 if(!visible || surfaceAmount<=0f || Looper.myLooper()!==Looper.getMainLooper())return
                 val view=p.thisObject as View
-                val card=widgetBackgrounds[view]?.get() ?: return
-                val profile=profiles[Surface.WIDGETS] ?: return
-                if(LockscreenBackdrop.frame?.images?.containsKey(profile.sourceRadius(Surface.WIDGETS))!=true)return
                 val canvas=p.args[0] as Canvas
-                if(!renderable(card,canvas) || !isWidgetBackground(view,card))return
-                if(surfaceAmount>=1f)p.result=null
-                else p.setObjectExtra("cpiLockWidgetBackground",canvas.saveLayerAlpha(
+                val card=widgetBackgrounds[view]?.get()
+                if(card!=null){
+                    val profile=profiles[Surface.WIDGETS] ?: return
+                    if(LockscreenBackdrop.frame?.images?.containsKey(profile.sourceRadius(Surface.WIDGETS))!=true)return
+                    if(!renderable(card,canvas) || !isWidgetBackground(view,card))return
+                    if(surfaceAmount>=1f)p.result=null
+                    else p.setObjectExtra("cpiLockWidgetBackground",canvas.saveLayerAlpha(
+                        view.scrollX.toFloat(),view.scrollY.toFloat(),(view.width+view.scrollX).toFloat(),
+                        (view.height+view.scrollY).toFloat(),((1f-surfaceAmount)*255).toInt()))
+                    return
+                }
+                val dialKind=LockscreenPinContract.classifyDialKey(view.javaClass.name) ?: return
+                val profile=profiles[Surface.PIN] ?: return
+                if(LockscreenBackdrop.frame?.images?.containsKey(profile.sourceRadius(Surface.PIN))!=true)return
+                if(!renderable(view,canvas) || !isInPinLayout(view))return
+                val remaining=LockscreenPinContract.nativeBackgroundAlphaScale(dialKind,surfaceAmount,view.background?.alpha)
+                if(remaining<=0f)p.result=null
+                else if(remaining<1f)p.setObjectExtra("cpiLockWidgetBackground",canvas.saveLayerAlpha(
                     view.scrollX.toFloat(),view.scrollY.toFloat(),(view.width+view.scrollX).toFloat(),
-                    (view.height+view.scrollY).toFloat(),((1f-surfaceAmount)*255).toInt()))
+                    (view.height+view.scrollY).toFloat(),(remaining*255f).roundToInt()))
             }
             override fun afterHookedMethod(p:MethodHookParam){
                 val saved=p.getObjectExtra("cpiLockWidgetBackground") as? Int ?: return
@@ -774,8 +804,8 @@ internal object LockscreenGlass {
                 val view=p.thisObject as View
                 val name=view.javaClass.name
                 if(name==OPLUS_SHORTCUT || name==PLUGIN_SHORTCUT)return
-                if(name==PIN_KEYS+"PasswordDialIconKeyView"){
-                    if(isInPinLayout(view))draw(p,view,Surface.PIN)
+                if(LockscreenPinContract.classifyDialKey(name)==LockscreenPinContract.DialKeyKind.ICON){
+                    if(isInPinLayout(view))drawPinDialKey(p,view,LockscreenPinContract.DialKeyKind.ICON)
                 }else affordance(view)?.let {draw(p,view,it)}
             }
         }
@@ -786,7 +816,8 @@ internal object LockscreenGlass {
                 val view=p.thisObject as View
                 val name=view.javaClass.name
                 when {
-                    name==PIN_KEYS+"PasswordDialKeyView" && isInPinLayout(view)->draw(p,view,Surface.PIN)
+                    LockscreenPinContract.classifyDialKey(name)==LockscreenPinContract.DialKeyKind.DIGIT && isInPinLayout(view)->
+                        drawPinDialKey(p,view,LockscreenPinContract.DialKeyKind.DIGIT)
                     else->affordance(view)?.let {draw(p,view,it)}
                 }
             }
@@ -794,13 +825,35 @@ internal object LockscreenGlass {
         XposedHelpers.findClassIfExists(OPLUS_SHORTCUT,loader)?.let(::hookShortcut)
         XposedHelpers.findClassIfExists(NUMERIC_KEYBOARD,loader)?.let {type->
             val int=Int::class.javaPrimitiveType!!
+            val float=Float::class.javaPrimitiveType!!
             runCatching {
                 val centerX=type.getDeclaredMethod("getCenterXForColumn",int).apply {isAccessible=true}
                 val centerY=type.getDeclaredMethod("getCenterYForRow",int).apply {isAccessible=true}
-                check(centerX.returnType==Float::class.javaPrimitiveType && centerY.returnType==Float::class.javaPrimitiveType)
+                check(centerX.returnType==float && centerY.returnType==float)
                 hook(type,"drawCell",arrayOf(Canvas::class.java,int,int),object:XC_MethodHook(){
                     override fun beforeHookedMethod(p:MethodHookParam){drawNumericKey(p,centerX,centerY)}
+                    override fun afterHookedMethod(p:MethodHookParam){numericKeyGlassAmount=0f}
                 })
+                hook(type,"drawBackground",arrayOf(Canvas::class.java,float,float,int,int,int,float),object:XC_MethodHook(){
+                    override fun beforeHookedMethod(p:MethodHookParam){
+                        val amount=numericKeyGlassAmount
+                        if(amount<=0f)return
+                        val remaining=LockscreenPinContract.remainingNativeAlpha(p.args[3] as Int,amount)
+                        if(remaining<=0)p.result=null else p.args[3]=remaining
+                    }
+                })
+                XposedHelpers.findClassIfExists(LockscreenPinContract.NUMERIC_KEYBOARD_CELL,loader)?.let {cellType->
+                    val shadowHook=object:XC_MethodHook(){
+                        override fun beforeHookedMethod(p:MethodHookParam){
+                            val amount=numericKeyGlassAmount
+                            if(amount<=0f)return
+                            val remaining=LockscreenPinContract.remainingNativeFactor(p.args[6] as Float,amount)
+                            if(remaining<=0f)p.result=null else p.args[6]=remaining
+                        }
+                    }
+                    hook(type,"drawInnerShadowLayer",arrayOf(Canvas::class.java,float,float,cellType,int,int,float),shadowHook)
+                    hook(type,"drawInnerBorder",arrayOf(Canvas::class.java,float,float,cellType,int,int,float),shadowHook)
+                }
             }.onFailure {
                 GlassLogger.limited("LockscreenGlass","pin-geometry") {"Numeric keyboard geometry unavailable: "+it.javaClass.simpleName}
             }
@@ -828,16 +881,22 @@ internal object LockscreenGlass {
             hook(type,"setFrontScrimBlurAmount",arrayOf(Float::class.javaPrimitiveType!!,String::class.java),
                 object:XC_MethodHook(){
                     override fun beforeHookedMethod(p:MethodHookParam){
-                        if(!clearBouncer)return
-                        val bouncer=runCatching {
-                            val lazy=NativeIconAccess.field(p.thisObject,"scrimController") ?: return@runCatching false
-                            val scrim=NativeIconAccess.call(lazy,"get") ?: return@runCatching false
-                            val state=(NativeIconAccess.call(scrim,"getState") as? Enum<*>)?.name
-                            state=="BOUNCER" || state=="BOUNCER_SCRIMMED"
-                        }.getOrDefault(false)
-                        if(bouncer)p.args[0]=0f
+                        if(clearBouncer && isScrimBouncerActive(p.thisObject))p.args[0]=0f
                     }
                 })
+        }
+        XposedHelpers.findClassIfExists(SCRIM_CONTROLLER_EX,loader)?.let {type->
+            val float=Float::class.javaPrimitiveType!!
+            hook(type,"showFrontScrim",arrayOf(float),object:XC_MethodHook(){
+                override fun beforeHookedMethod(p:MethodHookParam){
+                    if(clearBouncer && isLegacyBouncerActive(p.thisObject))p.args[0]=0f
+                }
+            })
+            hook(type,"showBehindScrim",arrayOf(float,Boolean::class.javaPrimitiveType!!),object:XC_MethodHook(){
+                override fun beforeHookedMethod(p:MethodHookParam){
+                    if(clearBouncer && p.args[1]==true && isLegacyBouncerActive(p.thisObject))p.args[0]=0f
+                }
+            })
         }
     }
 
@@ -886,7 +945,7 @@ internal object LockscreenGlass {
 
     private fun isInPinLayout(view:View):Boolean {
         var parent=view.parent as? View
-        repeat(8){
+        repeat(LockscreenPinContract.PIN_ANCESTOR_MAX_DEPTH){
             val group=parent ?: return false
             if (pinLayoutTypes.getOrPut(group.javaClass) {
                     generateSequence(group.javaClass as Class<*>) { it.superclass }.any { it.name == COUI_PIN_ROOT }
@@ -896,17 +955,59 @@ internal object LockscreenGlass {
         return false
     }
 
+    private fun isScrimBouncerActive(owner:Any):Boolean = runCatching {
+        if(NativeIconAccess.call(owner,"isBouncerActive")==true)return@runCatching true
+        val lazy=NativeIconAccess.field(owner,"scrimController") ?: return@runCatching false
+        val scrim=NativeIconAccess.call(lazy,"get") ?: return@runCatching false
+        val state=(NativeIconAccess.call(scrim,"getState") as? Enum<*>)?.name
+        val primaryShowing=runCatching {
+            val kscLazy=NativeIconAccess.field(owner,"keyguardStateController") ?: return@runCatching false
+            val ksc=NativeIconAccess.call(kscLazy,"get") ?: return@runCatching false
+            NativeIconAccess.field(ksc,"mPrimaryBouncerShowing")==true
+        }.getOrDefault(false)
+        LockscreenPinContract.shouldClearBouncerScrim(clearBouncer,state,primaryShowing,enteringBouncer=false)
+    }.getOrDefault(false)
+
+    private fun isLegacyBouncerActive(controllerEx:Any):Boolean = runCatching {
+        val scrim=NativeIconAccess.call(controllerEx,"getScrimController")
+        val state=(scrim?.let {NativeIconAccess.call(it,"getState")} as? Enum<*>)?.name
+        val entering=NativeIconAccess.field(controllerEx,"isEnteringBouncer")==true
+        val primaryShowing=runCatching {
+            val kscLazy=NativeIconAccess.field(controllerEx,"keyguardStateController") ?: return@runCatching false
+            val ksc=NativeIconAccess.call(kscLazy,"get") ?: return@runCatching false
+            NativeIconAccess.field(ksc,"mPrimaryBouncerShowing")==true
+        }.getOrDefault(false)
+        LockscreenPinContract.shouldClearBouncerScrim(clearBouncer,state,primaryShowing,entering)
+    }.getOrDefault(false)
+
+    private fun drawPinDialKey(p:XC_MethodHook.MethodHookParam,view:View,kind:LockscreenPinContract.DialKeyKind){
+        val profile=profiles[Surface.PIN] ?: return
+        val canvas=p.args[0] as? Canvas ?: return
+        if(!renderable(view,canvas))return
+        val target=target(view,Surface.PIN)
+        val amount=LockscreenPinContract.dialKeyGlassAmount(kind,surfaceAmount,view.background?.alpha)
+        if(amount<=0f)return
+        try {
+            if(target.material.draw(canvas,view,Surface.PIN,profile,LockscreenBackdrop.frame,amount=amount)){
+                recordSurfaceMovement(view,Surface.PIN)
+                rendered.add(Surface.PIN)
+            }
+        }catch(t:Throwable){GlassLogger.limited("LockscreenGlass","draw-pin") {"Native rendering kept: "+t.javaClass.simpleName}}
+    }
+
     private fun drawNumericKey(p:XC_MethodHook.MethodHookParam,centerX:Method,centerY:Method){
-        if(!visible || surfaceAmount<=0f)return
+        numericKeyGlassAmount=0f
+        if(!visible)return
         val profile=profiles[Surface.PIN] ?: return
         val view=p.thisObject as View
         if(view.javaClass.name!=NUMERIC_PIN || !isInPinLayout(view))return
         val column=p.args[1] as Int
         val row=p.args[2] as Int
-        if(column !in 0..2 || row !in 0..3 || row==3 && column!=1)return
+        if(!LockscreenPinContract.isNumericDigitCell(column,row))return
         val canvas=p.args[0] as Canvas
         if(!renderable(view,canvas))return
         val target=target(view,Surface.PIN)
+        if(surfaceAmount<=0f)return
         val frame=LockscreenBackdrop.frame ?: return
         if(!frame.images.containsKey(profile.sourceRadius(Surface.PIN)))return
         try {
@@ -916,8 +1017,9 @@ internal object LockscreenGlass {
             val opacity=(NativeIconAccess.field(cell,"cellNumberAlpha") as? Float ?: 1f).coerceIn(0f,1f)
             if(opacity<=.01f)return
             val size=NativeIconAccess.field(view,"mNumberBackgroundRadius") as? Int ?: return
-            val scale=NativeIconAccess.field(cell,"mButtonScale") as? Float ?: 1f
-            val radius=size*scale
+            val pressEffectStyle=NativeIconAccess.field(view,"mPressEffectStyle") as? Int ?: 0
+            val buttonScale=NativeIconAccess.field(cell,"mButtonScale") as? Float ?: 1f
+            val radius=size*LockscreenPinContract.numericKeyScale(pressEffectStyle,buttonScale)
             if(radius<=0f)return
             fun offset(name:String)=NativeIconAccess.field(cell,name) as? Int ?: 0
             val x=(centerX.invoke(view,column) as Float)+offset("cellNumberTranslateX")
@@ -926,7 +1028,11 @@ internal object LockscreenGlass {
             val keys=target.pinKeys ?: arrayOfNulls<LockscreenMaterial>(12).also {target.pinKeys=it}
             val index=row*3+column
             val material=keys[index] ?: LockscreenMaterial().also {keys[index]=it}
-            material.draw(canvas,view,Surface.PIN,profile,frame,bounds=pinBounds,amount=opacity*surfaceAmount)
+            val amount=opacity*surfaceAmount
+            if(material.draw(canvas,view,Surface.PIN,profile,frame,bounds=pinBounds,amount=amount)){
+                numericKeyGlassAmount=amount
+                rendered.add(Surface.PIN)
+            }
         }catch(t:Throwable){
             GlassLogger.limited("LockscreenGlass","numeric-pin") {"Native PIN drawing kept: "+t.javaClass.simpleName}
         }
@@ -1133,7 +1239,7 @@ internal object LockscreenGlass {
             if(target(view,Surface.NOTIFICATIONS).material.draw(canvas,view,Surface.NOTIFICATIONS,profile,frame,
                 bounds=notificationBounds,nativeRadius=radius,useNativeMask=false,drawRim=false,
                 exactPath=notificationPath,amount=notificationAmount(Surface.NOTIFICATIONS,layer.progress))){
-                recordNotificationMovement(view)
+                recordSurfaceMovement(view,Surface.NOTIFICATIONS)
                 rendered.add(Surface.NOTIFICATIONS)
             }
         }catch(t:Throwable){
@@ -1458,8 +1564,10 @@ internal object LockscreenGlass {
         val target=target(view,surface)
         if(surfaceAmount<=0f)return
         try {
-            target.material.draw(canvas,view,surface,profile,LockscreenBackdrop.frame,background,
-                bounds=bounds,nativeRadius=nativeRadius,amount=surfaceAmount)
+            if(target.material.draw(canvas,view,surface,profile,LockscreenBackdrop.frame,background,
+                bounds=bounds,nativeRadius=nativeRadius,amount=surfaceAmount)){
+                rendered.add(surface)
+            }
         }catch(t:Throwable){GlassLogger.limited("LockscreenGlass","draw-"+surface.id) {"Native rendering kept: "+t.javaClass.simpleName}}
     }
 

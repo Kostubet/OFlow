@@ -6,6 +6,7 @@
 
 ### Исправления после аудита
 
+- Исправлена отрисовка стекла клавиш PIN поверх штатной клавиатуры на ColorOS 16 и 17.
 - Раздел громкости и стекло панели снова управляются отдельными переключателями. При обновлении размытия ColorOS радиус применяется один раз.
 - Локальный импорт принимает JSON с нестандартным MIME-типом и приводит старые числа к поддерживаемому диапазону. Ошибка импорта показывает причину.
 - Переключатель позиции воспроизведения управляет полосой перемотки в двух дополнительных раскладках большого плеера.
@@ -587,6 +588,7 @@
 
 ### Audit fixes
 
+- Fixed PIN key glass rendering with the native keyboard on ColorOS 16 and 17.
 - Volume settings and volume panel glass have separate switches. ColorOS blur updates apply the radius adjustment once.
 - Local import accepts JSON with a nonstandard MIME type and clamps older values to supported ranges. Import failures show the reason.
 - Playback position controls the seek bar in both alternative large-player layouts.
