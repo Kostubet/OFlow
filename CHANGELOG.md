@@ -4,7 +4,7 @@
 
 ## Русский
 
-### Сборка 533
+### Сборка 534
 
 - OFlow проверяет новые уведомления при открытии и пока приложение активно. В фоне проверку планирует Android.
 - У каталога канал со всплывающими баннерами для новых установок. В системном уведомлении видны аватар, событие и конфиг. Несколько непрочитанных собираются в сводку.
@@ -662,7 +662,7 @@
 
 ## English
 
-### Build 533
+### Build 534
 
 - OFlow checks for notifications on open and while active. Android schedules background checks.
 - New installs use a catalog channel with heads-up alerts, avatars, event and config details, and a summary for multiple unread events.
