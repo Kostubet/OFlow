@@ -40,7 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private val configPreviewSurfaces = listOf(
-    ConfigPreviewSurface.ICONS to R.string.community_section_icons,
+    ConfigPreviewSurface.ICONS to R.string.community_preview_icons,
     ConfigPreviewSurface.FOLDERS to R.string.community_section_folders,
     ConfigPreviewSurface.PHOTO to R.string.community_section_widgets,
     ConfigPreviewSurface.DOCK to R.string.community_section_dock,
@@ -87,7 +87,7 @@ internal fun CommunityConfigPreview(document: SettingsTransfer.Document, modifie
     Card(modifier.fillMaxWidth(), insideMargin = PaddingValues(12.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OverlayDropdownPreference(
-                title = stringResource(R.string.ui_config_preview_title),
+                title = stringResource(R.string.community_preview),
                 items = labels,
                 selectedIndex = selected,
                 onSelectedIndexChange = { selected = it },

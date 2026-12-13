@@ -8,30 +8,36 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 import io.github.suqi8.coui.kmp.icon.COUIIcons
+import io.github.suqi8.coui.kmp.icon.extended.Favorites
+import io.github.suqi8.coui.kmp.icon.extended.FavoritesFill
 
-// COUI 2.1 ships both star states but has no heart or notification bell in the icon set.
-private val heartOutline by lazy { heart(false) }
-private val heartSolid by lazy { heart(true) }
+internal val COUIIcons.CommunityHeart get() = Favorites
+internal val COUIIcons.CommunityHeartFill get() = FavoritesFill
 
-internal val COUIIcons.CommunityHeart get() = heartOutline
-internal val COUIIcons.CommunityHeartFill get() = heartSolid
+// COUI uses a heart for Favorites, so draw a distinct star with the same stroke weight.
+private val outlineStar by lazy { star(false) }
+private val filledStar by lazy { star(true) }
 
-private fun heart(filled: Boolean): ImageVector = ImageVector.Builder(
-    name = if (filled) "CommunityHeartFill" else "CommunityHeart",
+internal val COUIIcons.CommunityStar get() = outlineStar
+internal val COUIIcons.CommunityStarFill get() = filledStar
+
+private fun star(filled: Boolean): ImageVector = ImageVector.Builder(
+    name = if (filled) "CommunityStarFill" else "CommunityStar",
     defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f,
 ).apply {
     val ink = SolidColor(Color.Black)
     path(fill = if (filled) ink else null, stroke = if (filled) null else ink,
         strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
-        moveTo(12f, 20.25f)
-        curveTo(11.62f, 20.25f, 11.32f, 20.12f, 11.02f, 19.86f)
-        curveTo(5.58f, 15.10f, 2.75f, 12.30f, 2.75f, 8.67f)
-        curveTo(2.75f, 5.84f, 4.86f, 3.9f, 7.49f, 3.9f)
-        curveTo(9.42f, 3.9f, 11.08f, 4.98f, 12f, 6.37f)
-        curveTo(12.92f, 4.98f, 14.58f, 3.9f, 16.51f, 3.9f)
-        curveTo(19.14f, 3.9f, 21.25f, 5.84f, 21.25f, 8.67f)
-        curveTo(21.25f, 12.3f, 18.42f, 15.10f, 12.98f, 19.86f)
-        curveTo(12.68f, 20.12f, 12.38f, 20.25f, 12f, 20.25f)
+        moveTo(12f, 3.0f)
+        lineTo(14.86f, 8.75f)
+        lineTo(21.25f, 9.68f)
+        lineTo(16.63f, 14.16f)
+        lineTo(17.72f, 20.54f)
+        lineTo(12f, 17.52f)
+        lineTo(6.28f, 20.54f)
+        lineTo(7.37f, 14.16f)
+        lineTo(2.75f, 9.68f)
+        lineTo(9.14f, 8.75f)
         close()
     }
 }.build()

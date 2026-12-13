@@ -64,8 +64,6 @@ import io.github.suqi8.coui.kmp.basic.TextFieldMode
 import io.github.suqi8.coui.kmp.icon.COUIIcons
 import io.github.suqi8.coui.kmp.icon.extended.Add
 import io.github.suqi8.coui.kmp.icon.extended.Contacts
-import io.github.suqi8.coui.kmp.icon.extended.Favorites
-import io.github.suqi8.coui.kmp.icon.extended.FavoritesFill
 import io.github.suqi8.coui.kmp.layout.DialogButtonBar
 import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction
 import io.github.suqi8.coui.kmp.overlay.OverlayBottomSheet
@@ -391,7 +389,7 @@ internal fun CatalogReaction(
     val vector = if (like) {
         if (active) COUIIcons.CommunityHeartFill else COUIIcons.CommunityHeart
     } else {
-        if (active) COUIIcons.FavoritesFill else COUIIcons.Favorites
+        if (active) COUIIcons.CommunityStarFill else COUIIcons.CommunityStar
     }
     val label = stringResource(if (like) {
         if (active) R.string.community_unlike else R.string.community_like
@@ -525,7 +523,7 @@ internal fun CommunityAccountScreen(
                 Card(Modifier.fillMaxWidth()) {
                     CardListGroup {
                         item { ArrowPreference(stringResource(R.string.community_filter_favorites),
-                            startAction = { Icon(COUIIcons.Favorites, null, Modifier.size(24.dp)) },
+                            startAction = { Icon(COUIIcons.CommunityStar, null, Modifier.size(24.dp)) },
                             onClick = { open(CatalogFilter.FAVORITES) }) }
                     }
                 }

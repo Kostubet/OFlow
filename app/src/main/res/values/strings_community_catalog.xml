@@ -35,7 +35,9 @@
     <string name="community_notification_open_settings">Open Android notification settings</string>
     <string name="community_notification_more">Unread in the catalog</string>
     <string name="community_current_settings">Current OFlow settings</string>
-    <string name="community_preview_banners">Notification banners</string>
+    <string name="community_preview">Preview</string>
+    <string name="community_preview_icons">Icons</string>
+    <string name="community_preview_banners">Banners</string>
     <string name="community_preview_live">Live alerts</string>
     <string name="community_preview_volume">Volume panel</string>
 </resources>

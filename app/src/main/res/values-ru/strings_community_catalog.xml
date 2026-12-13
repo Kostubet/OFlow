@@ -35,7 +35,9 @@
     <string name="community_notification_open_settings">Открыть настройки уведомлений Android</string>
     <string name="community_notification_more">Непрочитанные в каталоге</string>
     <string name="community_current_settings">Текущие настройки OFlow</string>
-    <string name="community_preview_banners">Баннеры уведомлений</string>
+    <string name="community_preview">Предпросмотр</string>
+    <string name="community_preview_icons">Иконки</string>
+    <string name="community_preview_banners">Баннеры</string>
     <string name="community_preview_live">Живые оповещения</string>
     <string name="community_preview_volume">Панель громкости</string>
 </resources>

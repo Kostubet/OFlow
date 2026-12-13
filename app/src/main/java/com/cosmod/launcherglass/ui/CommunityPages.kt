@@ -1,11 +1,13 @@
 package com.cosmod.launcherglass.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -16,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -255,9 +258,14 @@ internal fun CommunityConfigScreen(
         title = loaded?.document?.metadata?.title?.takeIf(String::isNotBlank)
             ?: stringResource(R.string.community_config_name),
         onBack = onBack, topBarStyle = CouiTopBarStyle.Refreshed, topBarGlowEnabled = false,
-        floatingActionButton = {
-            if (loaded != null && entry != null) entry.reactions?.let { reactions ->
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        bottomBar = {
+            if (loaded != null) Row(
+                Modifier.fillMaxWidth().background(COUITheme.colorScheme.background)
+                    .navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                entry?.reactions?.let { reactions ->
                     CatalogReaction(true, reactions.likes, reactions.liked, !request.busy, showCount = true) {
                         if (!loaded.signedIn) onAccount()
                         else request.run({ setReaction(configId, CommunityApi.Reaction.LIKE, !reactions.liked) }) {
@@ -271,15 +279,10 @@ internal fun CommunityConfigScreen(
                         }
                     }
                 }
-            }
-        },
-        bottomBar = {
-            if (loaded != null) {
-                androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().padding(16.dp)) {
-                    CatalogActionButton(stringResource(R.string.ui_config_apply), enabled = !request.busy) {
-                        action = ConfigAction.APPLY
-                    }
-                }
+                CatalogActionButton(
+                    stringResource(R.string.ui_config_apply), enabled = !request.busy,
+                    modifier = Modifier.weight(1f),
+                ) { action = ConfigAction.APPLY }
             }
         },
     ) { chrome ->
@@ -384,9 +387,14 @@ private fun CommunityCard(content: @Composable () -> Unit) {
 }
 
 @Composable
-internal fun CatalogActionButton(text: String, enabled: Boolean, onClick: () -> Unit) {
+internal fun CatalogActionButton(
+    text: String,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     io.github.suqi8.coui.kmp.basic.TextButton(
-        text = text, onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth(),
+        text = text, onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth(),
         colors = io.github.suqi8.coui.kmp.basic.ButtonDefaults.textButtonColorsPrimary(),
     )
 }
