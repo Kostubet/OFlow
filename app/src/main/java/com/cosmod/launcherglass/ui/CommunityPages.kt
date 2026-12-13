@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,6 +42,7 @@ import io.github.suqi8.coui.kmp.basic.BadgeBox
 import io.github.suqi8.coui.kmp.basic.BasicComponent
 import io.github.suqi8.coui.kmp.basic.Card
 import io.github.suqi8.coui.kmp.basic.CardListGroup
+import io.github.suqi8.coui.kmp.basic.FloatingActionButton
 import io.github.suqi8.coui.kmp.basic.Icon
 import io.github.suqi8.coui.kmp.basic.IconButton
 import io.github.suqi8.coui.kmp.basic.Text
@@ -51,6 +53,7 @@ import io.github.suqi8.coui.kmp.basic.topAppBarSearchResults
 import io.github.suqi8.coui.kmp.icon.COUIIcons
 import io.github.suqi8.coui.kmp.icon.extended.Contacts
 import io.github.suqi8.coui.kmp.icon.extended.Delete
+import io.github.suqi8.coui.kmp.icon.extended.Messages
 import io.github.suqi8.coui.kmp.icon.extended.Pin
 import io.github.suqi8.coui.kmp.preference.ArrowPreference
 import io.github.suqi8.coui.kmp.theme.COUITheme
@@ -104,7 +107,7 @@ internal fun CommunityCatalogPage(
     BackHandler(searching) { setSearch(false) }
     CouiPageScaffold(
         title = stringResource(R.string.community_title), onBack = onBack,
-        topBarStyle = CouiTopBarStyle.Refreshed, topBarGlowEnabled = false,
+        topBarStyle = CouiTopBarStyle.Refreshed, topBarGlowEnabled = false, topBarBlurOnScroll = true,
         topBarSearchState = searchState.takeIf { CommunityAccount.configured },
         topBarBottomContent = {
             if (CommunityAccount.configured) TopAppBarSearchBar(
@@ -131,7 +134,8 @@ internal fun CommunityCatalogPage(
             snapshot = snapshot,
             onPreview = {},
             onAccount = onAccount,
-            modifier = Modifier.fillMaxSize().padding(chrome.contentPadding).then(
+            pagePadding = chrome.contentPadding,
+            modifier = Modifier.fillMaxSize().then(
                 if (searching) Modifier.topAppBarSearchResults(searchState)
                 else Modifier.topAppBarSearchContent(searchState),
             ),
@@ -160,7 +164,7 @@ internal fun CommunityPublishScreen(
         title = stringResource(R.string.community_publish),
         onBack = { if (!request.busy) onBack() },
         topBarStyle = CouiTopBarStyle.Refreshed,
-        topBarGlowEnabled = false,
+        topBarGlowEnabled = false, topBarBlurOnScroll = true,
         bottomBar = {
             androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().padding(16.dp)) {
                 CatalogActionButton(stringResource(R.string.community_publish_action),
@@ -210,11 +214,11 @@ private data class CommunityDetail(
     val entry: CommunityApi.Entry?,
     val sections: List<CommunityConfigSection>,
     val signedIn: Boolean,
-    val canPin: Boolean,
+    val permissions: CommunitySocialApi.CatalogPermissions,
     val owned: Boolean,
 )
 
-private enum class ConfigAction { APPLY, REMOVE }
+private enum class ConfigAction { APPLY, REMOVE, MODERATE }
 
 @Composable
 internal fun CommunityConfigScreen(
@@ -231,7 +235,11 @@ internal fun CommunityConfigScreen(
 ) {
     var detail by remember(configId) { mutableStateOf<CommunityDetail?>(null) }
     var action by remember(configId) { mutableStateOf<ConfigAction?>(null) }
+    var showComments by rememberSaveable(configId, highlightedCommentId) {
+        mutableStateOf(highlightedCommentId != null)
+    }
     val request = rememberCommunityRequest()
+    val context = LocalContext.current.applicationContext
     val listState = rememberLazyListState()
 
     fun load() {
@@ -241,23 +249,23 @@ internal fun CommunityConfigScreen(
             val signedIn = identity != null
             val owns = signedIn && name()?.equals(doc.metadata.author, ignoreCase = true) == true
             val values = runCatching { SettingsTransfer.parse(snapshot()) }.getOrDefault(emptyMap())
-            CommunityDetail(doc, row, CommunityConfigSection.changed(SettingsTransfer.appliedValues(doc.values), values), signedIn,
-                signedIn && canPin(), owns)
+            val permissions = if (signedIn) CommunitySocialApi.permissions(context)
+                else CommunitySocialApi.CatalogPermissions()
+            CommunityDetail(doc, row, CommunityConfigSection.changed(SettingsTransfer.appliedValues(doc.values), values),
+                signedIn, permissions, owns)
         }) { detail = it }
     }
 
     LaunchedEffect(configId, revision) { load() }
-    LaunchedEffect(detail != null, highlightedCommentId) {
-        if (detail != null && highlightedCommentId != null) listState.scrollToItem(3)
-    }
 
     val loaded = detail
     val entry = loaded?.entry
+    val prefixes by rememberProfilePrefixes(listOfNotNull(entry?.authorId), revision)
     val sectionLabels = CommunityConfigSection.entries.associateWith { stringResource(it.label) }
     CouiPageScaffold(
         title = loaded?.document?.metadata?.title?.takeIf(String::isNotBlank)
             ?: stringResource(R.string.community_config_name),
-        onBack = onBack, topBarStyle = CouiTopBarStyle.Refreshed, topBarGlowEnabled = false,
+        onBack = onBack, topBarStyle = CouiTopBarStyle.Refreshed, topBarGlowEnabled = false, topBarBlurOnScroll = true,
         bottomBar = {
             if (loaded != null) Row(
                 Modifier.fillMaxWidth().background(COUITheme.colorScheme.background)
@@ -266,23 +274,31 @@ internal fun CommunityConfigScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 entry?.reactions?.let { reactions ->
-                    CatalogReaction(true, reactions.likes, reactions.liked, !request.busy, showCount = true) {
+                    CatalogReaction(true, reactions.likes, reactions.liked, !request.busy, showCount = true, floating = true) {
                         if (!loaded.signedIn) onAccount()
                         else request.run({ setReaction(configId, CommunityApi.Reaction.LIKE, !reactions.liked) }) {
                             detail = loaded.copy(entry = entry.copy(reactions = it))
                         }
                     }
-                    CatalogReaction(false, reactions.favorites, reactions.favorited, !request.busy, showCount = true) {
+                    CatalogReaction(false, reactions.favorites, reactions.favorited, !request.busy, showCount = true, floating = true) {
                         if (!loaded.signedIn) onAccount()
                         else request.run({ setReaction(configId, CommunityApi.Reaction.FAVORITE, !reactions.favorited) }) {
                             detail = loaded.copy(entry = entry.copy(reactions = it))
                         }
                     }
                 }
-                CatalogActionButton(
-                    stringResource(R.string.ui_config_apply), enabled = !request.busy,
+                FloatingActionButton(
+                    onClick = { action = ConfigAction.APPLY },
                     modifier = Modifier.weight(1f),
-                ) { action = ConfigAction.APPLY }
+                    enabled = !request.busy,
+                    shape = RoundedCornerShape(24.dp),
+                    minHeight = 44.dp,
+                    containerColor = COUITheme.colorScheme.primary,
+                    contentColor = COUITheme.colorScheme.onPrimary,
+                ) {
+                    Text(stringResource(R.string.ui_config_apply),
+                        color = COUITheme.colorScheme.onPrimary, style = COUITheme.textStyles.bodyL)
+                }
             }
         },
     ) { chrome ->
@@ -297,6 +313,7 @@ internal fun CommunityConfigScreen(
                                     title = stringResource(R.string.community_handle, metadata.author),
                                     summary = entry?.let { rememberSocialDate(it.createdAt) },
                                     startAction = { CommunityAuthorAvatar(entry?.avatarKey, Modifier.size(44.dp)) },
+                                    endActions = { prefixes[entry?.authorId]?.let { ProfilePrefixTag(it) } },
                                     onClick = { onOpenAuthor(entry?.authorId ?: "@" + metadata.author) },
                                 )
                             }
@@ -320,9 +337,9 @@ internal fun CommunityConfigScreen(
                     }
                 }
                 item(key = "manage") {
-                    if (entry != null && (loaded.canPin || loaded.owned)) CommunityCard {
+                    if (entry != null && (loaded.permissions.developer || loaded.owned || loaded.permissions.moderateConfigs)) CommunityCard {
                         CardListGroup {
-                            if (loaded.canPin) item {
+                            if (loaded.permissions.developer) item {
                                 BasicComponent(
                                     title = stringResource(if (entry.pinned) R.string.community_unpin else R.string.community_pin),
                                     startAction = { Icon(COUIIcons.Pin, null, Modifier.size(22.dp)) },
@@ -333,20 +350,28 @@ internal fun CommunityConfigScreen(
                                     },
                                 )
                             }
-                            if (loaded.owned) item {
+                            if (loaded.owned || loaded.permissions.moderateConfigs) item {
                                 BasicComponent(
-                                    title = stringResource(R.string.community_remove),
+                                    title = stringResource(if (loaded.owned) R.string.community_remove
+                                        else R.string.community_social_moderate),
                                     startAction = { Icon(COUIIcons.Delete, null, Modifier.size(22.dp),
                                         tint = COUITheme.colorScheme.labelTheme) },
-                                    enabled = !request.busy, onClick = { action = ConfigAction.REMOVE },
+                                    enabled = !request.busy,
+                                    onClick = { action = if (loaded.owned) ConfigAction.REMOVE else ConfigAction.MODERATE },
                                 )
                             }
                         }
                     }
                 }
                 item(key = "comments") {
-                    CommunityComments(configId, onOpenAuthor, onAccount, Modifier.padding(horizontal = 16.dp),
-                        highlightedCommentId)
+                    CommunityCard {
+                        ArrowPreference(
+                            title = stringResource(R.string.community_social_comments),
+                            summary = entry?.comments?.let { it.toString() },
+                            startAction = { Icon(COUIIcons.Messages, null, Modifier.size(22.dp)) },
+                            onClick = { showComments = true },
+                        )
+                    }
                 }
             }
             if (request.status != 0) item(key = "error") {
@@ -356,6 +381,22 @@ internal fun CommunityConfigScreen(
                 }
             } else if (loaded == null) item(key = "loading") { CommunityLoading() }
         }
+        if (loaded != null && showComments) CommunityDiscussion(
+            configId = configId,
+            initialCount = entry?.comments,
+            canModerate = loaded.permissions.moderateComments,
+            onCountChange = { difference ->
+                detail = detail?.let { current ->
+                    current.copy(entry = current.entry?.let { row ->
+                        row.copy(comments = (row.comments + difference).coerceAtLeast(0L))
+                    })
+                }
+            },
+            onOpenProfile = onOpenAuthor,
+            onSignIn = onAccount,
+            onDismiss = { showComments = false },
+            highlightedCommentId = highlightedCommentId,
+        )
         if (loaded != null) when (action) {
             ConfigAction.APPLY -> CommunityConfirm(
                 R.string.community_apply_title,
@@ -375,6 +416,11 @@ internal fun CommunityConfigScreen(
                     action = null
                     request.run({ remove(configId) }) { onRemoved() }
                 },
+            )
+            ConfigAction.MODERATE -> CommunityModerationSheet(
+                configId = configId,
+                onDismiss = { action = null },
+                onRemoved = { action = null; onRemoved() },
             )
             null -> Unit
         }

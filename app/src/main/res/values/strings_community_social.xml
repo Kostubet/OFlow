@@ -44,4 +44,29 @@
     <string name="community_social_show_replies">Replies · %1$d</string>
     <string name="community_social_hide_replies">Hide replies</string>
     <string name="community_social_comment_remove_hint">Remove this comment from the discussion?</string>
+    <string name="community_social_sort">Sort comments</string>
+    <string name="community_social_sort_recent">Newest first</string>
+    <string name="community_social_sort_popular">Most liked first</string>
+    <string name="community_social_add_mention">Mention someone</string>
+    <string name="community_social_likes_title">Likes</string>
+    <string name="community_social_no_favorites">No favorite configs yet</string>
+    <string name="community_social_bio">About me</string>
+    <string name="community_social_save_bio">Save bio</string>
+    <plurals name="community_social_comment_count">
+        <item quantity="one">%1$d comment</item>
+        <item quantity="other">%1$d comments</item>
+    </plurals>
+    <plurals name="community_social_view_replies">
+        <item quantity="one">Show %1$d reply</item>
+        <item quantity="other">Show %1$d replies</item>
+    </plurals>
+    <string name="community_social_developer">Lead developer</string>
+    <string name="community_social_dev_label">Dev</string>
+    <string name="community_social_verified">Verified profile</string>
+    <string name="community_social_moderate">Remove as moderator</string>
+    <string name="community_social_moderation_hint">The author will receive a notification with your reason.</string>
+    <string name="community_social_moderation_field">Reason for removal</string>
+    <string name="community_social_moderation_reason">Reason: %1$s</string>
+    <string name="community_social_notice_moderate_comment">A moderator removed your comment</string>
+    <string name="community_social_notice_moderate_config">A moderator removed your publication</string>
 </resources>

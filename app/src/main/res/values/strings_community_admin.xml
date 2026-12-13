@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="community_admin_title">Manage community</string>
+    <string name="community_admin_search">Search by nickname</string>
+    <string name="community_admin_search_hint">Enter a public nickname to manage a profile.</string>
+    <string name="community_admin_no_profiles">No matching profiles</string>
+    <string name="community_admin_access">Only the catalog developer can manage profiles.</string>
+    <string name="community_admin_permissions">Moderation permissions</string>
+    <string name="community_admin_configs">Moderate publications</string>
+    <string name="community_admin_comments">Moderate comments</string>
+    <string name="community_admin_save_permissions">Save permissions</string>
+    <string name="community_admin_badge">Verification badge</string>
+    <string name="community_admin_badge_none">No badge</string>
+    <string name="community_admin_badge_standard">Standard checkmark</string>
+    <string name="community_admin_badge_custom">Custom PNG</string>
+    <string name="community_admin_badge_select">Choose PNG</string>
+    <string name="community_admin_badge_selected">New badge preview</string>
+    <string name="community_admin_badge_invalid">Could not open this PNG. Choose another image.</string>
+    <string name="community_admin_badge_save">Save badge</string>
+    <string name="community_admin_owner_fixed">The developer’s permissions and badge are fixed.</string>
+    <string name="community_admin_tag">Profile tag</string>
+    <string name="community_admin_tag_text">Tag text</string>
+    <string name="community_admin_tag_hint">Up to 20 characters. Clear the text to remove the tag.</string>
+    <string name="community_admin_tag_color">Choose tag color</string>
+    <string name="community_admin_tag_hex">Color in HEX</string>
+    <string name="community_admin_tag_save">Save tag</string>
+</resources>

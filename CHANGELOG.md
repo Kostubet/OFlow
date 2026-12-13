@@ -4,6 +4,13 @@
 
 ## Русский
 
+### Сборка 528
+
+- Разработчик может назначать модераторов постов и комментариев, выдавать галочки и цветные теги. При удалении администрацией автор получает уведомление с причиной.
+- Обсуждение конфигов открывается в нижней панели COUI со счётчиком, сортировкой, лайками комментариев и полем ввода.
+- Обновлены профили. Добавлены поле «О себе», вкладка избранного и плавающая кнопка редактирования. Профиль открывается из всех главных вкладок.
+- Каталог добавлен в стандартное «Избранное» на вкладке «Функции». У публикаций появились даты. Системные уведомления настраиваются во входящих.
+
 ### Сборка 527
 
 - В карточке конфига сердце и звезда расположены на фиксированной панели COUI рядом с кнопкой применения. Панель не перекрывает комментарии и другие действия.
@@ -630,6 +637,13 @@
 - Основная конфигурация разработки — **OnePlus 13, ColorOS 17**. Набор системных эффектов зависит от версии System UI и лаунчера. Стекло обеих шторок рассчитано на ColorOS 17. Для его работы включите **System UI** в области LSPosed, а для стекла иконок выберите **Flux** в ColorOS. [Инструкция по установке](https://github.com/Kostubet/CPI-Kostubet-Edition/blob/main/INSTALL.md#русский)
 
 ## English
+
+### Build 528
+
+- The developer can delegate post and comment moderation independently and assign badges and colored tags. Authors receive the reason when moderators remove their content.
+- Config discussions use a COUI bottom sheet with a count, sorting, comment likes and a pinned composer.
+- Redesigned profiles with a bio, a favorites tab and a floating edit button. Profiles are accessible from every home tab.
+- The catalog is a default favorite on the Features tab and shows publication dates. System notification settings moved to the inbox.
 
 ### Build 527
 

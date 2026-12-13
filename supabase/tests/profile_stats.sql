@@ -70,8 +70,9 @@ begin
         or (stats ->> 'following_count')::int is distinct from 1 then
         raise exception 'Profile counts lost received likes or included favorites/self-likes: %', stats;
     end if;
-    if (stats - array['id', 'nickname', 'avatar_key', 'is_self', 'following', 'followed_by', 'followers',
-        'following_count', 'config_count', 'received_likes']) <> '{}'::jsonb
+    if (stats - array['id', 'nickname', 'avatar_key', 'bio', 'is_dev', 'viewer_is_dev', 'badge_kind', 'badge_key',
+        'prefix', 'prefix_color', 'is_self', 'following', 'followed_by', 'followers', 'following_count', 'config_count',
+        'received_likes']) <> '{}'::jsonb
         or (stats ->> 'is_self')::boolean is distinct from false
         or (stats ->> 'following')::boolean is distinct from false
         or (stats ->> 'followed_by')::boolean is distinct from false

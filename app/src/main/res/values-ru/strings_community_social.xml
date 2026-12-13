@@ -44,4 +44,33 @@
     <string name="community_social_show_replies">Ответы · %1$d</string>
     <string name="community_social_hide_replies">Свернуть ответы</string>
     <string name="community_social_comment_remove_hint">Удалить этот комментарий из обсуждения?</string>
+    <string name="community_social_sort">Сортировка комментариев</string>
+    <string name="community_social_sort_recent">Сначала новые</string>
+    <string name="community_social_sort_popular">Сначала популярные</string>
+    <string name="community_social_add_mention">Упомянуть пользователя</string>
+    <string name="community_social_likes_title">Лайки</string>
+    <string name="community_social_no_favorites">Пока нет избранных конфигов</string>
+    <string name="community_social_bio">О себе</string>
+    <string name="community_social_save_bio">Сохранить описание</string>
+    <plurals name="community_social_comment_count">
+        <item quantity="one">%1$d комментарий</item>
+        <item quantity="few">%1$d комментария</item>
+        <item quantity="many">%1$d комментариев</item>
+        <item quantity="other">%1$d комментария</item>
+    </plurals>
+    <plurals name="community_social_view_replies">
+        <item quantity="one">Показать %1$d ответ</item>
+        <item quantity="few">Показать %1$d ответа</item>
+        <item quantity="many">Показать %1$d ответов</item>
+        <item quantity="other">Показать %1$d ответа</item>
+    </plurals>
+    <string name="community_social_developer">Главный разработчик</string>
+    <string name="community_social_dev_label">Dev</string>
+    <string name="community_social_verified">Подтверждённый профиль</string>
+    <string name="community_social_moderate">Удалить от имени администрации</string>
+    <string name="community_social_moderation_hint">Автор получит уведомление с причиной удаления.</string>
+    <string name="community_social_moderation_field">Причина удаления</string>
+    <string name="community_social_moderation_reason">Причина: %1$s</string>
+    <string name="community_social_notice_moderate_comment">Администрация удалила ваш комментарий</string>
+    <string name="community_social_notice_moderate_config">Администрация удалила вашу публикацию</string>
 </resources>

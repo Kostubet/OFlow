@@ -815,7 +815,7 @@ internal class Settings(
         values["settings-3-5"] = langIdx
         values["appearance-layout"] = layout
         values["appearance-features-style"] = featureStyle
-        values["feature-favorites"] = (favorites ?: "icons,glass")
+        values["feature-favorites"] = (favorites ?: "icons,glass,community")
             .split(',').filter(String::isNotBlank).distinct()
     }
 

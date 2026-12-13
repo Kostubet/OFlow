@@ -128,6 +128,7 @@ internal fun RootPages(
     actions: ModuleActions,
     open: (String) -> Unit,
     onMelody: () -> Unit,
+    onProfile: () -> Unit,
     active: Boolean,
 ) {
     val bottomBackdrop = rememberPageBackdrop()
@@ -189,11 +190,19 @@ internal fun RootPages(
                             onSearch = ::search,
                             searchModifier = Modifier.lockPagerOnPress(chromeTouch),
                         ) {
-                            RestartMenu(actions, Modifier.lockPagerOnPress(chromeTouch)) { dialog = it }
+                            Row(Modifier.lockPagerOnPress(chromeTouch)) {
+                                RestartMenu(actions) { dialog = it }
+                                ModuleToolbarButton(COUIIcons.Contacts,
+                                    stringResource(R.string.community_social_public_profile), onProfile)
+                            }
                         }
                     } else null,
                     actions = {
                         if (pageId == "overview") RestartMenu(actions, Modifier.lockPagerOnPress(chromeTouch)) { dialog = it }
+                        if (!isFeatures) Box(Modifier.lockPagerOnPress(chromeTouch)) {
+                            ModuleToolbarButton(COUIIcons.Contacts,
+                                stringResource(R.string.community_social_public_profile), onProfile)
+                        }
                     },
                 ) { chrome ->
                     val padding = remember(chrome.contentPadding, bottomPadding) {
@@ -290,6 +299,7 @@ internal fun DetailPage(
         onBack = back,
         topBarStyle = iconDetailBarStyle(tabs, if (refreshed) CouiTopBarStyle.Refreshed else CouiTopBarStyle.Large),
         topBarGlowEnabled = page.id != "account",
+        topBarBlurOnScroll = page.id == "account",
         wide = isWideWindow(),
         actions = {
             if (page.id == "camera") {

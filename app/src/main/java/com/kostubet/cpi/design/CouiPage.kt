@@ -107,6 +107,7 @@ fun CouiPageScaffold(
     topBarBottomContent: @Composable () -> Unit = {},
     topBarSearchState: TopAppBarSearchState? = null,
     topBarGlowEnabled: Boolean = true,
+    topBarBlurOnScroll: Boolean = false,
     customTopBar: (@Composable (ScrollBehavior, LayerBackdrop?) -> Unit)? = null,
     snackbarHostState: SnackbarHostState? = null,
     bottomBar: @Composable () -> Unit = {},
@@ -144,6 +145,7 @@ fun CouiPageScaffold(
                         bottomContent = topBarBottomContent,
                         searchState = topBarSearchState,
                         glowEnabled = topBarGlowEnabled,
+                        blurOnScroll = topBarBlurOnScroll,
                     )
                 }
             }
@@ -219,11 +221,13 @@ fun CouiPageTopBar(
     bottomContent: @Composable () -> Unit = {},
     searchState: TopAppBarSearchState? = null,
     glowEnabled: Boolean = true,
+    blurOnScroll: Boolean = false,
 ) {
     val colors = COUITheme.colorScheme
-    // A transparent bar with a glow suppresses the divider like COUI 17; a null glow keeps a solid bar.
-    val barColor = if (backdrop != null && glowEnabled) Color.Transparent else colors.backgroundWithCard
-    val glow: (@Composable BoxScope.() -> Unit)? = if (backdrop != null && glowEnabled) {
+    // Social pages use the material only when content scrolls under the bar.
+    val barEffect = backdrop != null && (glowEnabled || blurOnScroll && scrollBehavior.glowScrollOffsetPx() != 0f)
+    val barColor = if (barEffect) Color.Transparent else colors.backgroundWithCard
+    val glow: (@Composable BoxScope.() -> Unit)? = if (backdrop != null && barEffect) {
         {
             TopAppBarGlow(
                 backdrop = backdrop,

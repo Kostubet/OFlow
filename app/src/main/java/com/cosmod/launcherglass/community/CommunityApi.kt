@@ -42,7 +42,10 @@ internal class CommunityApi(url: String, private val key: String) {
         val authorId: String? = null, val comments: Long = 0)
 
     data class Page(val entries: List<Entry>, val supportsReactions: Boolean)
-    data class Profile(val name: String?, val avatarKey: String?, val supportsAvatars: Boolean, val id: String? = null)
+    data class Profile(
+        val name: String?, val avatarKey: String?, val supportsAvatars: Boolean,
+        val id: String? = null, val bio: String? = null,
+    )
 
     fun githubSignInUrl(verifier: String): String = CommunityOAuth.authorizeUrl(base, verifier)
 
@@ -76,11 +79,15 @@ internal class CommunityApi(url: String, private val key: String) {
     fun profile(access: String): Profile = try {
         val text = rpc("cpi_get_own_profile", JSONObject(), access)
         val row = text.takeUnless { it.trim() == "null" }?.let(::JSONObject)
-        Profile(row?.getString("nickname"), row?.avatarKey("avatar_key"), true, row?.avatarKey("id"))
+        Profile(row?.getString("nickname"), row?.avatarKey("avatar_key"), true, row?.avatarKey("id"),
+            row?.takeUnless { it.isNull("bio") }?.getString("bio"))
     } catch (error: Failure) {
         if (error.code != "PGRST202") throw error
         Profile(name(access), null, false)
     }
+
+    fun setBio(access: String, bio: String): String? =
+        scalar(rpc("cpi_set_profile_bio", JSONObject().put("description", bio), access))
 
     fun setAvatar(access: String, jpegBase64: String?): String? =
         scalar(rpc("cpi_set_profile_avatar", JSONObject().put("jpeg_base64", jpegBase64 ?: JSONObject.NULL), access))
@@ -221,7 +228,10 @@ internal class CommunityApi(url: String, private val key: String) {
     }
 
     companion object {
-        private val COMMENT_QUERIES = setOf("cpi_find_config_comment_threads", "cpi_find_config_comment_replies")
+        private val COMMENT_QUERIES = setOf(
+            "cpi_find_config_comment_threads", "cpi_find_config_comment_replies",
+            "cpi_find_config_comment_threads_v2", "cpi_find_config_comment_replies_v2",
+        )
         const val PAGE_SIZE = 24
         val NICKNAME = Regex("[A-Za-z0-9_]{3,24}")
         private val AVATAR_KEY = Regex("[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}")

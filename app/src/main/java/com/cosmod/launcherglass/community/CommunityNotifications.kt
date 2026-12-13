@@ -90,10 +90,15 @@ internal object CommunityNotifications {
                 Intent(context, MainActivity::class.java).setAction(OPEN)
                     .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val moderationBody = latest.moderationReason?.let {
+                listOfNotNull(latest.configTitle, context.getString(R.string.community_social_moderation_reason, it))
+                    .joinToString("\n")
+            }
             manager.notify(NOTIFICATION_ID, Notification.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_catalog_bell)
                 .setContentTitle(context.getString(communityNoticeTitle(latest.kind), latest.actor.nickname))
-                .setContentText(latest.configTitle ?: context.getString(R.string.community_notification_more))
+                .setContentText(moderationBody ?: latest.configTitle ?: context.getString(R.string.community_notification_more))
+                .apply { if (moderationBody != null) setStyle(Notification.BigTextStyle().bigText(moderationBody)) }
                 .setNumber(unread)
                 .setContentIntent(open)
                 .setAutoCancel(true)

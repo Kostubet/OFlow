@@ -17,9 +17,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import java.lang.ref.WeakReference
 import androidx.compose.ui.Modifier
+import com.cosmod.launcherglass.community.CommunityAccount
 import com.cosmod.launcherglass.community.CommunityOAuth
+import com.cosmod.launcherglass.ui.rememberCommunityRequest
 import com.cosmod.launcherglass.community.CommunityApi
 import com.cosmod.launcherglass.ui.CatalogFilter
+import com.cosmod.launcherglass.ui.CommunityAdminScreen
 import com.cosmod.launcherglass.ui.CommunityCatalogPage
 import com.cosmod.launcherglass.ui.CommunityConfigScreen
 import com.cosmod.launcherglass.ui.CommunityConnectionsScreen
@@ -162,6 +165,7 @@ private sealed interface Route : NavKey {
     @Serializable data class Details(val id: String) : Route
     @Serializable data class CommunityConfig(val id: String, val commentId: String? = null) : Route
     @Serializable data class CommunityProfile(val id: String) : Route
+    @Serializable data class CommunityAdministration(val id: String?) : Route
     @Serializable data class CommunityConnections(val id: String, val outgoing: Boolean) : Route
     @Serializable data object CommunityEditProfile : Route
     @Serializable data class CommunityPublish(val nickname: String) : Route
@@ -214,6 +218,16 @@ fun OFlowRoot(
                     }
                 }
             }
+            val ownProfileRequest = rememberCommunityRequest()
+            val openOwnProfile: () -> Unit = {
+                if (!CommunityAccount.configured) open("account")
+                else ownProfileRequest.run({
+                    runCatching { identity?.let { profile() } }.getOrNull()
+                }) { current ->
+                    val route = current?.id ?: current?.name?.let { "@$it" }
+                    if (route != null) openProfile(route) else open("account")
+                }
+            }
             LaunchedEffect(session.communitySignIn) {
                 if (session.communitySignIn != null && backStack.lastOrNull() != Route.Details("account")) {
                     open("account")
@@ -237,6 +251,7 @@ fun OFlowRoot(
                         actions = session.actions,
                         open = open,
                         onMelody = { session.playMelody() },
+                        onProfile = openOwnProfile,
                         active = backStack.lastOrNull() == Route.Home,
                     )
                 }
@@ -288,8 +303,14 @@ fun OFlowRoot(
                         route.id, back, { openConfig(it, null) }, { open("account") },
                         onConnections = { id, outgoing -> backStack.add(Route.CommunityConnections(id, outgoing)) },
                         onEdit = { backStack.add(Route.CommunityEditProfile) },
+                        onManage = { backStack.add(Route.CommunityAdministration(it)) },
                         revision = session.communityRevision,
                     )
+                }
+                entry<Route.CommunityAdministration> { route ->
+                    CommunityAdminScreen(route.id, back, { session.communityRevision++ }) {
+                        backStack.add(Route.CommunityAdministration(it))
+                    }
                 }
                 entry<Route.CommunityConnections> { route ->
                     CommunityConnectionsScreen(route.id, route.outgoing, back, openProfile)

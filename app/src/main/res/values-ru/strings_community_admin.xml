@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="community_admin_title">Управление сообществом</string>
+    <string name="community_admin_search">Поиск по нику</string>
+    <string name="community_admin_search_hint">Введите публичный ник, чтобы настроить профиль.</string>
+    <string name="community_admin_no_profiles">Профили не найдены</string>
+    <string name="community_admin_access">Управлять профилями может только разработчик каталога.</string>
+    <string name="community_admin_permissions">Права модерации</string>
+    <string name="community_admin_configs">Модерировать публикации</string>
+    <string name="community_admin_comments">Модерировать комментарии</string>
+    <string name="community_admin_save_permissions">Сохранить права</string>
+    <string name="community_admin_badge">Галочка верификации</string>
+    <string name="community_admin_badge_none">Без галочки</string>
+    <string name="community_admin_badge_standard">Стандартная галочка</string>
+    <string name="community_admin_badge_custom">Своя галочка PNG</string>
+    <string name="community_admin_badge_select">Выбрать PNG</string>
+    <string name="community_admin_badge_selected">Предпросмотр новой галочки</string>
+    <string name="community_admin_badge_invalid">Не удалось открыть PNG. Выберите другое изображение.</string>
+    <string name="community_admin_badge_save">Сохранить галочку</string>
+    <string name="community_admin_owner_fixed">Права и галочка разработчика заданы системой.</string>
+    <string name="community_admin_tag">Тег профиля</string>
+    <string name="community_admin_tag_text">Текст тега</string>
+    <string name="community_admin_tag_hint">До 20 символов. Очистите текст, чтобы удалить тег.</string>
+    <string name="community_admin_tag_color">Выбрать цвет тега</string>
+    <string name="community_admin_tag_hex">Цвет в HEX</string>
+    <string name="community_admin_tag_save">Сохранить тег</string>
+</resources>

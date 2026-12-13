@@ -40,4 +40,5 @@
     <string name="community_preview_banners">Banners</string>
     <string name="community_preview_live">Live alerts</string>
     <string name="community_preview_volume">Volume panel</string>
+    <string name="community_publication_by_date">\@%1$s · %2$s</string>
 </resources>

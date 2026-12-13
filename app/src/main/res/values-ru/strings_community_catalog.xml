@@ -40,4 +40,5 @@
     <string name="community_preview_banners">Баннеры</string>
     <string name="community_preview_live">Живые оповещения</string>
     <string name="community_preview_volume">Панель громкости</string>
+    <string name="community_publication_by_date">\@%1$s · %2$s</string>
 </resources>

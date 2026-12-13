@@ -45,7 +45,7 @@ internal fun CommunityProfileEditScreen(onBack: () -> Unit, onChanged: () -> Uni
         title = stringResource(R.string.community_social_edit_profile),
         onBack = { if (!request.busy) onBack() },
         topBarStyle = CouiTopBarStyle.Refreshed,
-        topBarGlowEnabled = false,
+        topBarGlowEnabled = false, topBarBlurOnScroll = true,
     ) { chrome ->
         PageList(chrome, chrome.contentPadding, rememberLazyListState()) {
             item {
@@ -65,6 +65,7 @@ internal fun CommunityProfileEditor(
     val focus = LocalFocusManager.current
     var profile by remember { mutableStateOf<CommunityApi.Profile?>(null) }
     var nickname by remember { mutableStateOf(TextFieldValue()) }
+    var bio by remember { mutableStateOf(TextFieldValue()) }
     var selectedAvatar by remember { mutableStateOf<Uri?>(null) }
     var removeAvatar by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -78,6 +79,7 @@ internal fun CommunityProfileEditor(
         request.run({ profile() }) {
             profile = it
             nickname = TextFieldValue(it.name.orEmpty())
+            bio = TextFieldValue(it.bio.orEmpty())
         }
     }
     fun updated(value: CommunityApi.Profile, message: Int) {
@@ -122,6 +124,18 @@ internal fun CommunityProfileEditor(
                 request.run({ setName(name); profile() }) {
                     nickname = TextFieldValue(it.name.orEmpty())
                     updated(it, R.string.community_saved)
+                }
+            }
+            CatalogField(bio, { bio = it }, R.string.community_social_bio, 280, multiline = true, enabled = !request.busy)
+            CatalogActionButton(
+                stringResource(R.string.community_social_save_bio),
+                enabled = !request.busy && current.name != null && bio.text.trim() != current.bio.orEmpty(),
+            ) {
+                focus.clearFocus()
+                val description = bio.text.trim()
+                request.run({ setBio(description) }) { saved ->
+                    bio = TextFieldValue(saved.orEmpty())
+                    updated(current.copy(bio = saved), R.string.community_saved)
                 }
             }
         }

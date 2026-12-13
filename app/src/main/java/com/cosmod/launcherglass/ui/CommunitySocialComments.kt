@@ -6,23 +6,27 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,7 +35,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextRange
@@ -54,14 +61,22 @@ import io.github.suqi8.coui.kmp.basic.DropdownEntry
 import io.github.suqi8.coui.kmp.basic.DropdownItem
 import io.github.suqi8.coui.kmp.basic.Icon
 import io.github.suqi8.coui.kmp.basic.IconButton
+import io.github.suqi8.coui.kmp.basic.HorizontalDivider
 import io.github.suqi8.coui.kmp.basic.Text
 import io.github.suqi8.coui.kmp.basic.TextField
 import io.github.suqi8.coui.kmp.basic.TextFieldMode
 import io.github.suqi8.coui.kmp.icon.COUIIcons
+import io.github.suqi8.coui.kmp.icon.extended.ChevronForward
 import io.github.suqi8.coui.kmp.icon.extended.Close
 import io.github.suqi8.coui.kmp.icon.extended.Send
+import io.github.suqi8.coui.kmp.icon.extended.Sort
+import io.github.suqi8.coui.kmp.icon.extended.ExpandLess
+import io.github.suqi8.coui.kmp.icon.extended.ExpandMore
+import io.github.suqi8.coui.kmp.overlay.OverlayBottomSheet
 import io.github.suqi8.coui.kmp.popup.OverlayDropdownPopup
 import io.github.suqi8.coui.kmp.theme.COUITheme
+import io.github.suqi8.coui.kmp.utils.COUIIndication
+import java.time.OffsetDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -75,47 +90,63 @@ private data class ReplyPage(
 )
 
 @Composable
-internal fun CommunityComments(
+internal fun CommunityDiscussion(
     configId: String,
+    initialCount: Long?,
+    canModerate: Boolean,
+    onCountChange: (Long) -> Unit,
     onOpenProfile: (String) -> Unit,
     onSignIn: () -> Unit,
-    modifier: Modifier = Modifier,
+    onDismiss: () -> Unit,
     highlightedCommentId: String? = null,
 ) {
     val context = LocalContext.current.applicationContext
     val request = rememberSocialRequest(configId)
     val focusManager = LocalFocusManager.current
     val composerFocus = remember(configId) { FocusRequester() }
+    val listState = rememberLazyListState()
     var threads by remember(configId) { mutableStateOf(emptyList<CommunitySocialApi.Comment>()) }
     var extraRoot by remember(configId) { mutableStateOf<CommunitySocialApi.Comment?>(null) }
     var replyPages by remember(configId) { mutableStateOf(emptyMap<String, ReplyPage>()) }
     var expanded by remember(configId) { mutableStateOf(emptySet<String>()) }
+    var reactions by remember(configId) { mutableStateOf(emptyMap<String, CommunitySocialApi.CommentLike>()) }
     var selectedId by remember(configId) { mutableStateOf(highlightedCommentId) }
     var missingSelection by remember(configId) { mutableStateOf(false) }
     var loaded by remember(configId) { mutableStateOf(false) }
     var hasMore by remember(configId) { mutableStateOf(false) }
     var signedIn by remember(configId) { mutableStateOf(false) }
+    var ownAvatar by remember(configId) { mutableStateOf<String?>(null) }
+    var popular by rememberSaveable(configId) { mutableStateOf(false) }
+    var sortMenu by remember { mutableStateOf(false) }
     var draft by rememberSaveable(configId, stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
     var replyTo by remember(configId) { mutableStateOf<ReplyTarget?>(null) }
     var delete by remember(configId) { mutableStateOf<ReplyTarget?>(null) }
+    var moderate by remember(configId) { mutableStateOf<ReplyTarget?>(null) }
 
-    fun load(focusId: String? = highlightedCommentId) {
+    fun load(focusId: String? = highlightedCommentId, orderByLikes: Boolean = popular) {
+        val readAvatar = !loaded
         request.run({
-            val page = CommunitySocialApi.threads(context, configId)
+            val page = CommunitySocialApi.threads(context, configId, popular = orderByLikes)
             val root = focusId?.let { id ->
                 page.firstOrNull { it.id == id } ?: CommunitySocialApi.threads(context, configId, focusId = id).firstOrNull()
             }
             val replies = if (root != null && focusId != root.id) {
                 val rows = CommunitySocialApi.replies(context, configId, root.id)
-                val focus = focusId?.takeUnless { id -> rows.any { it.id == id } }
+                val focus = focusId.takeUnless { id -> rows.any { it.id == id } }
                     ?.let { CommunitySocialApi.replies(context, configId, root.id, focusId = it).firstOrNull() }
                 ReplyPage(rows, rows.size == CommunityApi.PAGE_SIZE, focus)
             } else null
-            ThreadSnapshot(page, root, replies, CommunityAccount.get(context).identity != null)
+            val account = CommunityAccount.get(context)
+            val authenticated = account.identity != null
+            ThreadSnapshot(page, root, replies, authenticated,
+                if (authenticated && readAvatar) runCatching { account.profile().avatarKey }.getOrNull() else null)
         }) { result ->
             threads = result.page
             extraRoot = result.root?.takeUnless { root -> result.page.any { it.id == root.id } }
             hasMore = result.page.size == CommunityApi.PAGE_SIZE
+            popular = orderByLikes
+            // A sort refresh replaces roots, but leaves expanded reply pages in place.
+            reactions = reactions - result.page.map { it.id }.toSet()
             selectedId = focusId
             missingSelection = focusId != null && result.root == null
             val root = result.root
@@ -125,6 +156,7 @@ internal fun CommunityComments(
                 missingSelection = result.replies.focused == null && result.replies.rows.none { it.id == focusId }
             }
             signedIn = result.signedIn
+            if (readAvatar) ownAvatar = result.avatarKey
             loaded = true
         }
     }
@@ -149,114 +181,198 @@ internal fun CommunityComments(
     }
 
     LaunchedEffect(configId, highlightedCommentId) { load() }
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SocialHeading(R.string.community_social_comments)
-        if (loaded && signedIn) Card(Modifier.fillMaxWidth(), insideMargin = PaddingValues(10.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                replyTo?.let { target ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = stringResource(R.string.community_social_reply_to, target.comment.author.nickname),
-                            modifier = Modifier.weight(1f),
-                            color = COUITheme.colorScheme.labelSecondary,
-                            style = COUITheme.textStyles.bodyM,
-                        )
-                        IconButton(
-                            onClick = { replyTo = null }, enabled = !request.busy,
-                            material = false, backgroundColor = Color.Transparent,
-                        ) {
-                            Icon(COUIIcons.Close, stringResource(R.string.community_social_reply_cancel), Modifier.size(18.dp))
-                        }
+    val lines = remember(threads, extraRoot, replyPages, expanded) {
+        buildList {
+            (listOfNotNull(extraRoot) + threads).forEach { root ->
+                add(DiscussionLine(root, root))
+                if (root.id in expanded) replyPages[root.id]?.let { page ->
+                    val rows = listOfNotNull(page.focused) + page.rows
+                    rows.forEachIndexed { index, reply ->
+                        add(DiscussionLine(root, reply, page.hasMore && index == rows.lastIndex))
                     }
                 }
-                CommentComposer(
-                    draft = draft,
-                    onDraft = { draft = it },
-                    enabled = !request.busy,
-                    modifier = Modifier.focusRequester(composerFocus),
-                    onSend = {
-                        val content = draft.text.trim()
-                        val target = replyTo
-                        focusManager.clearFocus()
-                        request.run({ CommunitySocialApi.addComment(context, configId, target?.comment?.id, content) }) { id ->
-                            draft = TextFieldValue()
-                            replyTo = null
-                            load(id)
-                        }
-                    },
+            }
+        }
+    }
+    val prefixes by rememberProfilePrefixes(remember(lines) { lines.map { it.comment.author.id }.distinct() })
+    LaunchedEffect(selectedId, loaded) {
+        val target = lines.indexOfFirst { it.comment.id == selectedId }
+        if (target >= 0) listState.scrollToItem(target)
+    }
+
+    val title = initialCount?.let {
+        pluralStringResource(R.plurals.community_social_comment_count, pluralCount(it), it)
+    } ?: stringResource(R.string.community_social_comments)
+    val recentLabel = stringResource(R.string.community_social_sort_recent)
+    val popularLabel = stringResource(R.string.community_social_sort_popular)
+    OverlayBottomSheet(
+        show = true,
+        title = title,
+        startAction = {
+            IconButton(onClick = onDismiss, material = false, backgroundColor = Color.Transparent) {
+                Icon(COUIIcons.Close, stringResource(R.string.ui_close), Modifier.size(22.dp))
+            }
+        },
+        endAction = {
+            if (threads.any { it.reaction != null }) Box {
+                IconButton(
+                    onClick = { sortMenu = true }, enabled = !request.busy,
+                    material = false, backgroundColor = Color.Transparent,
+                ) {
+                    Icon(COUIIcons.Sort, stringResource(R.string.community_social_sort), Modifier.size(22.dp))
+                }
+                OverlayDropdownPopup(
+                    entry = DropdownEntry(listOf(
+                        DropdownItem(text = recentLabel, onClick = {
+                            sortMenu = false
+                            if (popular) load(focusId = null, orderByLikes = false)
+                        }),
+                        DropdownItem(text = popularLabel, onClick = {
+                            sortMenu = false
+                            if (!popular) load(focusId = null, orderByLikes = true)
+                        }),
+                    )),
+                    show = sortMenu, onDismiss = { sortMenu = false }, onDismissFinished = {},
+                    maxHeight = null, dropdownColors = DropdownDefaults.dropdownColors(),
+                    renderInRootScaffold = false,
                 )
             }
-        } else if (loaded) {
-            CouiAction(stringResource(R.string.community_social_sign_in), false, onSignIn)
-        }
-
-        request.error?.let { error ->
-            if (error != R.string.community_social_sign_in) CommentStatus(error)
-            when {
-                error.isSignInError() -> CouiAction(stringResource(R.string.community_social_sign_in), false, onSignIn)
-                !loaded && error != R.string.community_social_unavailable ->
-                    CouiAction(stringResource(R.string.community_social_retry), false, { load() })
-            }
-        }
-        if (missingSelection) CommentStatus(R.string.community_social_comment_missing)
-        if (loaded && threads.isEmpty() && extraRoot == null) CommentStatus(R.string.community_social_no_comments)
-
-        (listOfNotNull(extraRoot) + threads).forEach { root ->
-            key(root.id) {
-                Card(Modifier.fillMaxWidth(), insideMargin = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
-                    Column {
+        },
+        onDismissRequest = onDismiss,
+        showInMaxHeight = true,
+        renderInRootScaffold = false,
+    ) {
+        Column(Modifier.fillMaxSize().imePadding()) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                items(lines, key = { it.comment.id }) { line ->
+                    val root = line.root
+                    val comment = line.comment
+                    val nested = root.id != comment.id
+                    val visibleReaction = reactions[comment.id] ?: comment.reaction
+                    Column(Modifier.padding(start = if (nested) 42.dp else 0.dp)) {
                         CommentRow(
-                            root, root.id == selectedId, !request.busy, onOpenProfile,
-                            onReply = { showReplyTo(root, root) }, onDelete = { delete = ReplyTarget(root.id, root) },
-                        )
-                        val open = root.id in expanded
-                        if (root.replyCount > 0) {
-                            val label = if (open) stringResource(R.string.community_social_hide_replies)
-                                else stringResource(R.string.community_social_show_replies, root.replyCount)
-                            io.github.suqi8.coui.kmp.basic.TextButton(
-                                text = label,
-                                onClick = {
-                                    if (open) expanded = expanded - root.id
-                                    else if (root.id in replyPages) expanded = expanded + root.id
-                                    else loadReplies(root.id)
-                                },
-                                enabled = !request.busy,
-                                modifier = Modifier.align(Alignment.Start).padding(start = 38.dp),
-                            )
-                        }
-                        if (open) replyPages[root.id]?.let { page ->
-                            Column(Modifier.padding(start = 26.dp)) {
-                                (listOfNotNull(page.focused) + page.rows).forEach { reply ->
-                                    key(reply.id) {
-                                        CommentRow(
-                                            reply, reply.id == selectedId, !request.busy, onOpenProfile,
-                                            onReply = { showReplyTo(root, reply) },
-                                            onDelete = { delete = ReplyTarget(root.id, reply) },
-                                        )
-                                    }
+                            comment = comment,
+                            prefix = prefixes[comment.author.id],
+                            highlighted = comment.id == selectedId,
+                            nested = nested,
+                            enabled = !request.busy,
+                            reaction = visibleReaction,
+                            onOpenProfile = onOpenProfile,
+                            onReply = { showReplyTo(root, comment) },
+                            onDelete = { delete = ReplyTarget(root.id, comment) },
+                            onModerate = if (canModerate && !comment.canDelete) {
+                                { moderate = ReplyTarget(root.id, comment) }
+                            } else null,
+                            onLike = {
+                                if (visibleReaction != null) {
+                                    if (!signedIn) onSignIn()
+                                    else request.run({
+                                        CommunitySocialApi.setCommentLike(context, configId, comment.id, !visibleReaction.selected)
+                                    }) { updated -> reactions = reactions + (comment.id to updated) }
                                 }
-                                if (page.hasMore) CouiAction(
-                                    stringResource(R.string.community_more), false,
-                                    { loadReplies(root.id, next = true) }, enabled = !request.busy,
-                                )
+                            },
+                        )
+                        if (!nested && root.replyCount > 0) {
+                            val open = root.id in expanded
+                            ReplyDisclosure(root.replyCount, open, !request.busy) {
+                                if (open) expanded = expanded - root.id
+                                else if (root.id in replyPages) expanded = expanded + root.id
+                                else loadReplies(root.id)
                             }
                         }
+                        if (line.moreReplies) CouiAction(
+                            stringResource(R.string.community_more), false,
+                            { loadReplies(root.id, next = true) }, enabled = !request.busy,
+                        )
                     }
                 }
+                if (missingSelection) item("missing") { CommentStatus(R.string.community_social_comment_missing) }
+                if (loaded && lines.isEmpty()) item("empty") { CommentStatus(R.string.community_social_no_comments) }
+                request.error?.let { error -> item("error") {
+                    if (error != R.string.community_social_sign_in) CommentStatus(error)
+                    when {
+                        error.isSignInError() -> CouiAction(stringResource(R.string.community_social_sign_in), false, onSignIn)
+                        !loaded && error != R.string.community_social_unavailable ->
+                            CouiAction(stringResource(R.string.community_social_retry), false, { load() })
+                    }
+                } }
+                if (request.busy) item("loading") { CommunityLoading() }
+                if (hasMore) item("more") {
+                    CouiAction(
+                        text = stringResource(R.string.community_more), primary = false, enabled = !request.busy,
+                        onClick = {
+                            request.run({ CommunitySocialApi.threads(context, configId, after = threads.last(), popular = popular) }) { page ->
+                                threads = (threads + page).distinctBy { it.id }
+                                if (threads.any { it.id == extraRoot?.id }) extraRoot = null
+                                hasMore = page.size == CommunityApi.PAGE_SIZE
+                            }
+                        },
+                    )
+                }
+            }
+            if (loaded) {
+                HorizontalDivider()
+                if (signedIn) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp)) {
+                        replyTo?.let { target ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = stringResource(R.string.community_social_reply_to, target.comment.author.nickname),
+                                    modifier = Modifier.weight(1f), color = COUITheme.colorScheme.labelSecondary,
+                                    style = COUITheme.textStyles.bodyS,
+                                )
+                                IconButton(onClick = { replyTo = null }, enabled = !request.busy,
+                                    material = false, backgroundColor = Color.Transparent) {
+                                    Icon(COUIIcons.Close, stringResource(R.string.community_social_reply_cancel), Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                        CommentComposer(
+                            draft = draft,
+                            onDraft = { draft = it },
+                            avatarKey = ownAvatar,
+                            enabled = !request.busy,
+                            modifier = Modifier.focusRequester(composerFocus),
+                            onMention = {
+                                mentionAtSelection(draft)?.let { draft = it }
+                                composerFocus.requestFocus()
+                            },
+                            onSend = {
+                                val content = draft.text.trim()
+                                val target = replyTo
+                                focusManager.clearFocus()
+                                request.run({ CommunitySocialApi.addComment(context, configId, target?.comment?.id, content) }) { id ->
+                                    draft = TextFieldValue()
+                                    replyTo = null
+                                    onCountChange(1L)
+                                    load(id)
+                                }
+                            },
+                        )
+                    }
+                } else CouiAction(stringResource(R.string.community_social_sign_in), false, onSignIn,
+                    modifier = Modifier.fillMaxWidth().padding(8.dp))
             }
         }
-        if (request.busy) CommunityLoading()
-        if (hasMore) CouiAction(
-            text = stringResource(R.string.community_more), primary = false, enabled = !request.busy,
-            onClick = {
-                request.run({ CommunitySocialApi.threads(context, configId, after = threads.last()) }) { page ->
-                    threads = (threads + page).distinctBy { it.id }
-                    if (threads.any { it.id == extraRoot?.id }) extraRoot = null
-                    hasMore = page.size == CommunityApi.PAGE_SIZE
-                }
-            },
-        )
-
+        moderate?.let { target ->
+            CommunityModerationSheet(
+                configId = configId, commentId = target.comment.id,
+                onDismiss = { moderate = null },
+                onRemoved = {
+                    moderate = null
+                    if (replyTo?.comment?.id == target.comment.id) replyTo = null
+                    replyPages = replyPages - target.rootId
+                    expanded = expanded - target.rootId
+                    onCountChange(-1L)
+                    load()
+                },
+            )
+        }
         delete?.let { target ->
             CommunityConfirm(
                 R.string.community_social_comment_remove,
@@ -269,6 +385,7 @@ internal fun CommunityComments(
                         if (replyTo?.comment?.id == target.comment.id) replyTo = null
                         replyPages = replyPages - target.rootId
                         expanded = expanded - target.rootId
+                        onCountChange(-1L)
                         load()
                     }
                 },
@@ -277,23 +394,33 @@ internal fun CommunityComments(
     }
 }
 
+private data class DiscussionLine(
+    val root: CommunitySocialApi.Comment,
+    val comment: CommunitySocialApi.Comment,
+    val moreReplies: Boolean = false,
+)
+
 private data class ThreadSnapshot(
     val page: List<CommunitySocialApi.Comment>,
     val root: CommunitySocialApi.Comment?,
     val replies: ReplyPage?,
     val signedIn: Boolean,
+    val avatarKey: String?,
 )
 
 @Composable
 private fun CommentComposer(
     draft: TextFieldValue,
     onDraft: (TextFieldValue) -> Unit,
+    avatarKey: String?,
     enabled: Boolean,
     modifier: Modifier = Modifier,
+    onMention: () -> Unit,
     onSend: () -> Unit,
 ) {
     val context = LocalContext.current.applicationContext
     val match = currentMention(draft)
+    val mentionLabel = stringResource(R.string.community_social_add_mention)
     var candidates by remember { mutableStateOf(emptyList<CommunitySocialApi.Author>()) }
     val prefix = match?.groupValues?.get(1)
     LaunchedEffect(prefix) {
@@ -309,20 +436,28 @@ private fun CommentComposer(
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            CommunityAuthorAvatar(avatarKey, Modifier.size(34.dp))
             TextField(
                 value = draft,
                 onValueChange = { if (it.text.length <= CommunitySocialApi.COMMENT_LIMIT) onDraft(it) },
                 label = stringResource(R.string.community_social_comment),
                 modifier = modifier.weight(1f),
                 backgroundMode = TextFieldMode.Rectangle,
-                cornerRadius = 16.dp,
+                cornerRadius = 22.dp,
                 singleLine = false,
-                maxLines = 4,
+                maxLines = 3,
                 enabled = enabled,
             )
             IconButton(
-                onClick = onSend, enabled = enabled && draft.text.isNotBlank(),
+                onClick = onMention, enabled = enabled, minWidth = 40.dp,
+                material = false, backgroundColor = Color.Transparent,
+            ) {
+                Text("@", Modifier.semantics { contentDescription = mentionLabel },
+                    style = COUITheme.textStyles.bodyL)
+            }
+            IconButton(
+                onClick = onSend, minWidth = 40.dp, enabled = enabled && draft.text.isNotBlank(),
                 material = false, backgroundColor = Color.Transparent,
             ) {
                 Icon(COUIIcons.Send, stringResource(R.string.community_social_send), Modifier.size(22.dp),
@@ -361,54 +496,61 @@ private fun CommentComposer(
 @Composable
 private fun CommentRow(
     comment: CommunitySocialApi.Comment,
+    prefix: CommunitySocialApi.ProfilePrefix?,
     highlighted: Boolean,
+    nested: Boolean,
     enabled: Boolean,
+    reaction: CommunitySocialApi.CommentLike?,
     onOpenProfile: (String) -> Unit,
     onReply: () -> Unit,
     onDelete: () -> Unit,
+    onModerate: (() -> Unit)?,
+    onLike: () -> Unit,
 ) {
-    val focus = remember { BringIntoViewRequester() }
     var menu by remember(comment.id) { mutableStateOf(false) }
     val replyLabel = stringResource(R.string.community_social_reply)
     val deleteLabel = stringResource(R.string.community_social_comment_remove)
-    LaunchedEffect(highlighted) {
-        if (highlighted) {
-            withFrameNanos { }
-            focus.bringIntoView()
-        }
-    }
-    Box(Modifier.fillMaxWidth().bringIntoViewRequester(focus)) {
+    val moderateLabel = stringResource(R.string.community_social_moderate)
+    val highlight = COUITheme.colorScheme.labelPrimary.copy(alpha = 0.075f)
+    val press = remember(highlight) { COUIIndication(pressColor = highlight) }
+    Box(Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth().combinedClickable(
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).combinedClickable(
+                interactionSource = null,
+                indication = press,
                 enabled = enabled && comment.body != null,
                 onClickLabel = replyLabel,
                 onClick = onReply,
                 onLongClick = { menu = true },
-            ).padding(horizontal = 4.dp, vertical = 7.dp),
-            horizontalArrangement = Arrangement.spacedBy(9.dp),
+            ).padding(horizontal = 8.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.Top,
         ) {
             val handle = "@" + comment.author.nickname
             CommunityAuthorAvatar(
                 comment.author.avatarKey,
-                Modifier.size(32.dp).clip(CircleShape).clickable(onClickLabel = handle) { onOpenProfile(comment.author.id) },
+                Modifier.size(if (nested) 26.dp else 36.dp).clip(CircleShape)
+                    .clickable(onClickLabel = handle) { onOpenProfile(comment.author.id) },
             )
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(handle, color = if (highlighted) COUITheme.colorScheme.labelTheme else COUITheme.colorScheme.labelPrimary,
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(handle,
+                        color = if (highlighted) COUITheme.colorScheme.labelTheme else COUITheme.colorScheme.labelSecondary,
                         style = COUITheme.textStyles.bodyM,
                         modifier = Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(rememberSocialDate(comment.createdAt), color = COUITheme.colorScheme.labelSecondary,
-                        style = COUITheme.textStyles.bodyS, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                val replyTo = comment.replyTo
-                if (replyTo != null) {
-                    val parent = comment.replyToId
-                    Text(
-                        text = stringResource(R.string.community_social_reply_to, replyTo),
-                        color = COUITheme.colorScheme.labelSecondary, style = COUITheme.textStyles.bodyS,
-                        modifier = if (parent == null) Modifier else Modifier.clickable { onOpenProfile(parent) },
-                    )
+                    prefix?.let { ProfilePrefixTag(it, Modifier.widthIn(max = 96.dp)) }
+                    comment.replyTo?.let { replyTo ->
+                        val parent = comment.replyToId
+                        Icon(COUIIcons.ChevronForward, null, Modifier.size(13.dp),
+                            tint = COUITheme.colorScheme.labelSecondary)
+                        Text(
+                            text = "@" + replyTo, color = COUITheme.colorScheme.labelSecondary,
+                            style = COUITheme.textStyles.bodyS, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false).then(
+                                if (parent == null) Modifier else Modifier.clickable { onOpenProfile(parent) },
+                            ),
+                        )
+                    }
                 }
                 val body = comment.body
                 if (body == null) CommentStatus(R.string.community_social_comment_removed)
@@ -434,7 +576,27 @@ private fun CommentRow(
                             append(body.substring(start))
                         }
                     }
-                    Text(content, style = COUITheme.textStyles.bodyM)
+                    Text(content, style = COUITheme.textStyles.bodyM, color = COUITheme.colorScheme.labelPrimary)
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(rememberCommentTime(comment.createdAt), style = COUITheme.textStyles.bodyS,
+                        color = COUITheme.colorScheme.labelSecondary)
+                    if (body != null && reaction != null) {
+                        val label = stringResource(if (reaction.selected) R.string.community_unlike else R.string.community_like)
+                        val tint = if (reaction.selected) COUITheme.colorScheme.labelTheme else COUITheme.colorScheme.labelSecondary
+                        IconButton(
+                            onClick = onLike, enabled = enabled, minWidth = 48.dp, minHeight = 32.dp,
+                            material = false, backgroundColor = Color.Transparent,
+                            modifier = Modifier.semantics { contentDescription = "$label, ${reaction.count}" },
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(if (reaction.selected) COUIIcons.CommunityHeartFill else COUIIcons.CommunityHeart,
+                                    null, Modifier.size(19.dp), tint = tint)
+                                Text(reaction.count.toString(), color = tint, style = COUITheme.textStyles.bodyS)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -444,6 +606,9 @@ private fun CommentRow(
                     add(DropdownItem(text = replyLabel, onClick = { menu = false; onReply() }))
                     if (comment.canDelete) add(DropdownItem(
                         text = deleteLabel, onClick = { menu = false; onDelete() },
+                    ))
+                    if (onModerate != null) add(DropdownItem(
+                        text = moderateLabel, onClick = { menu = false; onModerate() },
                     ))
                 }),
                 show = menu,
@@ -455,6 +620,48 @@ private fun CommentRow(
             )
         }
     }
+}
+
+@Composable
+private fun ReplyDisclosure(count: Long, open: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val ink = COUITheme.colorScheme.labelSecondary
+    val label = if (open) stringResource(R.string.community_social_hide_replies)
+        else pluralStringResource(R.plurals.community_social_view_replies, pluralCount(count), count)
+    Row(
+        Modifier.padding(start = 52.dp, bottom = 4.dp).clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 4.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        HorizontalDivider(modifier = Modifier.width(20.dp))
+        Text(label, color = ink, style = COUITheme.textStyles.bodyS)
+        Icon(if (open) COUIIcons.ExpandLess else COUIIcons.ExpandMore, null, Modifier.size(16.dp), tint = ink)
+    }
+}
+
+private fun pluralCount(value: Long) = value.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+
+@Composable
+private fun rememberCommentTime(timestamp: String): String {
+    val fallback = rememberSocialDate(timestamp)
+    return remember(timestamp, fallback) {
+        try {
+            val time = OffsetDateTime.parse(timestamp).toInstant().toEpochMilli()
+            android.text.format.DateUtils.getRelativeTimeSpanString(time, System.currentTimeMillis(),
+                android.text.format.DateUtils.MINUTE_IN_MILLIS, android.text.format.DateUtils.FORMAT_ABBREV_RELATIVE).toString()
+        } catch (_: java.time.format.DateTimeParseException) {
+            fallback
+        }
+    }
+}
+
+private fun mentionAtSelection(draft: TextFieldValue): TextFieldValue? {
+    val start = draft.selection.min
+    val end = draft.selection.max
+    val marker = if (start > 0 && !draft.text[start - 1].isWhitespace()) " @" else "@"
+    val updated = draft.text.replaceRange(start, end, marker)
+    return updated.takeIf { it.length <= CommunitySocialApi.COMMENT_LIMIT }
+        ?.let { TextFieldValue(it, TextRange(start + marker.length)) }
 }
 
 @Composable

@@ -1,6 +1,18 @@
 package com.cosmod.launcherglass.ui
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,14 +24,23 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.cosmod.launcherglass.community.CommunityAccount
 import com.cosmod.launcherglass.R
 import com.cosmod.launcherglass.community.CommunityApi
 import com.cosmod.launcherglass.community.CommunityNotifications
@@ -30,7 +51,17 @@ import com.kostubet.cpi.design.isWideWindow
 import io.github.suqi8.coui.kmp.basic.BasicComponent
 import io.github.suqi8.coui.kmp.basic.Card
 import io.github.suqi8.coui.kmp.basic.CardListGroup
+import io.github.suqi8.coui.kmp.basic.FloatingActionButton
+import io.github.suqi8.coui.kmp.basic.HorizontalDivider
 import io.github.suqi8.coui.kmp.basic.Icon
+import io.github.suqi8.coui.kmp.basic.IconButton
+import io.github.suqi8.coui.kmp.basic.TabRowItem
+import io.github.suqi8.coui.kmp.basic.TabRow
+import io.github.suqi8.coui.kmp.icon.extended.Edit
+import io.github.suqi8.coui.kmp.icon.extended.File
+import io.github.suqi8.coui.kmp.icon.extended.GridView
+import io.github.suqi8.coui.kmp.icon.extended.Pin
+import io.github.suqi8.coui.kmp.icon.extended.Settings as SettingsIcon
 import io.github.suqi8.coui.kmp.icon.COUIIcons
 import io.github.suqi8.coui.kmp.basic.Text
 import io.github.suqi8.coui.kmp.preference.ArrowPreference
@@ -53,34 +84,76 @@ internal fun CommunityProfileScreen(
     onSignIn: () -> Unit,
     onConnections: (String, Boolean) -> Unit,
     onEdit: () -> Unit,
+    onManage: (String?) -> Unit,
     revision: Int,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current.applicationContext
     val request = rememberSocialRequest(authorId)
+    val favoriteRequest = rememberSocialRequest(authorId)
     var profile by remember(authorId) { mutableStateOf<CommunitySocialApi.Profile?>(null) }
     var publications by remember(authorId) { mutableStateOf(emptyList<CommunitySocialApi.Publication>()) }
-    var hasMore by remember(authorId) { mutableStateOf(false) }
+    var favorites by remember(authorId) { mutableStateOf(emptyList<CommunityApi.Entry>()) }
+    var hasMorePosts by remember(authorId) { mutableStateOf(false) }
+    var hasMoreFavorites by remember(authorId) { mutableStateOf(false) }
     var loaded by remember(authorId) { mutableStateOf(false) }
-    val load = {
+    var favoritesLoaded by remember(authorId) { mutableStateOf(false) }
+    var selected by rememberSaveable(authorId) { mutableIntStateOf(0) }
+
+    fun load() {
         request.run({
             val author = CommunitySocialApi.profile(context, authorId)
             author to (author?.let { CommunitySocialApi.publications(context, it.author.id) } ?: emptyList())
         }) { (author, page) ->
             profile = author
+            if (author?.isSelf != true) {
+                selected = 0
+                favorites = emptyList()
+                favoritesLoaded = false
+            }
             publications = page
-            hasMore = page.size == CommunityApi.PAGE_SIZE
+            hasMorePosts = page.size == CommunityApi.PAGE_SIZE
             loaded = true
         }
     }
 
+    fun loadFavorites(next: Boolean = false) {
+        val after = favorites.lastOrNull().takeIf { next }
+        favoriteRequest.run({
+            CommunityAccount.get(context).search("", after, mine = false, favorites = true).entries
+        }) { page ->
+            favorites = if (after == null) page else (favorites + page).distinctBy { it.id }
+            favoritesLoaded = true
+            hasMoreFavorites = page.size == CommunityApi.PAGE_SIZE
+        }
+    }
+
     LaunchedEffect(authorId, revision) { load() }
+    LaunchedEffect(authorId, profile?.isSelf, selected, revision) {
+        if (selected == 1 && profile?.isSelf == true) loadFavorites()
+    }
+
+    val me = profile?.isSelf == true
+    val editLabel = stringResource(R.string.community_social_edit_profile)
     CouiPageScaffold(
         title = stringResource(R.string.community_social_profile),
         modifier = modifier,
         onBack = onBack,
-        topBarGlowEnabled = false,
+        topBarGlowEnabled = false, topBarBlurOnScroll = true,
         wide = isWideWindow(),
+        actions = {
+            profile?.takeIf { it.viewerIsDev }?.let { current ->
+                IconButton(onClick = { onManage(current.author.id.takeUnless { current.isSelf }) },
+                    material = false, backgroundColor = Color.Transparent) {
+                    Icon(COUIIcons.SettingsIcon, stringResource(R.string.community_admin_title), Modifier.size(22.dp))
+                }
+            }
+        },
+        floatingActionButton = {
+            if (me) FloatingActionButton(onClick = onEdit, material = true) {
+                Icon(COUIIcons.Edit, editLabel, Modifier.size(24.dp))
+            }
+        },
     ) { pageScope ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().couiPageScroll(pageScope),
@@ -89,82 +162,101 @@ internal fun CommunityProfileScreen(
             val current = profile
             if (current != null) {
                 item(key = "public-profile") {
-                    SocialCard {
-                        CardListGroup {
-                            item {
-                                BasicComponent(
-                                    title = "@${current.author.nickname}",
-                                    summary = stringResource(R.string.community_social_post_count, current.configCount),
-                                    startAction = { CommunityAuthorAvatar(current.author.avatarKey, Modifier.size(52.dp)) },
-                                )
-                            }
-                            item {
-                                ArrowPreference(stringResource(R.string.community_social_following, current.followingCount),
-                                    onClick = { onConnections(current.author.id, true) })
-                            }
-                            item {
-                                ArrowPreference(stringResource(R.string.community_social_followers, current.followers),
-                                    onClick = { onConnections(current.author.id, false) })
-                            }
-                            current.receivedLikes?.let { likes ->
-                                item {
-                                    BasicComponent(
-                                        title = stringResource(R.string.community_social_received_likes, likes),
-                                        startAction = { Icon(COUIIcons.CommunityHeart, null, Modifier.size(22.dp)) },
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text(
+                                        text = stringResource(R.string.community_handle, current.author.nickname),
+                                        modifier = Modifier.weight(1f, fill = false),
+                                        color = COUITheme.colorScheme.labelPrimary,
+                                        style = COUITheme.textStyles.bodyL.copy(fontSize = 25.sp, fontWeight = FontWeight.Bold),
+                                        maxLines = 3, overflow = TextOverflow.Ellipsis,
                                     )
+                                    CommunityProfileBadge(current.isDev, current.badgeKind, current.badgeKey)
                                 }
+                                current.prefix?.let { ProfilePrefixTag(it) }
+                            }
+                            CommunityAuthorAvatar(current.author.avatarKey, Modifier.size(84.dp))
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            ProfileStat(current.followingCount, stringResource(R.string.community_social_following_title),
+                                Modifier.weight(1f)) { onConnections(current.author.id, true) }
+                            ProfileStat(current.followers, stringResource(R.string.community_social_followers_title),
+                                Modifier.weight(1f)) { onConnections(current.author.id, false) }
+                            current.receivedLikes?.let { likes ->
+                                ProfileStat(likes, stringResource(R.string.community_social_likes_title), Modifier.weight(1f))
                             }
                         }
-                        if (current.isSelf) {
-                            CouiAction(
-                                text = stringResource(R.string.community_social_edit_profile),
-                                primary = false, onClick = onEdit,
-                                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                            )
-                        } else {
+                        current.bio?.takeIf(String::isNotBlank)?.let { description ->
+                            Text(description, color = COUITheme.colorScheme.labelPrimary, style = COUITheme.textStyles.bodyM)
+                        }
+                        if (!current.isSelf) {
                             val label = when {
                                 current.following -> R.string.community_social_unfollow
                                 current.followedBy -> R.string.community_social_follow_back
                                 else -> R.string.community_social_follow
                             }
                             CouiAction(
-                                text = stringResource(label),
-                                primary = !current.following,
+                                text = stringResource(label), primary = !current.following,
                                 onClick = {
-                                    request.run({
-                                        CommunitySocialApi.follow(context, current.author.id, !current.following)
-                                    }) { profile = it }
+                                    request.run({ CommunitySocialApi.follow(context, current.author.id, !current.following) }) {
+                                        profile = it
+                                    }
                                 },
-                                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                                modifier = Modifier.fillMaxWidth(),
                                 enabled = !request.busy,
                             )
                         }
                     }
                 }
-                item(key = "publications-heading") { SocialHeading(R.string.community_social_publications, Modifier.padding(horizontal = 16.dp)) }
-                if (publications.isEmpty()) {
-                    item(key = "publications-empty") { SocialMessage(R.string.community_social_no_publications) }
+                item(key = "publications-heading") {
+                    if (me) TabRow(
+                        listOf(
+                            TabRowItem(text = stringResource(R.string.community_social_publications), icon = COUIIcons.GridView),
+                            TabRowItem(text = stringResource(R.string.community_filter_favorites), icon = COUIIcons.CommunityStar),
+                        ), selected, { selected = it }, Modifier.fillMaxWidth(),
+                    )
+                    else SocialHeading(R.string.community_social_publications, Modifier.padding(horizontal = 16.dp))
+                    HorizontalDivider()
                 }
-                items(publications, key = { it.id }) { entry ->
-                    SocialCard {
-                        ArrowPreference(
-                            title = entry.title,
-                            summary = listOfNotNull(
-                                stringResource(R.string.community_pinned).takeIf { entry.pinned },
-                                entry.description.takeIf(String::isNotBlank),
-                            ).joinToString("\n").takeIf(String::isNotEmpty),
-                            onClick = { onOpenConfig(entry.id) },
-                        )
+                if (selected == 0) {
+                    if (publications.isEmpty()) {
+                        item(key = "posts-empty") { SocialMessage(R.string.community_social_no_publications) }
                     }
-                }
-                if (hasMore) item(key = "publications-more") {
-                    SocialButton(R.string.community_more, !request.busy) {
-                        request.run({
-                            CommunitySocialApi.publications(context, current.author.id, publications.last())
-                        }) { next ->
-                            publications = (publications + next).distinctBy { it.id }
-                            hasMore = next.size == CommunityApi.PAGE_SIZE
+                    items(publications.chunked(2), key = { it.first().id }) { group ->
+                        ProfileConfigRow(group.map { ProfileConfig(it.id, it.title, it.createdAt, it.pinned, it.description) },
+                            onOpenConfig)
+                    }
+                    if (hasMorePosts) item(key = "posts-more") {
+                        SocialButton(R.string.community_more, !request.busy) {
+                            request.run({
+                                CommunitySocialApi.publications(context, current.author.id, publications.last())
+                            }) { next ->
+                                publications = (publications + next).distinctBy { it.id }
+                                hasMorePosts = next.size == CommunityApi.PAGE_SIZE
+                            }
                         }
+                    }
+                } else {
+                    if (favoritesLoaded && favorites.isEmpty()) item(key = "favorites-empty") {
+                        SocialMessage(R.string.community_social_no_favorites)
+                    }
+                    items(favorites.chunked(2), key = { "favorite-" + it.first().id }) { group ->
+                        ProfileConfigRow(group.map { ProfileConfig(it.id, it.title, it.createdAt, it.pinned, it.description) },
+                            onOpenConfig)
+                    }
+                    if (favoriteRequest.busy) item(key = "favorites-loading") { CommunityLoading() }
+                    favoriteRequest.error?.let { error -> item(key = "favorites-error") {
+                        SocialMessage(error)
+                        if (error.isSignInError()) SocialButton(R.string.community_social_sign_in, onClick = onSignIn)
+                        else SocialButton(R.string.community_social_retry, onClick = { loadFavorites() })
+                    } }
+                    if (hasMoreFavorites) item(key = "favorites-more") {
+                        SocialButton(R.string.community_more, !favoriteRequest.busy) { loadFavorites(next = true) }
                     }
                 }
             } else if (loaded) {
@@ -177,11 +269,50 @@ internal fun CommunityProfileScreen(
                     when {
                         error.isSignInError() -> SocialButton(R.string.community_social_sign_in, onClick = onSignIn)
                         !loaded && error != R.string.community_social_unavailable ->
-                            SocialButton(R.string.community_social_retry, onClick = load)
+                            SocialButton(R.string.community_social_retry, onClick = ::load)
                     }
                 }
             }
+            if (me) item(key = "edit-space") { Spacer(Modifier.height(72.dp)) }
         }
+    }
+}
+
+@Composable
+private fun ProfileStat(value: Long, label: String, modifier: Modifier, onClick: (() -> Unit)? = null) {
+    val interaction = if (onClick == null) Modifier else Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick)
+    Column(modifier.then(interaction).padding(horizontal = 3.dp, vertical = 4.dp)) {
+        Text(value.toString(), color = COUITheme.colorScheme.labelPrimary,
+            style = COUITheme.textStyles.bodyL.copy(fontWeight = FontWeight.Bold, fontSize = 20.sp))
+        Text(label, color = COUITheme.colorScheme.labelSecondary, style = COUITheme.textStyles.bodyS)
+    }
+}
+
+private data class ProfileConfig(
+    val id: String, val title: String, val createdAt: String, val pinned: Boolean, val description: String,
+)
+
+@Composable
+private fun ProfileConfigRow(entries: List<ProfileConfig>, onOpenConfig: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (entry in entries) {
+            Card(Modifier.weight(1f), insideMargin = PaddingValues(0.dp)) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable { onOpenConfig(entry.id) }
+                    .padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(if (entry.pinned) COUIIcons.Pin else COUIIcons.File, null, Modifier.size(24.dp),
+                        tint = COUITheme.colorScheme.labelTheme)
+                    Text(entry.title, style = COUITheme.textStyles.bodyL, color = COUITheme.colorScheme.labelPrimary,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (entry.description.isNotBlank()) Text(entry.description,
+                        style = COUITheme.textStyles.bodyS, color = COUITheme.colorScheme.labelSecondary,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(rememberSocialDate(entry.createdAt), style = COUITheme.textStyles.bodyS,
+                        color = COUITheme.colorScheme.labelSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        if (entries.size == 1) Spacer(Modifier.weight(1f))
     }
 }
 
@@ -207,9 +338,10 @@ internal fun CommunityConnectionsScreen(
     }
 
     LaunchedEffect(profileId, outgoing) { load() }
+    val prefixes by rememberProfilePrefixes(remember(people) { people.map { it.id } })
     CouiPageScaffold(
         title = stringResource(if (outgoing) R.string.community_social_following_title else R.string.community_social_followers_title),
-        onBack = onBack, topBarGlowEnabled = false, wide = isWideWindow(),
+        onBack = onBack, topBarGlowEnabled = false, topBarBlurOnScroll = true, wide = isWideWindow(),
     ) { pageScope ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().couiPageScroll(pageScope),
@@ -220,6 +352,7 @@ internal fun CommunityConnectionsScreen(
                     ArrowPreference(
                         title = stringResource(R.string.community_handle, person.nickname),
                         startAction = { CommunityAuthorAvatar(person.avatarKey) },
+                        endActions = { prefixes[person.id]?.let { ProfilePrefixTag(it) } },
                         onClick = { onOpenProfile(person.id) },
                     )
                 }
@@ -289,8 +422,9 @@ internal fun CommunityNotificationsScreen(
         title = stringResource(R.string.community_social_notifications),
         modifier = modifier,
         onBack = onBack,
-        topBarGlowEnabled = false,
+        topBarGlowEnabled = false, topBarBlurOnScroll = true,
         wide = isWideWindow(),
+        actions = { CommunityAndroidNoticeAction() },
     ) { pageScope ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().couiPageScroll(pageScope),
@@ -309,13 +443,21 @@ internal fun CommunityNotificationsScreen(
                     else onOpenConfig(configId, notice.commentId)
                 }
                 SocialCard {
-                    ArrowPreference(
-                        title = stringResource(communityNoticeTitle(notice.kind), notice.actor.nickname),
-                        summary = listOfNotNull(
-                            notice.configTitle,
-                            rememberSocialDate(notice.createdAt),
-                            stringResource(R.string.community_social_unread).takeIf { notice.readAt == null },
-                        ).joinToString("\n"),
+                    val title = stringResource(communityNoticeTitle(notice.kind), notice.actor.nickname)
+                    val reason = notice.moderationReason
+                    val summary = listOfNotNull(
+                        notice.configTitle,
+                        reason?.let { stringResource(R.string.community_social_moderation_reason, it) },
+                        rememberSocialDate(notice.createdAt),
+                        stringResource(R.string.community_social_unread).takeIf { notice.readAt == null },
+                    ).joinToString("\n")
+                    if (reason != null) {
+                        BasicComponent(
+                            title = title, summary = summary, enabled = !request.busy,
+                            onClick = if (notice.readAt != null) null else ({ markRead(notice.id) {} }),
+                        )
+                    } else ArrowPreference(
+                        title = title, summary = summary,
                         startAction = { CommunityAuthorAvatar(notice.actor.avatarKey, Modifier.size(38.dp)) },
                         enabled = !request.busy,
                         onClick = {
@@ -349,11 +491,40 @@ internal fun CommunityNotificationsScreen(
     }
 }
 
+@Composable
+private fun CommunityAndroidNoticeAction() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        if (allowed) {
+            CommunityNotifications.schedule(context)
+            scope.launch { runCatching { CommunityNotifications.deliver(context.applicationContext) } }
+        }
+    }
+    IconButton(
+        onClick = {
+            if (Build.VERSION.SDK_INT >= 33 &&
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+            }
+        },
+        material = false,
+        backgroundColor = Color.Transparent,
+    ) {
+        Icon(COUIIcons.SettingsIcon, stringResource(R.string.community_notification_settings), Modifier.size(22.dp))
+    }
+}
+
 internal fun communityNoticeTitle(kind: CommunitySocialApi.NoticeKind): Int = when (kind) {
     CommunitySocialApi.NoticeKind.FOLLOW -> R.string.community_social_notice_follow
     CommunitySocialApi.NoticeKind.COMMENT -> R.string.community_social_notice_comment
     CommunitySocialApi.NoticeKind.REPLY -> R.string.community_social_notice_reply
     CommunitySocialApi.NoticeKind.MENTION -> R.string.community_social_notice_mention
+    CommunitySocialApi.NoticeKind.MODERATE_COMMENT -> R.string.community_social_notice_moderate_comment
+    CommunitySocialApi.NoticeKind.MODERATE_CONFIG -> R.string.community_social_notice_moderate_config
 }
 
 @Composable

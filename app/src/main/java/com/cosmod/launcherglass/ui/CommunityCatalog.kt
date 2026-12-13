@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -46,6 +47,7 @@ import kotlinx.coroutines.CoroutineScope
 import com.cosmod.launcherglass.R
 import com.cosmod.launcherglass.community.CommunityAccount
 import com.cosmod.launcherglass.community.CommunityApi
+import com.cosmod.launcherglass.community.CommunitySocialApi
 import com.cosmod.launcherglass.community.CommunityOAuth
 import com.cosmod.launcherglass.community.CommunityNotifications
 import io.github.suqi8.coui.kmp.basic.BasicComponent
@@ -97,9 +99,10 @@ internal fun CommunityCatalog(
     showPublishButton: Boolean = true,
     refreshRevision: Int = 0,
     listModifier: Modifier = Modifier,
+    pagePadding: PaddingValues = PaddingValues(0.dp),
 ) {
     if (!CommunityAccount.configured) {
-        CommunityUnavailable()
+        Column(Modifier.padding(pagePadding)) { CommunityUnavailable() }
         return
     }
 
@@ -115,6 +118,7 @@ internal fun CommunityCatalog(
     var canPin by remember { mutableStateOf(false) }
     var supportsReactions by remember { mutableStateOf<Boolean?>(null) }
     var entries by remember { mutableStateOf<List<CommunityApi.Entry>>(emptyList()) }
+    val prefixes by rememberProfilePrefixes(remember(entries) { entries.mapNotNull { it.authorId }.distinct() }, refreshRevision)
     var hasMore by remember { mutableStateOf(false) }
     var searchLoading by remember { mutableStateOf(false) }
     var searchError by remember { mutableStateOf(0) }
@@ -141,7 +145,9 @@ internal fun CommunityCatalog(
         try {
             val isSignedIn = withContext(Dispatchers.IO) { CommunityAccount.get(context).identity != null }
             signedIn = isSignedIn
-            canPin = if (isSignedIn) withContext(Dispatchers.IO) { CommunityAccount.get(context).canPin() } else false
+            canPin = isSignedIn && onOpenConfig == null && withContext(Dispatchers.IO) {
+                CommunityAccount.get(context).canPin()
+            }
             if (!isSignedIn && catalogFilter != CatalogFilter.ALL) {
                 catalogFilter = CatalogFilter.ALL
                 entries = emptyList()
@@ -153,7 +159,9 @@ internal fun CommunityCatalog(
             request.status = communityError(error)
         }
     }
-    LaunchedEffect(filter, catalogFilter, refresh, refreshRevision) {
+    val canSearch = (!mine && !favorites) || signedIn
+    LaunchedEffect(filter, catalogFilter, canSearch, refresh, refreshRevision) {
+        if (!canSearch) return@LaunchedEffect
         searchLoading = true
         searchError = 0
         try {
@@ -193,32 +201,39 @@ internal fun CommunityCatalog(
                 modifier = Modifier.padding(horizontal = 16.dp),
             ) {}
             if (externalQuery == null) Spacer(Modifier.height(12.dp))
-            if (signedIn && showPublishButton) {
-                val visibleFilters = remember(supportsReactions) {
-                    CatalogFilter.entries.filter { supportsReactions != false || it != CatalogFilter.FAVORITES }
+            // The list must extend under the top bar so COUI can sample the scrolling content.
+            val listPadding = remember(pagePadding) {
+                object : PaddingValues by PaddingValues(horizontal = 16.dp) {
+                    override fun calculateTopPadding() = pagePadding.calculateTopPadding()
+                    override fun calculateBottomPadding() = pagePadding.calculateBottomPadding() + 88.dp
                 }
-                val selectedIdx = visibleFilters.indexOf(catalogFilter).coerceAtLeast(0)
-                SegmentButton(
-                    items = visibleFilters.map { stringResource(it.label) },
-                    selectedIndex = selectedIdx,
-                    onSelectedIndexChange = { index ->
-                        val picked = visibleFilters.getOrNull(index) ?: return@SegmentButton
-                        if (picked != catalogFilter && !request.busy) {
-                            catalogFilter = picked
-                            onFilterSelected(picked)
-                            entries = emptyList()
-                            loadedQuery = null
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-                    enabled = !request.busy,
-                )
             }
             LazyColumn(
                 modifier = Modifier.weight(1f).then(listModifier),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 88.dp),
+                contentPadding = listPadding,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                if (signedIn && showPublishButton) item(key = "catalog-filters") {
+                    val visibleFilters = remember(supportsReactions) {
+                        CatalogFilter.entries.filter { supportsReactions != false || it != CatalogFilter.FAVORITES }
+                    }
+                    val selectedIdx = visibleFilters.indexOf(catalogFilter).coerceAtLeast(0)
+                    SegmentButton(
+                        items = visibleFilters.map { stringResource(it.label) },
+                        selectedIndex = selectedIdx,
+                        onSelectedIndexChange = { index ->
+                            val picked = visibleFilters.getOrNull(index) ?: return@SegmentButton
+                            if (picked != catalogFilter && !request.busy) {
+                                catalogFilter = picked
+                                onFilterSelected(picked)
+                                entries = emptyList()
+                                loadedQuery = null
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !request.busy,
+                    )
+                }
                 if ((searchLoading || request.busy) && entries.isEmpty()) item { CommunityLoading() }
                 val message = request.status.takeIf { it != 0 } ?: searchError.takeIf { it != 0 }
                 when {
@@ -247,6 +262,7 @@ internal fun CommunityCatalog(
                                                 CatalogEntry(
                                                     entry, !request.busy && !searchLoading, canPin && onOpenConfig == null,
                                                     mine && onOpenConfig == null,
+                                                    prefix = prefixes[entry.authorId],
                                                     showLike = onOpenConfig == null,
                                                     onPreview = {
                                                         focus.clearFocus()
@@ -292,7 +308,7 @@ internal fun CommunityCatalog(
             )
         }
         FloatingActionButton(
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp + pagePadding.calculateBottomPadding()),
             enabled = !request.busy,
             visible = showPublishButton && !showPublish && !showAccountRequired,
             material = true,
@@ -349,6 +365,7 @@ private fun CatalogEntry(
     enabled: Boolean,
     canPin: Boolean,
     canRemove: Boolean,
+    prefix: CommunitySocialApi.ProfilePrefix?,
     showLike: Boolean,
     onPreview: () -> Unit,
     onReaction: (CommunityApi.Reaction, Boolean) -> Unit,
@@ -357,10 +374,11 @@ private fun CatalogEntry(
 ) {
     BasicComponent(
         title = entry.title,
-        summary = stringResource(R.string.community_handle, entry.author),
+        summary = stringResource(R.string.community_publication_by_date, entry.author, rememberSocialDate(entry.createdAt)),
         enabled = enabled,
         startAction = { CommunityAuthorAvatar(entry.avatarKey) },
         endActions = {
+            prefix?.let { ProfilePrefixTag(it, Modifier.widthIn(max = 88.dp)) }
             entry.reactions?.let { reactions ->
                 if (showLike) CatalogReaction(true, reactions.likes, reactions.liked, enabled) {
                     onReaction(CommunityApi.Reaction.LIKE, !reactions.liked)
@@ -384,6 +402,7 @@ internal fun CatalogReaction(
     active: Boolean,
     enabled: Boolean,
     showCount: Boolean = false,
+    floating: Boolean = false,
     onClick: () -> Unit,
 ) {
     val vector = if (like) {
@@ -396,19 +415,22 @@ internal fun CatalogReaction(
     } else {
         if (active) R.string.community_unfavorite else R.string.community_favorite
     })
-    IconButton(
-        onClick = onClick,
-        modifier = Modifier.semantics { contentDescription = "$label, $count"; selected = active },
-        enabled = enabled,
-        material = false,
-        backgroundColor = Color.Transparent,
-        minWidth = if (showCount) 64.dp else 48.dp,
-    ) {
+    val labelModifier = Modifier.semantics { contentDescription = "$label, $count"; selected = active }
+    val content: @Composable () -> Unit = {
         val tint = if (active) COUITheme.colorScheme.labelTheme else COUITheme.colorScheme.labelPrimary
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(vector, null, Modifier.size(22.dp), tint = tint)
             if (showCount) Text(count.toString(), color = tint, style = COUITheme.textStyles.bodyM)
         }
+    }
+    if (floating) {
+        FloatingActionButton(
+            onClick = onClick, modifier = labelModifier, enabled = enabled, material = true,
+            minWidth = 64.dp, minHeight = 44.dp, containerColor = COUITheme.colorScheme.surface,
+        ) { content() }
+    } else {
+        IconButton(onClick = onClick, modifier = labelModifier, enabled = enabled,
+            material = false, backgroundColor = Color.Transparent) { content() }
     }
 }
 
@@ -446,13 +468,6 @@ internal fun CommunityAccountScreen(
     var accountChecked by remember(profileRevision) { mutableStateOf(false) }
     var editLegacyProfile by remember { mutableStateOf(false) }
     var confirmSignOut by remember { mutableStateOf(false) }
-    val notificationScope = rememberCoroutineScope()
-    val requestNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
-        if (allowed) {
-            CommunityNotifications.schedule(context)
-            notificationScope.launch { runCatching { CommunityNotifications.deliver(context.applicationContext) } }
-        }
-    }
     LaunchedEffect(signInResult, profileRevision) {
         if (signInResult == null && accountChecked) return@LaunchedEffect
         accountChecked = true
@@ -497,25 +512,12 @@ internal fun CommunityAccountScreen(
                             startAction = { CommunityAuthorAvatar(current?.avatarKey, Modifier.size(46.dp)) },
                             enabled = !request.busy,
                             onClick = {
-                                if (canOpen) onOpenProfile?.invoke(checkNotNull(route))
+                                if (canOpen) onOpenProfile.invoke(checkNotNull(route))
                                 else if (onEditProfile != null) onEditProfile()
                                 else editLegacyProfile = true
                             },
                         )
                     }
-                    item { ArrowPreference(stringResource(R.string.community_notification_settings),
-                        summary = stringResource(R.string.community_notification_settings_summary),
-                        startAction = { Icon(COUIIcons.CommunityBell, null, Modifier.size(24.dp)) },
-                        onClick = {
-                            if (android.os.Build.VERSION.SDK_INT >= 33 &&
-                                context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
-                                    android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                                requestNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                            } else {
-                                context.startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName))
-                            }
-                        }) }
                 }
             }
             onCatalog?.let { open ->

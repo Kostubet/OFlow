@@ -9,6 +9,22 @@ internal object CommunitySocialApi {
 
     data class Author(val id: String, val nickname: String, val avatarKey: String?)
 
+    data class ProfilePrefix(val text: String, val rgb: Int)
+
+    data class ProfileAdmin(
+        val moderateConfigs: Boolean,
+        val moderateComments: Boolean,
+        val badgeKind: String?,
+        val badgeKey: String?,
+        val prefix: ProfilePrefix?,
+    )
+
+    data class CatalogPermissions(
+        val developer: Boolean = false,
+        val moderateConfigs: Boolean = false,
+        val moderateComments: Boolean = false,
+    )
+
     data class Profile(
         val author: Author,
         val isSelf: Boolean,
@@ -18,6 +34,12 @@ internal object CommunitySocialApi {
         val followingCount: Long,
         val configCount: Long,
         val receivedLikes: Long?,
+        val bio: String?,
+        val isDev: Boolean,
+        val viewerIsDev: Boolean,
+        val badgeKind: String?,
+        val badgeKey: String?,
+        val prefix: ProfilePrefix?,
     )
 
     data class Publication(
@@ -27,6 +49,8 @@ internal object CommunitySocialApi {
         val pinned: Boolean,
         val createdAt: String,
     )
+
+    data class CommentLike(val count: Long, val selected: Boolean)
 
     data class Comment(
         val id: String,
@@ -39,9 +63,10 @@ internal object CommunitySocialApi {
         val canDelete: Boolean,
         val createdAt: String,
         val replyCount: Long,
+        val reaction: CommentLike?,
     )
 
-    enum class NoticeKind { FOLLOW, COMMENT, REPLY, MENTION }
+    enum class NoticeKind { FOLLOW, COMMENT, REPLY, MENTION, MODERATE_COMMENT, MODERATE_CONFIG }
 
     data class Notice(
         val id: String,
@@ -52,6 +77,7 @@ internal object CommunitySocialApi {
         val commentId: String?,
         val createdAt: String,
         val readAt: String?,
+        val moderationReason: String?,
     )
 
     fun profile(context: Context, profileRoute: String): Profile? {
@@ -61,6 +87,49 @@ internal object CommunitySocialApi {
             .putNullable("profile_nickname", profileRoute.removePrefix("@").takeIf { byNickname })
         val result = call(context, "cpi_get_public_profile", args)
         return if (result.trim() == "null") null else JSONObject(result).profile()
+    }
+
+    fun permissions(context: Context): CatalogPermissions = try {
+        val row = JSONObject(call(context, "cpi_get_catalog_permissions", JSONObject(), true))
+        CatalogPermissions(row.getBoolean("developer"), row.getBoolean("moderate_configs"), row.getBoolean("moderate_comments"))
+    } catch (failure: CommunityApi.Failure) {
+        if (failure.code != "PGRST202") throw failure
+        CatalogPermissions(developer = CommunityAccount.get(context).canPin())
+    }
+
+    fun administration(context: Context, id: String): ProfileAdmin {
+        val row = JSONObject(call(context, "cpi_get_profile_administration", JSONObject().put("profile_id", id), true))
+        return ProfileAdmin(row.getBoolean("moderate_configs"), row.getBoolean("moderate_comments"),
+            row.optional("badge_kind"), row.optional("badge_key"), row.prefix())
+    }
+
+    fun setAdminPermissions(context: Context, id: String, moderateConfigs: Boolean, moderateComments: Boolean) {
+        call(context, "cpi_set_profile_admin_permissions", JSONObject().put("profile_id", id)
+            .put("moderate_configs", moderateConfigs).put("moderate_comments", moderateComments), true)
+    }
+
+    fun setVerification(context: Context, id: String, kind: String?, png: String? = null) {
+        call(context, "cpi_set_profile_verification", JSONObject().put("profile_id", id)
+            .putNullable("badge_kind", kind).putNullable("badge_png", png), true)
+    }
+
+    fun setPrefix(context: Context, id: String, text: String, rgb: Int?) {
+        call(context, "cpi_set_profile_prefix", JSONObject().put("profile_id", id)
+            .put("prefix", text).putNullable("prefix_color", rgb), true)
+    }
+
+    fun badge(context: Context, key: String): String? =
+        JSONArray("[${call(context, "cpi_get_profile_badge", JSONObject().put("picture_key", key))}]").let {
+            if (it.isNull(0)) null else it.getString(0)
+        }
+
+    fun prefixes(context: Context, ids: List<String>): Map<String, ProfilePrefix> = try {
+        ids.distinct().chunked(CommunityApi.PAGE_SIZE).flatMap { page ->
+            rows(context, "cpi_get_profile_labels", JSONObject().put("profile_ids", JSONArray(page)))
+        }.mapNotNull { row -> row.prefix()?.let { row.getString("id") to it } }.toMap()
+    } catch (failure: CommunityApi.Failure) {
+        if (failure.code != "PGRST202") throw failure
+        emptyMap()
     }
 
     fun follow(context: Context, profileId: String, selected: Boolean): Profile =
@@ -80,21 +149,58 @@ internal object CommunitySocialApi {
             .putNullable("after_name", after?.nickname).putNullable("after_id", after?.id))
             .map { it.author("id", "nickname") }
 
-    fun threads(context: Context, configId: String, after: Comment? = null, focusId: String? = null): List<Comment> =
-        rows(context, "cpi_find_config_comment_threads", cursor(after?.createdAt, after?.id)
-            .put("config_id", configId).putNullable("focus_id", focusId)).map { it.comment() }
+    fun threads(
+        context: Context,
+        configId: String,
+        after: Comment? = null,
+        focusId: String? = null,
+        popular: Boolean = false,
+    ): List<Comment> = commentRows(context, "cpi_find_config_comment_threads",
+        cursor(after?.createdAt, after?.id).put("config_id", configId).putNullable("focus_id", focusId)
+    ) {
+        it.put("popular", popular).putNullable("after_likes", after?.reaction?.count)
+    }
 
-    fun replies(context: Context, configId: String, rootId: String, after: Comment? = null,
-        focusId: String? = null): List<Comment> =
-        rows(context, "cpi_find_config_comment_replies", cursor(after?.createdAt, after?.id)
-            .put("config_id", configId).put("root_id", rootId).putNullable("focus_id", focusId)).map { it.comment() }
+    fun replies(
+        context: Context,
+        configId: String,
+        rootId: String,
+        after: Comment? = null,
+        focusId: String? = null,
+    ): List<Comment> = commentRows(context, "cpi_find_config_comment_replies",
+        cursor(after?.createdAt, after?.id).put("config_id", configId).put("root_id", rootId)
+            .putNullable("focus_id", focusId),
+    )
 
-    private fun JSONObject.comment(): Comment {
+    private fun commentRows(
+        context: Context,
+        rpc: String,
+        args: JSONObject,
+        withV2: (JSONObject) -> Unit = {},
+    ): List<Comment> {
+        val page = try {
+            rows(context, "${rpc}_v2", JSONObject(args.toString()).also(withV2))
+        } catch (failure: CommunityApi.Failure) {
+            if (failure.code != "PGRST202") throw failure
+            rows(context, rpc, args)
+        }
+        return page.map { it.comment() }
+    }
+
+    fun setCommentLike(context: Context, configId: String, commentId: String, selected: Boolean): CommentLike =
+        rows(context, "cpi_set_config_comment_like",
+            JSONObject().put("config_id", configId).put("comment_id", commentId).put("selected", selected),
+            authenticated = true, limit = 1).single().commentLike()
+
+    private fun JSONObject.commentLike() = CommentLike(getLong("likes"), getBoolean("liked"))
+
+    internal fun JSONObject.comment(): Comment {
         val mentions = optJSONObject("mentions")
         return Comment(getString("id"), author("author_id", "author"), optional("body"),
             optional("parent_id"), optional("reply_to"), optional("reply_to_id"),
             mentions?.let { row -> row.keys().asSequence().associateWith(row::getString) }.orEmpty(),
-            getBoolean("can_delete"), getString("created_at"), optLong("reply_count"))
+            getBoolean("can_delete"), getString("created_at"), optLong("reply_count"),
+            if (has("likes")) commentLike() else null)
     }
 
     fun addComment(context: Context, configId: String, parentId: String?, body: String): String {
@@ -112,24 +218,50 @@ internal object CommunitySocialApi {
         rows(context, "cpi_find_mention_profiles", JSONObject().put("nickname_prefix", prefix), limit = 5)
             .map { it.author("id", "nickname") }
 
-    fun notifications(context: Context, after: Notice? = null): List<Notice> =
-        rows(context, "cpi_find_notifications", cursor(after?.createdAt, after?.id), true).map {
-            Notice(it.getString("id"), NoticeKind.valueOf(it.getString("kind").uppercase()),
-                it.author("actor_id", "actor"), it.optional("config_id"), it.optional("config_title"),
-                it.optional("comment_id"), it.getString("created_at"), it.optional("read_at"))
+    fun moderate(context: Context, configId: String, commentId: String?, reason: String) {
+        val args = JSONObject().put("config_id", configId).put("reason", reason)
+        val rpc = if (commentId == null) "cpi_moderate_catalog_config" else {
+            args.put("comment_id", commentId)
+            "cpi_moderate_config_comment"
         }
+        if (call(context, rpc, args, true).trim() != "true") {
+            throw CommunityApi.Failure(404, if (commentId == null) "" else "comment_missing")
+        }
+    }
+
+    fun notifications(context: Context, after: Notice? = null): List<Notice> =
+        parseRows(noticeRpc(context, "cpi_find_notifications", cursor(after?.createdAt, after?.id)), CommunityApi.PAGE_SIZE)
+            .map { it.notice() }
+
+    internal fun JSONObject.notice() = Notice(
+        getString("id"), NoticeKind.valueOf(getString("kind").uppercase()),
+        author("actor_id", "actor"), optional("config_id"), optional("config_title"),
+        optional("comment_id"), getString("created_at"), optional("read_at"), optional("moderation_reason"),
+    )
 
     fun unreadCount(context: Context): Int =
-        call(context, "cpi_unread_notification_count", JSONObject(), true).trim().toLong()
+        noticeRpc(context, "cpi_unread_notification_count", JSONObject()).trim().toLong()
             .coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
 
     fun readNotifications(context: Context, notificationId: String?) {
-        call(context, "cpi_read_notifications", JSONObject().putNullable("notification_id", notificationId), true)
+        noticeRpc(context, "cpi_read_notifications", JSONObject().putNullable("notification_id", notificationId))
     }
 
-    private fun JSONObject.profile() = Profile(author("id", "nickname"), getBoolean("is_self"),
+    private fun noticeRpc(context: Context, method: String, args: JSONObject): String = try {
+        call(context, "${method}_v2", args, true)
+    } catch (failure: CommunityApi.Failure) {
+        if (failure.code != "PGRST202") throw failure
+        call(context, method, args, true)
+    }
+
+    internal fun JSONObject.profile() = Profile(author("id", "nickname"), getBoolean("is_self"),
         getBoolean("following"), getBoolean("followed_by"), getLong("followers"),
-        getLong("following_count"), getLong("config_count"), optLong("received_likes", -1L).takeIf { it >= 0L })
+        getLong("following_count"), getLong("config_count"), optLong("received_likes", -1L).takeIf { it >= 0L },
+        optional("bio"), optBoolean("is_dev"), optBoolean("viewer_is_dev"), optional("badge_kind"),
+        optional("badge_key"), prefix())
+
+    private fun JSONObject.prefix(): ProfilePrefix? =
+        optional("prefix")?.let { ProfilePrefix(it, getInt("prefix_color")) }
 
     private fun JSONObject.author(idField: String, nicknameField: String) =
         Author(getString(idField), getString(nicknameField), optional("avatar_key"))
@@ -146,7 +278,9 @@ internal object CommunitySocialApi {
         args: JSONObject,
         authenticated: Boolean = false,
         limit: Int = CommunityApi.PAGE_SIZE,
-    ): List<JSONObject> = JSONArray(call(context, method, args, authenticated)).let { rows ->
+    ): List<JSONObject> = parseRows(call(context, method, args, authenticated), limit)
+
+    private fun parseRows(body: String, limit: Int): List<JSONObject> = JSONArray(body).let { rows ->
         require(rows.length() <= limit)
         List(rows.length()) { rows.getJSONObject(it) }
     }
