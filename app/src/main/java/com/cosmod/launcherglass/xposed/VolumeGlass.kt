@@ -217,6 +217,10 @@ internal object VolumeGlass {
         }
     }
 
+    fun onTintChanged() {
+        targets.keys.weakSnapshot().forEach(View::postInvalidateOnAnimation)
+    }
+
     fun configure(active:Boolean,prefs:Bundle,loader:ClassLoader?){
         enabled = active
         val nextRadius = prefs.getInt("volume_glass_blur",14).coerceIn(0,32)
@@ -230,7 +234,6 @@ internal object VolumeGlass {
         liquid=prefs.getInt("volume_glass_style",1)==1 && android.os.Build.VERSION.SDK_INT>=33
         opacity=prefs.getInt("volume_glass_opacity",18).coerceIn(0,100)
         optics=Bundle().apply {
-            putInt("surface_tint_scope",13)
             putInt("island_glass_blur",radiusDp)
             putInt("island_glass_width",prefs.getInt("volume_glass_width",42).coerceIn(0,100))
             putInt("island_glass_distortion",prefs.getInt("volume_glass_distortion",90).coerceIn(0,300))
@@ -395,11 +398,10 @@ internal object VolumeGlass {
         val saved=canvas.save()
         try {
             if(!plate.progress.isEmpty && !canvas.clipOutRect(plate.progress))return
-            var lensDrawn = false
             if(liquid){
                 val frame=AlertBackdrop.volumeFrame(view)
                 if(frame!=null){
-                    lensDrawn = AlertGlassLens.render(canvas,view,optics,frame.bitmap,frame.area,rect,nativeRadius,255)
+                    AlertGlassLens.render(canvas,view,optics,frame.bitmap,frame.area,rect,nativeRadius,255)
                 }else if(AlertBackdrop.isOnLockscreen()){
                     val wallpaper=LockscreenBackdrop.frame?.images?.entries?.minByOrNull {it.key}?.value
                     if(wallpaper!=null){
@@ -410,11 +412,10 @@ internal object VolumeGlass {
                         val left=(metrics.widthPixels-width)/2
                         val top=(metrics.heightPixels-height)/2
                         plate.wallpaperArea.set(left,top,left+width,top+height)
-                        lensDrawn = AlertGlassLens.render(canvas,view,optics,wallpaper,plate.wallpaperArea,rect,nativeRadius,255)
+                        AlertGlassLens.render(canvas,view,optics,wallpaper,plate.wallpaperArea,rect,nativeRadius,255)
                     }
                 }
             }
-            if (!lensDrawn) SurfaceTints.draw(canvas,rect,nativeRadius,13)
             if(opacity>0){
                 val night=view.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
                     android.content.res.Configuration.UI_MODE_NIGHT_YES
@@ -427,6 +428,7 @@ internal object VolumeGlass {
                 plate.tint.alpha=kotlin.math.round(kotlin.math.abs(brightness)*2.55f).toInt().coerceIn(0,255)
                 canvas.drawRoundRect(rect,nativeRadius,nativeRadius,plate.tint)
             }
+            SurfaceTints.draw(canvas, rect, nativeRadius, GlassSurface.VOLUME)
             plate.rim.draw(canvas,rect,nativeRadius,stroke,rimStrength)
         }finally {canvas.restoreToCount(saved)}
     }

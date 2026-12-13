@@ -1037,7 +1037,7 @@
           {
             "id": "icons-colors-ui_tint_transparency",
             "kind": "sliderRow",
-            "label": "Tint transparency",
+            "label": "Tint saturation",
             "value": 50,
             "end": "50%"
           },
@@ -1160,13 +1160,6 @@
             "end": "50%"
           },
           {
-            "id": "icons-style-ui_glass_opacity",
-            "kind": "sliderRow",
-            "label": "Tint opacity",
-            "value": 50,
-            "end": "50%"
-          },
-          {
             "id": "icons-style-ui_glass_glow",
             "kind": "sliderRow",
             "label": "Bottom transparency",
@@ -1177,13 +1170,6 @@
             "id": "icons-style-ui_liquid_distortion",
             "kind": "sliderRow",
             "label": "Refraction strength",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "icons-style-ui_glass_corner",
-            "kind": "sliderRow",
-            "label": "Corner radius",
             "value": 50,
             "end": "50%"
           },
@@ -1369,7 +1355,7 @@
           {
             "id": "folders-colors-ui_tint_transparency",
             "kind": "sliderRow",
-            "label": "Tint transparency",
+            "label": "Tint opacity",
             "value": 50,
             "end": "50%"
           },
@@ -1460,13 +1446,6 @@
             "end": "50%"
           },
           {
-            "id": "folders-style-ui_glass_opacity",
-            "kind": "sliderRow",
-            "label": "Tint opacity",
-            "value": 50,
-            "end": "50%"
-          },
-          {
             "id": "folders-style-ui_glass_glow",
             "kind": "sliderRow",
             "label": "Bottom transparency",
@@ -1477,13 +1456,6 @@
             "id": "folders-style-ui_liquid_distortion",
             "kind": "sliderRow",
             "label": "Refraction strength",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "folders-style-ui_glass_corner",
-            "kind": "sliderRow",
-            "label": "Corner radius",
             "value": 50,
             "end": "50%"
           },
@@ -1551,19 +1523,6 @@
               }
             ],
             "selected": 0
-          },
-          {
-            "id": "widgets-3-1",
-            "kind": "switchRow",
-            "label": "Glass for all widgets",
-            "checked": true
-          },
-          {
-            "id": "widgets-3-2",
-            "kind": "sliderRow",
-            "label": "Widget content opacity",
-            "value": 75,
-            "end": "75%"
           }
         ]
       },
@@ -1683,12 +1642,43 @@
         ]
       },
       {
-        "caption": "Material & color",
+        "caption": "Widget background",
         "items": [
           {
             "id": "widgets-colors-ui_background_color",
             "kind": "switchRow",
-            "label": "Background color",
+            "label": "Tint background",
+            "checked": false
+          },
+          {
+            "id": "widgets-colors-plate_wallpaper",
+            "kind": "switchRow",
+            "label": "Use wallpaper colors",
+            "checked": false
+          },
+          {
+            "id": "widgets-colors-plate_hue",
+            "kind": "sliderRow",
+            "label": "Background tint",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "widgets-colors-plate_opacity",
+            "kind": "sliderRow",
+            "label": "Background tint opacity",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Widget content",
+        "items": [
+          {
+            "id": "widgets-colors-content_tint",
+            "kind": "switchRow",
+            "label": "Tint content",
             "checked": false
           },
           {
@@ -1700,7 +1690,7 @@
           {
             "id": "widgets-colors-ui_plate_opacity",
             "kind": "sliderRow",
-            "label": "Background opacity",
+            "label": "Tint brightness",
             "value": 50,
             "end": "50%"
           },
@@ -1728,23 +1718,18 @@
         ]
       },
       {
-        "caption": "Advanced",
-        "items": [
-          {
-            "id": "widgets-colors-ui_widget_tint",
-            "kind": "switchRow",
-            "label": "Widget tint",
-            "checked": true
-          }
-        ]
-      },
-      {
         "caption": "Icons & elements",
         "items": [
           {
             "id": "widgets-colors-ui_logo_colors",
             "kind": "switchRow",
             "label": "Logo colors",
+            "checked": false
+          },
+          {
+            "id": "widgets-colors-elements_follow_tint",
+            "kind": "switchRow",
+            "label": "Match widget tint",
             "checked": false
           },
           {
@@ -1843,7 +1828,7 @@
           {
             "id": "widgets-style-ui_glass_opacity",
             "kind": "sliderRow",
-            "label": "Tint opacity",
+            "label": "Glass opacity",
             "value": 50,
             "end": "50%"
           },
@@ -1945,12 +1930,6 @@
         "caption": "Section settings",
         "items": [
           {
-            "id": "dock-ui_page_indicator_keep_visible",
-            "kind": "switchRow",
-            "label": "Always show page indicator",
-            "checked": true
-          },
-          {
             "id": "dock-ui_dock_height",
             "kind": "sliderRow",
             "label": "Dock height",
@@ -1993,7 +1972,7 @@
           {
             "id": "dock-Не скрывать индикатор",
             "kind": "switchRow",
-            "label": "Keep indicator visible",
+            "label": "Always show page indicator",
             "checked": true
           }
         ]
@@ -2045,13 +2024,6 @@
         "caption": "Tone and color",
         "items": [
           {
-            "id": "dock-colors-4-0",
-            "kind": "sliderRow",
-            "label": "Saturation",
-            "value": 65,
-            "end": "65%"
-          },
-          {
             "id": "dock-colors-4-1",
             "kind": "sliderRow",
             "label": "Blur brightness",
@@ -2085,7 +2057,7 @@
           {
             "id": "dock-colors-ui_tint_transparency",
             "kind": "sliderRow",
-            "label": "Tint transparency",
+            "label": "Tint saturation",
             "value": 50,
             "end": "50%"
           },
@@ -2209,13 +2181,6 @@
             "end": "50%"
           },
           {
-            "id": "dock-style-ui_glass_corner",
-            "kind": "sliderRow",
-            "label": "Corner radius",
-            "value": 50,
-            "end": "50%"
-          },
-          {
             "id": "dock-style-ui_glass_rim",
             "kind": "sliderRow",
             "label": "Glass edge",
@@ -2260,13 +2225,6 @@
             "kind": "switchRow",
             "label": "Enable this section",
             "checked": true
-          },
-          {
-            "id": "banners-3-1",
-            "kind": "sliderRow",
-            "label": "Blur radius",
-            "value": 52,
-            "end": "52%"
           }
         ]
       },
@@ -2374,7 +2332,7 @@
           {
             "id": "banners-colors-ui_tint_transparency",
             "kind": "sliderRow",
-            "label": "Tint transparency",
+            "label": "Top darkening",
             "value": 50,
             "end": "50%"
           },
@@ -2537,13 +2495,6 @@
             "kind": "switchRow",
             "label": "Enable this section",
             "checked": true
-          },
-          {
-            "id": "live-3-1",
-            "kind": "sliderRow",
-            "label": "Blur radius",
-            "value": 52,
-            "end": "52%"
           }
         ]
       },
@@ -2634,7 +2585,7 @@
           {
             "id": "live-colors-ui_tint_transparency",
             "kind": "sliderRow",
-            "label": "Tint transparency",
+            "label": "Tint brightness",
             "value": 50,
             "end": "50%"
           },
@@ -2797,12 +2748,6 @@
             "kind": "switchRow",
             "label": "Enable this section",
             "checked": true
-          },
-          {
-            "id": "volume-3-1",
-            "kind": "switchRow",
-            "label": "Edge highlight",
-            "checked": true
           }
         ]
       },
@@ -2904,7 +2849,7 @@
           {
             "id": "volume-colors-ui_tint_transparency",
             "kind": "sliderRow",
-            "label": "Tint transparency",
+            "label": "Tint brightness",
             "value": 50,
             "end": "50%"
           },
@@ -3025,7 +2970,7 @@
           {
             "id": "volume-style-ui_glass_rim",
             "kind": "sliderRow",
-            "label": "Glass edge",
+            "label": "Edge highlight intensity",
             "value": 50,
             "end": "50%"
           },
@@ -3333,7 +3278,7 @@
           {
             "id": "lock-colors-ui_tint_transparency",
             "kind": "sliderRow",
-            "label": "Tint transparency",
+            "label": "Tint brightness",
             "value": 50,
             "end": "50%"
           },
@@ -3800,7 +3745,7 @@
           {
             "id": "glass-ui_section_enabled",
             "kind": "switchRow",
-            "label": "Enable this section",
+            "label": "Enable shared glass",
             "checked": false
           }
         ]
@@ -3827,12 +3772,6 @@
               }
             ],
             "selected": 1
-          },
-          {
-            "id": "glass-3-0",
-            "kind": "switchRow",
-            "label": "Use shared glass settings",
-            "checked": true
           }
         ]
       },
@@ -3842,7 +3781,7 @@
           {
             "id": "glass-soft_glass_width",
             "kind": "sliderRow",
-            "label": "Refraction edge width",
+            "label": "Soft Light refraction width",
             "value": 50,
             "end": "50%"
           }
@@ -3935,7 +3874,7 @@
           {
             "id": "glass-colors-ui_tint_transparency",
             "kind": "sliderRow",
-            "label": "Tint transparency",
+            "label": "Tint opacity",
             "value": 50,
             "end": "50%"
           },
@@ -3980,26 +3919,6 @@
         "caption": "",
         "items": [
           {
-            "id": "glass-style-3-0",
-            "kind": "dropdownRow",
-            "label": "Glass style",
-            "tabs": [
-              {
-                "label": "Frosted"
-              },
-              {
-                "label": "Liquid Glass"
-              },
-              {
-                "label": "Liquid Glass (New engine)"
-              },
-              {
-                "label": "Soft Light"
-              }
-            ],
-            "selected": 1
-          },
-          {
             "id": "glass-style-3-1",
             "kind": "sliderRow",
             "label": "Blur radius",
@@ -4026,13 +3945,6 @@
             "end": "50%"
           },
           {
-            "id": "glass-style-ui_glass_opacity",
-            "kind": "sliderRow",
-            "label": "Tint opacity",
-            "value": 50,
-            "end": "50%"
-          },
-          {
             "id": "glass-style-ui_glass_glow",
             "kind": "sliderRow",
             "label": "Bottom transparency",
@@ -4043,13 +3955,6 @@
             "id": "glass-style-ui_liquid_distortion",
             "kind": "sliderRow",
             "label": "Refraction strength",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "glass-style-ui_glass_corner",
-            "kind": "sliderRow",
-            "label": "Corner radius",
             "value": 50,
             "end": "50%"
           },
@@ -4677,13 +4582,6 @@
             "end": "50%"
           },
           {
-            "id": "notifications-shade_glass_outline_width",
-            "kind": "sliderRow",
-            "label": "Outline width",
-            "value": 50,
-            "end": "50%"
-          },
-          {
             "id": "notifications-shade_glass_highlight_brightness",
             "kind": "sliderRow",
             "label": "Rim highlight",
@@ -4926,7 +4824,7 @@
           {
             "id": "motion-2-0",
             "kind": "switchRow",
-            "label": "App transitions",
+            "label": "iOS app transitions",
             "checked": true
           },
           {
@@ -4963,12 +4861,6 @@
       {
         "caption": "Open & close",
         "items": [
-          {
-            "id": "motion-ui_ba31k_title",
-            "kind": "switchRow",
-            "label": "iOS animations",
-            "checked": true
-          },
           {
             "id": "motion-app_tilt_close",
             "kind": "switchRow",
@@ -5032,13 +4924,6 @@
             "id": "motion-ui_ios_tilt_strength",
             "kind": "sliderRow",
             "label": "Tilt strength",
-            "value": 11,
-            "end": "11%"
-          },
-          {
-            "id": "motion-app_tilt_strength",
-            "kind": "sliderRow",
-            "label": "Effect strength",
             "value": 11,
             "end": "11%"
           },

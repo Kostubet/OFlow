@@ -56,15 +56,18 @@ internal object NativeAlertMaterial {
     fun backgroundBlur(view: View) = material(view)?.takeIf { it.javaClass.name.contains("BackgroundBlur") }
 
     fun describe(view:View):String="contour=${if(view.width>0)AlertContour.resolve(view,material(view)).let { "nativePath=${it.nativePath}, bounds=${it.bounds}, revision=${it.revision}" }else "unlaid"}; "+"${view.javaClass.simpleName} ${view.width}x${view.height}, shown=${view.isShown}, skip=${view.willNotDraw()}, hw=${view.isHardwareAccelerated}, background=${view.background?.javaClass?.name}, material=${material(view)?.javaClass?.name}, nativeAlpha=${alphas[view]}, rendered=$rendered"
-    fun contour(canvas:Canvas,view:View):Path? {
+    private fun liveShape(view: View, native: android.graphics.drawable.Drawable?, prefs: Bundle) =
+        AlertContour.live(view, native, prefs.getInt("island_glass_corner", 30))
+
+    fun contour(canvas:Canvas,view:View,prefs:Bundle):Path? {
         if(!canvas.isHardwareAccelerated || view.width<=0 || view.height<=0 || !view.isShown ||
             AlertBackdrop.frame(view)==null)return null
-        return AlertContour.resolve(view,material(view)).path.takeUnless {it.isEmpty}
+        return liveShape(view,material(view),prefs).path.takeUnless {it.isEmpty}
     }
 
     fun draw(canvas:Canvas,view:View,prefs:Bundle,replacing:Boolean=false):Boolean {
         if(NativeMaterialPreview.active(com.cosmod.launcherglass.util.SurfacePreviewKind.LIVE)){
-            val shape=AlertContour.resolve(view,material(view))
+            val shape=liveShape(view,material(view),prefs)
             NativeMaterialPreview.background(com.cosmod.launcherglass.util.SurfacePreviewKind.LIVE,canvas,shape.bounds,shape.path)
             return true
         }
@@ -73,10 +76,17 @@ internal object NativeAlertMaterial {
         val native=material(view)
         val opacity=((alphas[view] ?: ((view.background?.alpha ?: native?.alpha ?: 255).takeIf {it>0} ?: 255)/255f)*255).toInt().coerceIn(0,255)
         if(opacity==0)return false
-        val shape=AlertContour.resolve(view,native)
+        val shape=liveShape(view,native,prefs)
         val bounds=shape.bounds
         val drawn=android.os.Build.VERSION.SDK_INT>=33 && canvas.isHardwareAccelerated && AlertGlassLens.draw(canvas,view,prefs,shape,opacity)
-        if(!drawn)return false
+        if (!drawn) {
+            if (!replacing) {
+                val fallback = AlertContour.resolve(view, native)
+                SurfaceTints.draw(canvas, fallback.path, fallback.bounds, GlassSurface.LIVE, opacity / 255f)
+            }
+            return false
+        }
+        SurfaceTints.draw(canvas, shape.path, bounds, GlassSurface.LIVE, opacity / 255f)
         rendered++
         if(rendered<=3)com.cosmod.launcherglass.util.GlassLogger.i("LiveAlertGlass","GPU lens rendered: ${view.width}x${view.height}, alpha=$opacity, material=${native?.javaClass?.name}")
         val shade=prefs.getInt("island_glass_opacity",25).coerceIn(0,100)*opacity/100

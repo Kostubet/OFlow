@@ -6,17 +6,20 @@ import com.cosmod.launcherglass.ui.SettingsDefaults
 import com.cosmod.launcherglass.ui.SettingsProvider.Companion as Keys
 import com.cosmod.launcherglass.ui.WidgetSettings
 import com.cosmod.launcherglass.util.IconPalette
+import com.cosmod.launcherglass.util.WidgetTintPolicy
 
 internal data class WidgetMaterialSettings(
     val enabled:Boolean,val allWidgets:Boolean,val liquid:Boolean,val radius:Int,val customFrame:Boolean,val corner:Int,
     val shade:Int,val rim:Int,val opacity:Int,val fade:Int,val fadeHeight:Int,val fadeSmoothness:Int,
     val tint:Boolean,val hue:Int,val saturation:Int,val lightness:Int,val tintTransparency:Int,
-    val width:Int,val distortion:Int,val dispersion:Int,val brightness:Int=100,val glassOpacity:Int=0
+    val width:Int,val distortion:Int,val dispersion:Int,val brightness:Int=100,val glassOpacity:Int=0,
+    val backgroundTint: SurfaceTints.Tint? = null,
 ){
-    val plateColor by lazy(LazyThreadSafetyMode.NONE) { SurfaceTints.color(hue,saturation,brightness,lightness) }
     val tintFilter by lazy(LazyThreadSafetyMode.NONE) {
         if(tint)com.cosmod.launcherglass.util.widgetTintFilter(hue,saturation,lightness,tintTransparency,brightness)else null
     }
+    val backdropFilter get() =
+        if (WidgetTintPolicy.usesLegacyBackdropTint(tint, backgroundTint != null)) tintFilter else null
     val hasFade get()=fade>0 && fadeHeight>0
 
     fun backdropChanged(previous:WidgetMaterialSettings)=
@@ -51,7 +54,8 @@ internal data class WidgetMaterialSettings(
                 width=number(Keys.KEY_PHOTO_WIDGET_LIQUID_WIDTH),
                 distortion=number(Keys.KEY_PHOTO_WIDGET_LIQUID_DISTORTION,300),
                 dispersion=number(GlassDispersionSettings.PHOTOS),brightness=number("photo_widget_tint_brightness"),
-                glassOpacity=com.cosmod.launcherglass.ui.GlobalGlassSettings.opacity(bundle).coerceIn(0,100)
+                glassOpacity=com.cosmod.launcherglass.ui.GlobalGlassSettings.opacity(bundle).coerceIn(0,100),
+                backgroundTint=SurfaceTints.read(bundle,GlassSurface.WIDGETS,wallpaperTone),
             )
         }
     }

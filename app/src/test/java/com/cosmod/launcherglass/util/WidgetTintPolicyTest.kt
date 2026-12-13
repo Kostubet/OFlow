@@ -2,6 +2,13 @@ package com.cosmod.launcherglass.util
 import org.junit.Assert.*
 import org.junit.Test
 class WidgetTintPolicyTest {
+    @Test fun independentPlateTintKeepsContentTintOffTheBackdrop() {
+        assertTrue(WidgetTintPolicy.usesLegacyBackdropTint(contentTintEnabled = true, hasIndependentPlateTint = false))
+        assertFalse(WidgetTintPolicy.usesLegacyBackdropTint(contentTintEnabled = true, hasIndependentPlateTint = true))
+        assertFalse(WidgetTintPolicy.usesLegacyBackdropTint(contentTintEnabled = false, hasIndependentPlateTint = false))
+        assertFalse(WidgetTintPolicy.usesLegacyBackdropTint(contentTintEnabled = false, hasIndependentPlateTint = true))
+    }
+
     @Test fun excludesLargeBackgroundImage(){assertFalse(WidgetTintPolicy.logo(400,200,400,200))}
     @Test fun acceptsSmallWeatherOrBatteryLogo(){assertTrue(WidgetTintPolicy.logo(48,48,400,200))}
     @Test fun excludesUnlaidOutContent(){assertFalse(WidgetTintPolicy.logo(0,0,400,200));assertFalse(WidgetTintPolicy.logo(48,48,0,0))}

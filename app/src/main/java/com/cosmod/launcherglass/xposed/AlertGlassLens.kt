@@ -78,7 +78,8 @@ internal object AlertGlassLens {
     fun draw(canvas:Canvas,view:View,prefs:Bundle,shape:AlertContour.Shape,opacity:Int):Boolean{
         if(!canvas.isHardwareAccelerated)return false
         val frame=AlertBackdrop.frame(view) ?: return false
-        return renderInternal(canvas,view,prefs,frame.bitmap,frame.area,shape.bounds,shape.radius,opacity,shape,frame.generation)
+        // The live alert uses a uniform corner radius. No bitmap mask is needed.
+        return renderInternal(canvas,view,prefs,frame.bitmap,frame.area,shape.bounds,shape.radius,opacity,null,frame.generation)
     }
     fun render(canvas:Canvas,view:View,prefs:Bundle,image:Bitmap,area:Rect,bounds:RectF,corner:Float,opacity:Int):Boolean=
         renderInternal(canvas,view,prefs,image,area,bounds,corner,opacity,null,image.generationId.toLong(),scope=GlassSurface.VOLUME)
@@ -119,16 +120,17 @@ internal object AlertGlassLens {
         val fogStrength=if(menuStyle==null)WallpaperGlow.amount(hazeStyle) else 0f
         val economy=com.cosmod.launcherglass.util.PerformancePolicy.economy
         val fogRadius=if(fogStrength>0 && !economy)edgeFogRadius(prefs,min(w,h))else 0f
-        val rounding=if(menuStyle!=null)corner/minOf(bounds.width(),bounds.height())
-            else prefs.getInt("island_glass_corner",30).coerceIn(0,50)/100f
+        val rounding = if (menuStyle != null || scope == GlassSurface.LIVE || scope == GlassSurface.BANNERS)
+            corner / minOf(bounds.width(), bounds.height())
+        else prefs.getInt("island_glass_corner", 30).coerceIn(0, 50) / 100f
         val edge=min(w,h)
         val density=view.resources.displayMetrics.density
         val requested=if(menuStyle!=null)blur*scale*density else blur.coerceIn(0,50)*scale*density*.6f
         val radius=engine.radius(requested)
         val hue=menuStyle?.dispersion ?: com.cosmod.launcherglass.ui.GlassDispersionSettings.strength(prefs,com.cosmod.launcherglass.ui.GlassDispersionSettings.ALERTS)
         val frosted=menuStyle?.liquid==false
-        val warpReach=if(frosted)0f else edge*(if(shape!=null && menuStyle==null).25f
-            else .22f*distortion.coerceIn(0,300)/50f)*maxOf(1f,hazeStyle.engineOptics.heightScale)
+        val warpReach=if(frosted)0f else edge*(.22f*distortion.coerceIn(0,300)/50f)*
+            maxOf(1f,hazeStyle.engineOptics.heightScale)
         // Blur support is three radii. The lens also needs room to bend the
         // source and sample its sharpness kernel without hitting the node edge.
         val margin=ceil(warpReach+3f*radius+fogRadius+maxOf(4f,3f*scale*density)).toInt()
@@ -247,9 +249,6 @@ internal object AlertGlassLens {
             canvas.translate(-margin.toFloat(),-margin.toFloat())
             canvas.drawRenderNode(plate.node)
         }finally {canvas.restoreToCount(save)}
-        if(menuStyle!=null)return true
-        if(shape!=null)SurfaceTints.draw(canvas,shape.path,bounds,prefs.getInt("surface_tint_scope",if(transformed)GlassSurface.BANNERS else GlassSurface.LIVE),opacity/255f)
-        else SurfaceTints.draw(canvas,bounds,corner,prefs.getInt("surface_tint_scope",if(transformed)GlassSurface.BANNERS else GlassSurface.LIVE),opacity/255f)
         return true
     }
 }

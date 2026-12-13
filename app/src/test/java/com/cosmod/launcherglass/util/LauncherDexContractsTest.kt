@@ -46,6 +46,15 @@ class LauncherDexContractsTest {
         }
         assertEquals(2,callbacks.size)
     }
+    @Test fun discoversAnObfuscatedSpringOwnerFromItsNamedChannel() {
+        val springs = linkedSetOf<String>()
+        val channel = "Lcom/android/quickstep/util/animation/CustomRectFSpringAnim\$SpringChannel;"
+        LauncherDexContracts.scan(dex(listOf(channel, "F", "F"), "Llj2;"),
+            linkedSetOf(), linkedSetOf(), linkedSetOf(), springs = springs)
+        LauncherDexContracts.scan(dex(listOf("Lother/Channel;", "F", "F"), "Lother/Spring;"),
+            linkedSetOf(), linkedSetOf(), linkedSetOf(), springs = springs)
+        assertEquals(setOf("lj2"), springs)
+    }
     @Test fun missingArchiveDoesNotInventAContract(){
         val result=LauncherDexContracts.read(listOf("missing-launcher.apk"))
         assertTrue(result.windows.isEmpty());assertTrue(result.icons.isEmpty());assertTrue(result.pipelines.isEmpty())

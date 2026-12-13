@@ -7,6 +7,7 @@ import android.graphics.RectF
 import android.view.SurfaceControl
 import android.view.View
 import com.cosmod.launcherglass.util.AppWindowDeformation
+import com.cosmod.launcherglass.util.Ba31kGenieMotion
 import com.cosmod.launcherglass.util.GlassLogger
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedBridge
@@ -23,12 +24,10 @@ internal class GenieTransitionLayers(private val setter: Method, private val ide
         const val POSE_NS = 50_000_000L
     }
 
-    private class IconPass(
+    private data class IconPass(
         val leash: SurfaceControl, val native: Matrix, val crop: Rect, val screen: RectF,
         val transaction: Any, val time: Long,
-    ) {
-        var builder: Any? = null
-    }
+    )
     private data class IconTarget(val pass: IconPass, val builder: Any, val crop: Rect)
     private data class Window(
         val transaction: Any, val screen: RectF,
@@ -36,16 +35,11 @@ internal class GenieTransitionLayers(private val setter: Method, private val ide
     )
     private data class ViewIcon(val view: View, val screen: RectF, val time: Long)
     data class Replay(val matrix: FloatArray, val time: Long)
-    data class SharedProjection(
-        val perspective: FloatArray?, val nativeMatrix: FloatArray?,
-        val deformation: AppWindowDeformation?, val weight: Float,
-    )
+    data class SharedProjection(val deformation: AppWindowDeformation, val weight: Float)
 
     private val passes = ThreadLocal<IconPass>()
     private val icons = ThreadLocal<IconTarget>()
     private val scratchCrop = ThreadLocal.withInitial { Rect() }
-    private val scratchCropF = ThreadLocal.withInitial { RectF() }
-    private val scratchLocalToScreen = ThreadLocal.withInitial { Matrix() }
     private val windows = ThreadLocal<Window>()
     private val viewIcons = ThreadLocal<ViewIcon>()
     private val projections = ThreadLocal.withInitial { GenieIconProjection() }
@@ -89,7 +83,6 @@ internal class GenieTransitionLayers(private val setter: Method, private val ide
     fun captureIcon(builder: Any, leash: SurfaceControl, affine: Matrix): Boolean {
         val pass = passes.get()?.takeIf { leash == it.leash && affine === it.native } ?: return false
         clearIcon(builder, leash)
-        pass.builder = builder
         if (pass.crop.isEmpty) return true
         val crop = Rect(pass.crop)
         val icon = IconTarget(pass, builder, crop)
@@ -102,7 +95,9 @@ internal class GenieTransitionLayers(private val setter: Method, private val ide
         if (warpedIcons.remove(leash)) setter.invoke(builder, identity)
     }
 
-    fun stageWindow(transaction: Any, screen: RectF, time: Long, shared: SharedProjection?) {
+    fun stageWindow(transaction: Any, screen: RectF, time: Long, pose: AppWindowDeformation?, fraction: Double) {
+        val weight = 1 - Ba31kGenieMotion.ease((fraction - .57) / .24)
+        val shared = if (pose != null && weight > 0) SharedProjection(pose, weight.toFloat()) else null
         windows.set(Window(transaction, RectF(screen), time, shared))
         matchLayers()
         matchView()
@@ -124,7 +119,7 @@ internal class GenieTransitionLayers(private val setter: Method, private val ide
     private fun projectIcon(icon: IconTarget, window: Window) {
         val projection = projections.get()!!
         val shared = window.shared ?: return
-        if (projection.share(icon.pass.native, shared, icon.crop)) {
+        if (projection.share(shared, icon.crop)) {
             setter.invoke(icon.builder, projection.matrix)
             warpedIcons.add(icon.pass.leash)
             val count = projectedFrames.incrementAndGet()
@@ -140,10 +135,10 @@ internal class GenieTransitionLayers(private val setter: Method, private val ide
             abs(icon.centerY() - bounds.centerY()) <= maxOf(8f, bounds.height() * tolerance)
     }
 
-    fun installIcon(loader: ClassLoader, params: Class<*>, surface: GenieLauncherContract.Surface,
-                    hooks: MutableList<XC_MethodHook.Unhook>, active: () -> Boolean) {
+    fun installIcon(loader: ClassLoader, hooks: MutableList<XC_MethodHook.Unhook>,
+                    active: () -> Boolean, resolve: () -> GenieLauncherContract.Icon) {
         iconInstalled = bind(hooks, "icon") {
-            val contract = GenieLauncherContract.icon(loader, params, surface)
+            val contract = resolve()
             val updater = contract.owner
             val updateIcon = contract.update
             val matrix = updater.declaredFields.single {
@@ -191,13 +186,12 @@ internal class GenieTransitionLayers(private val setter: Method, private val ide
         val view = icon.view
         val projection = projections.get()!!
         val crop=scratchCrop.get()!!.apply {set(0,0,view.width,view.height)}
-        val localToScreen = scratchLocalToScreen.get()!!.apply {
-            setRectToRect(scratchCropF.get()!!.apply {set(crop)}, icon.screen, Matrix.ScaleToFit.FILL)
-        }
-        if (projection.share(localToScreen, shared, crop)) {
+        if (projection.share(shared, crop)) {
             val pose=projection.asMatrix()
             viewPoses[view] = DrawPose(pose, icon.time)
             projectedFrames.incrementAndGet()
+            view.postInvalidateOnAnimation()
+        } else if (viewPoses.remove(view) != null) {
             view.postInvalidateOnAnimation()
         }
     }

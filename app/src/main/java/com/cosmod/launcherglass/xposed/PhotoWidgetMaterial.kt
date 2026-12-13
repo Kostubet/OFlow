@@ -215,7 +215,7 @@ internal object PhotoWidgetMaterial {
         }
     }
     private fun style(settings:WidgetMaterialSettings)=GlassStyle(
-        settings.liquid,settings.width,settings.distortion,settings.radius,settings.glassOpacity,settings.tintFilter,
+        settings.liquid,settings.width,settings.distortion,settings.radius,settings.glassOpacity,settings.backdropFilter,
         plateColor=Color.WHITE,extendedLens=true,neutral=true,surfaceScope=GlassSurface.WIDGETS,dispersion=settings.dispersion
     )
     private val logged=HashSet<String>()
@@ -673,8 +673,16 @@ internal object PhotoWidgetMaterial {
                     try {
                         if(glassAlpha>0){
                             canvas.concat(matrix)
-                            SurfaceMaterial.draw(canvas,bounds,child,identity,radius,nativePath,decorate=false,
+                            val drawn = SurfaceMaterial.draw(canvas,bounds,child,identity,radius,nativePath,decorate=false,
                                 alpha=glassAlpha,style=style,nativeMask=nativeMask)
+                            if (!drawn && settings.backgroundTint != null) {
+                                val rect = RectF(bounds)
+                                if (nativePath == null) {
+                                    SurfaceTints.draw(canvas, rect, radius, GlassSurface.WIDGETS, progress)
+                                } else {
+                                    SurfaceTints.draw(canvas, nativePath, rect, GlassSurface.WIDGETS, progress)
+                                }
+                            }
                         }
                     }finally {canvas.restoreToCount(save)}
                     val paint=contentPaint.get()!!.apply {

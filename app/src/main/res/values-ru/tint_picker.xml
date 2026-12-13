@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_tint_wheel">Круг</string>
+    <string name="ui_tint_grid">Сетка</string>
+    <string name="ui_tint_sliders">Ползунки</string>
+    <string name="ui_tint_alpha">Непрозрачность</string>
+    <string name="ui_tint_hue">Оттенок</string>
+    <string name="ui_tint_saturation">Насыщенность</string>
+    <string name="ui_tint_brightness">Яркость</string>
+    <string name="ui_tint_add_swatch">Сохранить образец</string>
+    <string name="ui_tint_from_wallpaper">Используются цвета обоев. Откройте палитру для ручного выбора.</string>
+    <string name="ui_tint_apply_manual">Выбрать вручную</string>
+</resources>

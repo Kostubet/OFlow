@@ -34,9 +34,9 @@
     <application
         android:name=".ui.CpiApplication"
         android:allowBackup="true"
-        android:icon="@mipmap/oflow_launcher"
+        android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:roundIcon="@mipmap/oflow_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.LauncherGlass">
 

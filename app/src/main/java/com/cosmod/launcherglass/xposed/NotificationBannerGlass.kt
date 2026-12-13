@@ -24,6 +24,8 @@ import com.cosmod.launcherglass.util.GlassLogger
 import com.cosmod.launcherglass.BuildConfig
 import com.cosmod.launcherglass.ui.BannerTestNotification
 import com.cosmod.launcherglass.ui.NativePreviewScenes.Scene
+import com.cosmod.launcherglass.ui.SurfaceTintSettings
+import com.cosmod.launcherglass.util.IconPalette
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedBridge
 import java.lang.ref.WeakReference
@@ -70,6 +72,13 @@ internal object NotificationBannerGlass {
     private var exits = 0L
     private var lens = Bundle()
     private val drawn = WeakHashMap<View, Boolean>()
+    private val referenceHeights = WeakHashMap<View, Int>()
+
+    private fun forgetBanner(view: View) {
+        referenceHeights.remove(view)
+        drawn.remove(view)
+        AlertBackdrop.forgetBanner(view)
+    }
     private val previewScenes = arrayOfNulls<Scene>(3)
     private val lastPreviewPost = LongArray(3)
     private var capturingBackground: View? = null
@@ -201,7 +210,7 @@ internal object NotificationBannerGlass {
 
     fun diagnostics() = "banners enabled=$enabled, installed=$installed, window=$dedicatedMotion, stack=${stackGate!=null}, rendered=$rendered, entrances=$entrances, exits=$exits"
 
-    fun configure(active: Boolean, prefs: Bundle, loader: ClassLoader?): Boolean {
+    fun configure(active: Boolean, prefs: Bundle, loader: ClassLoader?, wallpaperTone: IconPalette.WallpaperTone? = null): Boolean {
         if (active && !attempted && loader != null && Build.VERSION.SDK_INT >= 33) {
             attempted = true
             try {
@@ -225,18 +234,7 @@ internal object NotificationBannerGlass {
         openingBlur = prefs.getInt("banner_motion_blur", 16).coerceIn(0, 24)
         openSpeed = prefs.getInt("banner_open_speed", 100).coerceIn(50, 180)
         closeSpeed = prefs.getInt("banner_close_speed", 100).coerceIn(50, 180)
-        plateColor = if (prefs.getBoolean("banner_plate_enabled", false)) Color.HSVToColor(
-            prefs.getInt("banner_plate_opacity", 45).coerceIn(0, 100) * 255 / 100,
-            floatArrayOf(prefs.getInt("banner_plate_hue", 0).coerceIn(0, 360).toFloat(),
-                prefs.getInt("banner_plate_saturation", 0).coerceIn(0, 100) / 100f,
-                prefs.getInt("banner_plate_brightness", 10).coerceIn(0, 100) / 100f)
-        ).let {color->
-            val tone=prefs.getInt("banner_plate_lightness",0).coerceIn(-100,100)
-            val rgb=androidx.core.graphics.ColorUtils.blendARGB(color or Color.BLACK,
-                if(tone<0)Color.BLACK else Color.WHITE,kotlin.math.abs(tone)/100f)
-            androidx.core.graphics.ColorUtils.setAlphaComponent(rgb,Color.alpha(color))
-        } else Color.TRANSPARENT
-        plateDark=androidx.core.graphics.ColorUtils.calculateLuminance(plateColor or 0xff000000.toInt())<.32
+        updatePlateTint(prefs, wallpaperTone)
         plateFade = prefs.getInt("banner_plate_bottom_fade", 65).coerceIn(0, 100)
         topDarkness = prefs.getInt("banner_top_darkness", 0).coerceIn(0, 100)
         tintHeight = -1
@@ -255,10 +253,36 @@ internal object NotificationBannerGlass {
         if (!enabled || shadowStrength == 0 || shadowSize == 0) shadows.keys.toList().forEach(::resetShadow)
         if(!enabled)BannerTextContrast.clearAll()
         drawn.keys.toList().forEach {
-            if (!enabled) AlertBackdrop.forgetBanner(it)
+            if (!enabled) forgetBanner(it)
             it.invalidate()
         }
         return enabled
+    }
+
+    fun followsWallpaper(prefs: Bundle): Boolean =
+        prefs.getBoolean("banner_plate_enabled") &&
+            prefs.getBoolean(SurfaceTintSettings.key(GlassSurface.BANNERS, "wallpaper"))
+
+    fun wallpaperTintChanged(prefs: Bundle, tone: IconPalette.WallpaperTone?) {
+        updatePlateTint(prefs, tone)
+        drawn.keys.toList().forEach(View::postInvalidateOnAnimation)
+    }
+
+    private fun updatePlateTint(prefs: Bundle, tone: IconPalette.WallpaperTone?) {
+        val tint = if (prefs.getBoolean("banner_plate_enabled")) SurfaceTints.Tint(
+            SurfaceTints.color(
+                prefs.getInt("banner_plate_hue", 0),
+                prefs.getInt("banner_plate_saturation", 0),
+                prefs.getInt("banner_plate_brightness", 10),
+                prefs.getInt("banner_plate_lightness", 0),
+                tone.takeIf { followsWallpaper(prefs) },
+            ),
+            prefs.getInt("banner_plate_opacity", 45).coerceIn(0, 100),
+        ).argb else Color.TRANSPARENT
+        if (plateColor == tint) return
+        plateColor = tint
+        plateDark = androidx.core.graphics.ColorUtils.calculateLuminance(tint or Color.BLACK) < .32
+        tintHeight = -1
     }
 
     fun isBanner(background: View): Boolean {
@@ -284,6 +308,8 @@ internal object NotificationBannerGlass {
         val background = loader.loadClass(ROW + "NotificationBackgroundView")
         val normal = checkNotNull(field(row,"mBackgroundNormal"))
         val height = runCatching { background.getMethod("getActualHeight") }.getOrNull()
+        val collapsedHeight = runCatching { row.getMethod("getCollapsedHeight") }.getOrNull()
+            ?.takeIf { it.returnType == Int::class.javaPrimitiveType }
         stackGate = runCatching { StackGate(row,loader.loadClass(STACK)) }.getOrNull()
         val draw = background.getDeclaredMethod("onDraw", Canvas::class.java)
         val expanding = field(background,"mExpandAnimationRunning")
@@ -303,8 +329,8 @@ internal object NotificationBannerGlass {
                         return
                     }
                     if (!isBanner(view)) {
-                        if (drawn.remove(view)!=null) {
-                            AlertBackdrop.forgetBanner(view)
+                        if (drawn.containsKey(view)) {
+                            forgetBanner(view)
                             (view.parent as? View)?.let {endEntrance(it);resetShadow(it);BannerTextContrast.clear(it)}
                         }
                         return
@@ -324,6 +350,12 @@ internal object NotificationBannerGlass {
                         val bottom = h - maxOf(clipBottom?.getInt(view) ?: 0, overlapBottom?.getInt(view) ?: 0)
                         if (view.width <= 0 || bottom <= top || !view.isShown) return@safely
                         val first = drawn.put(view,true)==null
+                        val reference = referenceHeights[view] ?: if (collapsedHeight == null) {
+                            h.also { referenceHeights[view] = it }
+                        } else {
+                            runCatching { collapsedHeight.invoke(parent) as? Int }
+                                .getOrNull()?.takeIf { it > 0 }?.also { referenceHeights[view] = it } ?: h
+                        }
                         if (first) rememberTestBanner(parent, view, h)
                         val frame = AlertBackdrop.bannerFrame(view)
                         if(first && animate && ValueAnimator.areAnimatorsEnabled() &&
@@ -340,7 +372,7 @@ internal object NotificationBannerGlass {
                         val save = canvas.save()
                         try {
                             canvas.clipRect(0, top, view.width, bottom)
-                            if (drawGlass(canvas, view, parent, fresh, h)) {
+                            if (drawGlass(canvas, view, parent, fresh, h, reference)) {
                                 p.result = null
                                 updateShadow(parent)
                                 click?.invoke(ext?.get(view), 0, 0, view.width, h, canvas)
@@ -439,7 +471,7 @@ internal object NotificationBannerGlass {
                 endEntrance(previous)
                 resetShadow(previous)
                 BannerTextContrast.clear(previous)
-                if (row.isInstance(previous)) (normal.get(previous) as? View)?.let(AlertBackdrop::forgetBanner)
+                if (row.isInstance(previous)) (normal.get(previous) as? View)?.let(::forgetBanner)
             }
             hooks += XposedBridge.hookMethod(add, object : XC_MethodHook() {
                 override fun afterHookedMethod(p: MethodHookParam) {
@@ -461,7 +493,7 @@ internal object NotificationBannerGlass {
                 resetShadow(view)
                 BannerTextContrast.clear(view)
                 motions.entries.firstOrNull { it.value.row.get() === view }?.key?.let(::resetMotion)
-                if (row.isInstance(view)) (normal.get(view) as? View)?.let(AlertBackdrop::forgetBanner)
+                if (row.isInstance(view)) (normal.get(view) as? View)?.let(::forgetBanner)
             }
         } catch (error: Throwable) {
             hooks.forEach { it.unhook() }
@@ -484,9 +516,9 @@ internal object NotificationBannerGlass {
         }
     }
 
-    private fun drawGlass(canvas:Canvas,view:View,row:View,frame:AlertBackdrop.Frame?,height:Int):Boolean {
+    private fun drawGlass(canvas:Canvas,view:View,row:View,frame:AlertBackdrop.Frame?,height:Int,referenceHeight:Int):Boolean {
         bounds.set(0f, 0f, view.width.toFloat(), height.toFloat())
-        val radius = minOf(bounds.height() * corner / 100f, bounds.width() * .5f)
+        val radius = bannerCornerRadius(view.width, height, referenceHeight, corner)
         val live=frame!=null && AlertGlassLens.renderBanner(canvas,view,lens,frame,bounds,radius)
         if(!live && !BannerTextContrast.has(row))return false
         val darkTheme=view.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK==Configuration.UI_MODE_NIGHT_YES
@@ -495,6 +527,7 @@ internal object NotificationBannerGlass {
         paint.color = if (dark) Color.rgb(18, 18, 20) else Color.rgb(247, 247, 249)
         paint.alpha = if(live)opacity*255/100 else 255
         canvas.drawRoundRect(bounds, radius, radius, paint)
+        SurfaceTints.draw(canvas, bounds, radius, GlassSurface.BANNERS)
         drawTint(canvas, height, radius)
         paint.color=if(dark)0x38000000 else 0x20ffffff
         canvas.drawRoundRect(bounds,radius,radius,paint)

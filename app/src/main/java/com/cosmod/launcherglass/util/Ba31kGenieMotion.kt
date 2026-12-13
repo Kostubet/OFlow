@@ -23,7 +23,7 @@ internal class Ba31kGenieMotion {
     @Synchronized
     fun sample(openFraction: Double, iconLeft: Double, iconWidth: Double, iconRow: Double,
         strength: Double, response: Double, damping: Double, initialVelocity: Double,
-        opening: Boolean, now: Long, tilt: Double = 0.0): AppWindowDeformation? {
+        opening: Boolean, now: Long, tilt: Double = 0.0, stiffness: Double = 1.0): AppWindowDeformation? {
         if (!openFraction.isFinite() || !iconLeft.isFinite() || !iconWidth.isFinite() ||
             !iconRow.isFinite() || !strength.isFinite() || !tilt.isFinite() || (strength <= 0 && tilt <= 0)) return null
         val minimized = 1 - openFraction.coerceIn(0.0, 1.0)
@@ -45,12 +45,15 @@ internal class Ba31kGenieMotion {
                 furthest = minimized
             }
         }
+        // The crop determines elapsed animation time. The user controls shape the
+        // row springs without changing the reference used to read that time.
+        val rowResponse = response / sqrt(stiffness)
         if (fresh) {
             val start = if (abs(minimized - destination) < .002) destination else 1 - destination
             bounds.reset(start)
             for (spring in rows) {
                 spring.reset(start)
-                spring.velocity = (destination - start) * (initialVelocity - 1) / response
+                spring.velocity = (destination - start) * (initialVelocity - 1) / rowResponse
             }
         }
 
@@ -58,8 +61,8 @@ internal class Ba31kGenieMotion {
         val direction = if (destination == 0.0) -1.0 else 1.0
         val cropTrails = (minimized - bounds.position) * direction < -.018 &&
             bounds.velocity * direction >= -.001 && abs(minimized - destination) >= .001
-        val step = followCrop(minimized, direction, response, damping, dt, fresh)
-        bounds.advance(destination, response, damping, step)
+        val step = followCrop(minimized, direction, response, dt, fresh)
+        bounds.advance(destination, response, REFERENCE_DAMPING, step)
         if (cropTrails) bounds.position = minimized
         val y = iconRow.coerceIn(-1.0, 1.0)
         val bias = if (y < 0) .75 * y else y
@@ -67,23 +70,25 @@ internal class Ba31kGenieMotion {
             val row = index * .5
             val weight = if (bias >= 0) sqrt(row) else 1 - sqrt(1 - row)
             val ratio = 1 + .5 * direction * bias * (1 - 2 * weight)
-            spring.advance(destination, response * ratio, damping, step)
+            spring.advance(destination, rowResponse * ratio, damping, step)
         }
 
         val openFractionNow = 1 - minimized
         val handoff = ease(minimized / .12) * ease(openFractionNow / .13)
         if (handoff == 0.0) return null
         val gain = strength * (1.10 - .46 * ease((openFractionNow - .34) / .55)) * handoff
-        val tiltEnvelope = tilt * handoff * (4 * minimized * openFractionNow)
-        val horizontalTilt = (2 * iconLeft + iconWidth - 1).coerceIn(-1.0, 1.0) * .080 * tiltEnvelope
+        val center = rows[1].position
+        val tiltPhase = (minimized + .35 * (center - minimized)).coerceIn(0.0, 1.0)
+        val tiltEnvelope = tilt * handoff * (4 * tiltPhase * (1 - tiltPhase))
+        val iconCenter = (2 * iconLeft + iconWidth - 1).coerceIn(-1.0, 1.0)
+        val horizontalTilt = -iconCenter * y * .080 * tiltEnvelope
         val verticalTilt = -y * .061 * tiltEnvelope
         // The stock transaction supplies the crop scale. Subtract the uniformly moving
         // grid so only the shape and offset from the row springs are applied to it.
         val b = bounds.position.coerceIn(0.0, 1.0)
         val minScale = (iconWidth / .4).coerceIn(.05, .95)
         val counterScale = (1 - b + minScale * b) / (1 - b + .4 * minScale * b)
-        val anchor = (iconLeft.coerceIn(0.0, 1.0) - .5) * .6
-        val center = rows[1].position
+        val anchor = iconCenter * .30
         val top = rows[0].position
         val bottom = rows[2].position
         val topInset = (gain * .3 * counterScale * (top - b) + verticalTilt).coerceIn(-.18, .18)
@@ -97,23 +102,25 @@ internal class Ba31kGenieMotion {
             (.5 + topShift).toFloat(), (.5 + bottomShift).toFloat())
     }
 
-    private fun followCrop(measured: Double, direction: Double, response: Double, damping: Double,
+    private fun followCrop(measured: Double, direction: Double, response: Double,
         dt: Double, fresh: Boolean): Double {
         if (abs(measured - destination) < .001 || bounds.velocity * direction < -.001) return dt
         val distance = (measured - bounds.position) * direction
         if (distance <= 0) return if (distance > -.018) 0.0 else dt
         var low = 0.0
         var high = if (fresh) 3 * response else maxOf(.10, 4 * dt)
-        if ((bounds.evaluate(destination, response, damping, high) - measured) * direction < 0) return dt
+        if ((bounds.evaluate(destination, response, REFERENCE_DAMPING, high) - measured) * direction < 0) return dt
         repeat(14) {
             val at = (low + high) * .5
-            if ((bounds.evaluate(destination, response, damping, at) - measured) * direction < 0) low = at
+            if ((bounds.evaluate(destination, response, REFERENCE_DAMPING, at) - measured) * direction < 0) low = at
             else high = at
         }
         return (low + high) * .5
     }
 
     companion object {
+        private const val REFERENCE_DAMPING = .88
+
         fun ease(value: Double): Double {
             val t = value.coerceIn(0.0, 1.0)
             return t * t * (3 - 2 * t)

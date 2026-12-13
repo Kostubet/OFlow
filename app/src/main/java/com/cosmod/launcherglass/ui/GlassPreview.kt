@@ -50,7 +50,8 @@ internal class GlassPreview(
         val iconScale:Int=100,val rimWidth:Int=25,val rimSoftness:Int=65,val elementsFollowBackground:Boolean=false,
         val volumeHeight:Int=100,val backdropBlur:Boolean=false,val statusBarOverlay:Boolean=false,val statusBarDimming:Int=0,
         val gradientOpacity:Int=0,val glyphStroke:Boolean=false,val glyphStrokeOpacity:Int=100,
-        val glyphStrokeWidth:Int=16,val glyphStrokeBrightness:Int=90,val mixPercent:Int=100)
+        val glyphStrokeWidth:Int=16,val glyphStrokeBrightness:Int=90,val mixPercent:Int=100,
+        val widgetContentFilter:ColorMatrixColorFilter?=null)
 
     private var material: Material? = null
     private val density = resources.displayMetrics.density
@@ -347,7 +348,7 @@ internal class GlassPreview(
                     }
                 }
                 drawPlate(canvas,current,input,filter)
-                contentScene?.let {drawContent(canvas,current,it,filter)}
+                contentScene?.let {drawContent(canvas,current,it,current.widgetContentFilter ?: filter)}
                 drawEdges(canvas,current,null)
                 if(widgetScene && !current.elementsFollowBackground)contentScene?.let {scene->
                     paint.color=Color.WHITE;paint.colorFilter=current.elementFilter

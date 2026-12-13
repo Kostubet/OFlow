@@ -68,7 +68,6 @@ import com.cosmod.launcherglass.util.PreviewWallpaper
 import com.cosmod.launcherglass.util.SurfacePreviewKind
 import com.cosmod.launcherglass.util.WidgetElementTint
 import com.cosmod.launcherglass.util.WidgetPreviewKind
-import com.cosmod.launcherglass.util.widgetTintFilter
 import com.cosmod.launcherglass.xposed.SurfaceTints
 import com.cosmod.launcherglass.xposed.WidgetMaterialSettings
 import io.github.suqi8.coui.kmp.basic.BasicComponent
@@ -663,13 +662,14 @@ private fun applyLiveGlassMaterial(
                 )
             }
             if (readBool("large_folder_glass_own")) {
-                largeFolderMat = finished.copy(
+                val large = finished.copy(
                     liquid = readInt("large_folder_glass_style") == 1,
                     blur = readInt(GlassEngineSettings.key(GlassEngineSettings.LARGE_FOLDERS, GlassEngineSettings.Parameter.BLUR_RADIUS)),
                     width = readInt("large_folder_glass_width"),
                     distortion = readInt("large_folder_glass_strength"),
                     opacity = readInt("large_folder_glass_opacity"),
                 )
+                largeFolderMat = applyTint(large, 1, wallpaperTone, ::readInt, ::readBool)
             }
             finished
         }
@@ -687,22 +687,12 @@ private fun applyLiveGlassMaterial(
             )
             val profile = WidgetMaterialSettings.read(working, wallpaperTone)
             val active = sectionOn && profile.enabled
-            val tinted = if (readBool(SettingsProvider.KEY_PHOTO_WIDGET_TINT)) {
-                baseMat.copy(
-                    opacity = 0,
-                    plateColor = null,
-                    backgroundFilter = widgetTintFilter(
-                        readInt(WidgetSettings.HUE),
-                        readInt(WidgetSettings.TINT_SATURATION),
-                        readInt(WidgetSettings.LIGHTNESS),
-                        readInt(WidgetSettings.TINT_TRANSPARENCY),
-                        readInt("photo_widget_tint_brightness"),
-                    ),
-                )
-            } else baseMat
-            tinted.copy(
-                opacity = globalOpacity,
-                backgroundFilter = if (active) profile.tintFilter else null,
+            val backgroundTint = profile.backgroundTint.takeIf { active }
+            baseMat.copy(
+                opacity = backgroundTint?.opacity ?: globalOpacity,
+                plateColor = backgroundTint?.color ?: android.graphics.Color.WHITE,
+                backgroundFilter = profile.backdropFilter.takeIf { active },
+                widgetContentFilter = profile.tintFilter.takeIf { active },
                 contentOpacity = if (active) profile.opacity else 100,
                 fade = if (active) profile.fade else 0,
                 fadeHeight = readInt(WidgetSettings.FADE_HEIGHT),
@@ -772,7 +762,7 @@ private fun applyLiveGlassMaterial(
                 lensHeight = readInt(GlobalGlassSettings.LENS_HEIGHT),
                 softWidth = readInt(GlobalGlassSettings.SOFT_WIDTH).takeIf { style == 2 },
             )
-            GlassPreview.Material(
+            val baseMat = GlassPreview.Material(
                 enabled = sectionOn && readBool(GlobalGlassSettings.ENABLED),
                 liquid = style > 0,
                 blur = readInt(GlobalGlassSettings.BLUR),
@@ -782,6 +772,7 @@ private fun applyLiveGlassMaterial(
                 dispersion = readInt(GlobalGlassSettings.DISPERSION),
                 corner = 30,
             )
+            applyTint(baseMat, 1, wallpaperTone, ::readInt, ::readBool)
         }
         else -> return
     }
@@ -811,10 +802,11 @@ private fun applyTint(
     val rawOpacity = readInt(key("opacity"))
     return material.copy(
         plateColor = SurfaceTints.color(
-            tone?.hue ?: readInt(key("hue")),
-            tone?.saturationAt(readInt(key("saturation"))) ?: readInt(key("saturation")),
+            readInt(key("hue")),
+            readInt(key("saturation")),
             readInt(key("brightness")),
             readInt(key("lightness")),
+            tone,
         ),
         opacity = rawOpacity,
     )

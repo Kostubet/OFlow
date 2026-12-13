@@ -1,7 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <inset android:drawable="@drawable/ic_launcher_artwork" android:inset="8%" />
-    </item>
-    <item android:drawable="@drawable/ic_launcher_kbe" />
-</layer-list>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M28,55C28,40 39,29 54,29C64,29 72,34 76,42L67,48C65,43 60,39 54,39C45,39 39,46 39,55C39,60 41,64 45,67L38,75C32,70 28,63 28,55Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="40" android:startY="31" android:endX="72" android:endY="76"
+                android:startColor="#FFF2DE" android:endColor="#FF91AE" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M36,70C44,71 50,64 55,58C62,49 69,46 80,47L80,55C72,54 67,59 62,65C55,74 47,79 36,79Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="37" android:startY="74" android:endX="80" android:endY="46"
+                android:startColor="#FFA2C6" android:centerColor="#FFE7E0" android:endColor="#FFF7D6" />
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#FF92B9" android:pathData="M54,81C61,79 66,75 70,70C74,65 77,63 81,62L81,69C77,76 66,82 54,81Z" />
+</vector>

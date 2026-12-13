@@ -272,6 +272,7 @@ internal fun DetailPage(
     val coroutineScope = rememberCoroutineScope()
     var pending by remember { mutableStateOf<DialogModel?>(null) }
     var pendingDoc by remember { mutableStateOf<SettingsTransfer.Document?>(null) }
+    var tintTarget by remember { mutableStateOf<TintTarget?>(null) }
     val onRowAction: (Setting) -> Unit = { row ->
         actions.handleRowAction(row) { pending = it }
     }
@@ -347,7 +348,7 @@ internal fun DetailPage(
             }
             else -> if (tabs.isEmpty()) {
                 PageList(chrome, chrome.contentPadding, rememberLazyListState()) {
-                    groups(prepareIconStyleSections(page.id, this, catalog.groups(page.id, layout), settings, catalog), settings, status, open, onRowAction)
+                    groups(prepareIconStyleSections(page.id, this, catalog.groups(page.id, layout), settings, catalog), settings, status, open, onRowAction, { tintTarget = it })
                 }
             } else {
                 HorizontalPager(
@@ -358,11 +359,12 @@ internal fun DetailPage(
                 ) { i ->
                     val selected = tabs[i].to?.let(catalog::get) ?: page
                     PageList(chrome, chrome.contentPadding, rememberLazyListState()) {
-                        groups(prepareIconStyleSections(selected.id, this, catalog.groups(selected.id, layout), settings, catalog), settings, status, open, onRowAction)
+                        groups(prepareIconStyleSections(selected.id, this, catalog.groups(selected.id, layout), settings, catalog), settings, status, open, onRowAction, { tintTarget = it })
                     }
                 }
             }
         }
+        TintPickerDialog(tintTarget, settings) { tintTarget = null }
         ModuleDialog(pending, onConfirm = actions::executeConfirmed) { pending = it }
         pendingDoc?.let { doc ->
             val blur = panelBlur(MaterialBlurDefaults::dialog)
@@ -535,6 +537,7 @@ private fun LazyListScope.groups(
     status: ModuleRuntimeStatus,
     open: (String) -> Unit,
     action: (Setting) -> Unit,
+    openTintPicker: ((TintTarget) -> Unit)? = null,
 ) {
     val refreshed = settings.layout == PreviewLayout.Refreshed
     val gutter = pageGutter(refreshed)
@@ -561,7 +564,7 @@ private fun LazyListScope.groups(
                 ) {
                     CardListGroup {
                         group.rows.forEach { row ->
-                            item(key = row.id) { SettingRow(row, settings, status, open, action) }
+                            item(key = row.id) { SettingRow(row, settings, status, open, action, openTintPicker) }
                         }
                     }
                 }
@@ -584,6 +587,7 @@ private fun SettingRow(
     status: ModuleRuntimeStatus,
     open: (String) -> Unit,
     action: (Setting) -> Unit,
+    openTintPicker: ((TintTarget) -> Unit)?,
 ) {
     val glyph = row.icon?.let { rowIcon(it) }
     val start: @Composable (() -> Unit)? = glyph?.let {
@@ -614,6 +618,11 @@ private fun SettingRow(
             )
         }
         "sliderRow" -> {
+            val tintTarget = remember(row) { TintTarget.from(row) }
+            if (tintTarget != null && openTintPicker != null) {
+                TintPreference(tintTarget, settings, openTintPicker)
+                return
+            }
             val value = settings.read(row, row.value)
             val label = settings.formatSlider(row, value)
             StableSliderRow(

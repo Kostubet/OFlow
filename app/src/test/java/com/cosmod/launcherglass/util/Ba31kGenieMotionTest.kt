@@ -97,6 +97,40 @@ class Ba31kGenieMotionTest {
         assertTrue(checkNotNull(pose(0.0,2.5,.68)).topCenter > right.topCenter)
     }
 
+    @Test fun increasingTiltKeepsTheHorizontalTaperPointedTowardTheIcon() {
+        for (opening in listOf(false, true)) for (column in listOf(-.65, .65)) for (row in listOf(-.8, .8)) {
+            fun horizontalShift(tilt: Double): Float {
+                val motion = Ba31kGenieMotion()
+                val width = .15
+                val left = (column + 1 - width) / 2
+                fun sample(fraction: Double, time: Long) = motion.sample(fraction, left, width, row,
+                    1.0, .24, .88, 1.0, opening, time, tilt = tilt)
+                sample(if (opening) 0.0 else 1.0, 1L)
+                val pose = checkNotNull(sample(.42, 17_000_001L))
+                return pose.topCenter - pose.bottomCenter
+            }
+            val direction = -column * row
+            val genie = horizontalShift(0.0) * direction
+            assertTrue(genie > 0)
+            assertTrue(horizontalShift(2.5) * direction > genie)
+        }
+    }
+
+    @Test fun springSettingsChangeTiltAtTheSameNativeWindowSize() {
+        fun tilt(stiffness: Double = 1.0, damping: Double = .88, velocity: Double = 1.0): Float {
+            val motion = Ba31kGenieMotion()
+            fun sample(fraction: Double, time: Long) = motion.sample(fraction, .7, .15, .8,
+                0.0, .24, damping, velocity, true, time, tilt = 2.0, stiffness = stiffness)
+            sample(0.0, 1L)
+            val pose = checkNotNull(sample(.30, 17_000_001L))
+            return pose.topCenter - pose.bottomCenter
+        }
+        val baseline = tilt()
+        assertTrue(abs(baseline - tilt(stiffness = 2.0)) > .002f)
+        assertTrue(abs(baseline - tilt(damping = .65)) > .002f)
+        assertTrue(abs(baseline - tilt(velocity = 2.0)) > .001f)
+    }
+
     @Test fun classicSettingsDoNotReplaceAnExplicitEngineChoice() {
         val keys=Ba31kAnimationSettings
         val old=mapOf("app_tilt_enabled" to true,"app_genie_open_speed" to 135,"app_tilt_close" to false)

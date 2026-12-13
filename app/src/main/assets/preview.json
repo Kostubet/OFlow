@@ -1037,7 +1037,7 @@
           {
             "id": "icons-colors-ui_tint_transparency",
             "kind": "sliderRow",
-            "label": "Прозрачность тонировки",
+            "label": "Насыщенность тона",
             "value": 50,
             "end": "50%"
           },
@@ -1160,13 +1160,6 @@
             "end": "50%"
           },
           {
-            "id": "icons-style-ui_glass_opacity",
-            "kind": "sliderRow",
-            "label": "Непрозрачность оттенка",
-            "value": 50,
-            "end": "50%"
-          },
-          {
             "id": "icons-style-ui_glass_glow",
             "kind": "sliderRow",
             "label": "Прозрачность снизу",
@@ -1177,13 +1170,6 @@
             "id": "icons-style-ui_liquid_distortion",
             "kind": "sliderRow",
             "label": "Сила преломления",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "icons-style-ui_glass_corner",
-            "kind": "sliderRow",
-            "label": "Скругление",
             "value": 50,
             "end": "50%"
           },
@@ -1369,7 +1355,7 @@
           {
             "id": "folders-colors-ui_tint_transparency",
             "kind": "sliderRow",
-            "label": "Прозрачность тонировки",
+            "label": "Непрозрачность тона",
             "value": 50,
             "end": "50%"
           },
@@ -1460,13 +1446,6 @@
             "end": "50%"
           },
           {
-            "id": "folders-style-ui_glass_opacity",
-            "kind": "sliderRow",
-            "label": "Непрозрачность оттенка",
-            "value": 50,
-            "end": "50%"
-          },
-          {
             "id": "folders-style-ui_glass_glow",
             "kind": "sliderRow",
             "label": "Прозрачность снизу",
@@ -1477,13 +1456,6 @@
             "id": "folders-style-ui_liquid_distortion",
             "kind": "sliderRow",
             "label": "Сила преломления",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "folders-style-ui_glass_corner",
-            "kind": "sliderRow",
-            "label": "Скругление",
             "value": 50,
             "end": "50%"
           },
@@ -1551,19 +1523,6 @@
               }
             ],
             "selected": 0
-          },
-          {
-            "id": "widgets-3-1",
-            "kind": "switchRow",
-            "label": "Стекло для всех виджетов",
-            "checked": true
-          },
-          {
-            "id": "widgets-3-2",
-            "kind": "sliderRow",
-            "label": "Непрозрачность содержимого",
-            "value": 75,
-            "end": "75%"
           }
         ]
       },
@@ -1683,12 +1642,43 @@
         ]
       },
       {
-        "caption": "Материал и цвет",
+        "caption": "Подложка виджета",
         "items": [
           {
             "id": "widgets-colors-ui_background_color",
             "kind": "switchRow",
+            "label": "Окрашивать подложку",
+            "checked": false
+          },
+          {
+            "id": "widgets-colors-plate_wallpaper",
+            "kind": "switchRow",
+            "label": "Цвета обоев",
+            "checked": false
+          },
+          {
+            "id": "widgets-colors-plate_hue",
+            "kind": "sliderRow",
             "label": "Цвет подложки",
+            "value": 50,
+            "end": "50%"
+          },
+          {
+            "id": "widgets-colors-plate_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность подложки",
+            "value": 50,
+            "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Содержимое виджета",
+        "items": [
+          {
+            "id": "widgets-colors-content_tint",
+            "kind": "switchRow",
+            "label": "Цвет содержимого",
             "checked": false
           },
           {
@@ -1700,7 +1690,7 @@
           {
             "id": "widgets-colors-ui_plate_opacity",
             "kind": "sliderRow",
-            "label": "Непрозрачность подложки",
+            "label": "Яркость тона",
             "value": 50,
             "end": "50%"
           },
@@ -1728,23 +1718,18 @@
         ]
       },
       {
-        "caption": "Дополнительно",
-        "items": [
-          {
-            "id": "widgets-colors-ui_widget_tint",
-            "kind": "switchRow",
-            "label": "Тонирование виджета",
-            "checked": true
-          }
-        ]
-      },
-      {
         "caption": "Значки и элементы",
         "items": [
           {
             "id": "widgets-colors-ui_logo_colors",
             "kind": "switchRow",
             "label": "Цвет логотипов",
+            "checked": false
+          },
+          {
+            "id": "widgets-colors-elements_follow_tint",
+            "kind": "switchRow",
+            "label": "Окрашивать элементы в цвет тонировки",
             "checked": false
           },
           {
@@ -1843,7 +1828,7 @@
           {
             "id": "widgets-style-ui_glass_opacity",
             "kind": "sliderRow",
-            "label": "Непрозрачность оттенка",
+            "label": "Непрозрачность стекла",
             "value": 50,
             "end": "50%"
           },
@@ -1945,12 +1930,6 @@
         "caption": "Настройки раздела",
         "items": [
           {
-            "id": "dock-ui_page_indicator_keep_visible",
-            "kind": "switchRow",
-            "label": "Всегда показывать индикатор страниц",
-            "checked": true
-          },
-          {
             "id": "dock-ui_dock_height",
             "kind": "sliderRow",
             "label": "Высота дока",
@@ -1993,7 +1972,7 @@
           {
             "id": "dock-Не скрывать индикатор",
             "kind": "switchRow",
-            "label": "Не скрывать индикатор",
+            "label": "Всегда показывать индикатор страниц",
             "checked": true
           }
         ]
@@ -2045,13 +2024,6 @@
         "caption": "Тон и цвет",
         "items": [
           {
-            "id": "dock-colors-4-0",
-            "kind": "sliderRow",
-            "label": "Насыщенность",
-            "value": 65,
-            "end": "65%"
-          },
-          {
             "id": "dock-colors-4-1",
             "kind": "sliderRow",
             "label": "Яркость блюра",
@@ -2085,7 +2057,7 @@
           {
             "id": "dock-colors-ui_tint_transparency",
             "kind": "sliderRow",
-            "label": "Прозрачность тонировки",
+            "label": "Насыщенность тона",
             "value": 50,
             "end": "50%"
           },
@@ -2209,13 +2181,6 @@
             "end": "50%"
           },
           {
-            "id": "dock-style-ui_glass_corner",
-            "kind": "sliderRow",
-            "label": "Скругление",
-            "value": 50,
-            "end": "50%"
-          },
-          {
             "id": "dock-style-ui_glass_rim",
             "kind": "sliderRow",
             "label": "Стеклянная кромка",
@@ -2260,13 +2225,6 @@
             "kind": "switchRow",
             "label": "Включить раздел",
             "checked": true
-          },
-          {
-            "id": "banners-3-1",
-            "kind": "sliderRow",
-            "label": "Радиус размытия",
-            "value": 52,
-            "end": "52%"
           }
         ]
       },
@@ -2374,7 +2332,7 @@
           {
             "id": "banners-colors-ui_tint_transparency",
             "kind": "sliderRow",
-            "label": "Прозрачность тонировки",
+            "label": "Затемнение верха",
             "value": 50,
             "end": "50%"
           },
@@ -2537,13 +2495,6 @@
             "kind": "switchRow",
             "label": "Включить раздел",
             "checked": true
-          },
-          {
-            "id": "live-3-1",
-            "kind": "sliderRow",
-            "label": "Радиус размытия",
-            "value": 52,
-            "end": "52%"
           }
         ]
       },
@@ -2634,7 +2585,7 @@
           {
             "id": "live-colors-ui_tint_transparency",
             "kind": "sliderRow",
-            "label": "Прозрачность тонировки",
+            "label": "Яркость тона",
             "value": 50,
             "end": "50%"
           },
@@ -2797,12 +2748,6 @@
             "kind": "switchRow",
             "label": "Включить раздел",
             "checked": true
-          },
-          {
-            "id": "volume-3-1",
-            "kind": "switchRow",
-            "label": "Блик по краю",
-            "checked": true
           }
         ]
       },
@@ -2904,7 +2849,7 @@
           {
             "id": "volume-colors-ui_tint_transparency",
             "kind": "sliderRow",
-            "label": "Прозрачность тонировки",
+            "label": "Яркость тона",
             "value": 50,
             "end": "50%"
           },
@@ -3025,7 +2970,7 @@
           {
             "id": "volume-style-ui_glass_rim",
             "kind": "sliderRow",
-            "label": "Стеклянная кромка",
+            "label": "Интенсивность блика по краю",
             "value": 50,
             "end": "50%"
           },
@@ -3333,7 +3278,7 @@
           {
             "id": "lock-colors-ui_tint_transparency",
             "kind": "sliderRow",
-            "label": "Прозрачность тонировки",
+            "label": "Яркость тона",
             "value": 50,
             "end": "50%"
           },
@@ -3800,7 +3745,7 @@
           {
             "id": "glass-ui_section_enabled",
             "kind": "switchRow",
-            "label": "Включить раздел",
+            "label": "Включить общее стекло",
             "checked": false
           }
         ]
@@ -3827,12 +3772,6 @@
               }
             ],
             "selected": 1
-          },
-          {
-            "id": "glass-3-0",
-            "kind": "switchRow",
-            "label": "Общие настройки стекла",
-            "checked": true
           }
         ]
       },
@@ -3842,7 +3781,7 @@
           {
             "id": "glass-soft_glass_width",
             "kind": "sliderRow",
-            "label": "Ширина зоны преломления",
+            "label": "Ширина зоны преломления «Мягкого света»",
             "value": 50,
             "end": "50%"
           }
@@ -3935,7 +3874,7 @@
           {
             "id": "glass-colors-ui_tint_transparency",
             "kind": "sliderRow",
-            "label": "Прозрачность тонировки",
+            "label": "Непрозрачность тона",
             "value": 50,
             "end": "50%"
           },
@@ -3980,26 +3919,6 @@
         "caption": "",
         "items": [
           {
-            "id": "glass-style-3-0",
-            "kind": "dropdownRow",
-            "label": "Тип стекла",
-            "tabs": [
-              {
-                "label": "Frosted"
-              },
-              {
-                "label": "Liquid Glass"
-              },
-              {
-                "label": "Жидкое стекло (Новый движок)"
-              },
-              {
-                "label": "Мягкий свет"
-              }
-            ],
-            "selected": 1
-          },
-          {
             "id": "glass-style-3-1",
             "kind": "sliderRow",
             "label": "Радиус размытия",
@@ -4026,13 +3945,6 @@
             "end": "50%"
           },
           {
-            "id": "glass-style-ui_glass_opacity",
-            "kind": "sliderRow",
-            "label": "Непрозрачность оттенка",
-            "value": 50,
-            "end": "50%"
-          },
-          {
             "id": "glass-style-ui_glass_glow",
             "kind": "sliderRow",
             "label": "Прозрачность снизу",
@@ -4043,13 +3955,6 @@
             "id": "glass-style-ui_liquid_distortion",
             "kind": "sliderRow",
             "label": "Сила преломления",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "glass-style-ui_glass_corner",
-            "kind": "sliderRow",
-            "label": "Скругление",
             "value": 50,
             "end": "50%"
           },
@@ -4677,13 +4582,6 @@
             "end": "50%"
           },
           {
-            "id": "notifications-shade_glass_outline_width",
-            "kind": "sliderRow",
-            "label": "Ширина контура",
-            "value": 50,
-            "end": "50%"
-          },
-          {
             "id": "notifications-shade_glass_highlight_brightness",
             "kind": "sliderRow",
             "label": "Яркость блика",
@@ -4926,7 +4824,7 @@
           {
             "id": "motion-2-0",
             "kind": "switchRow",
-            "label": "Переходы приложений",
+            "label": "Анимации iOS для переходов",
             "checked": true
           },
           {
@@ -4963,12 +4861,6 @@
       {
         "caption": "Открытие и закрытие",
         "items": [
-          {
-            "id": "motion-ui_ba31k_title",
-            "kind": "switchRow",
-            "label": "Анимации iOS",
-            "checked": true
-          },
           {
             "id": "motion-app_tilt_close",
             "kind": "switchRow",
@@ -5032,13 +4924,6 @@
             "id": "motion-ui_ios_tilt_strength",
             "kind": "sliderRow",
             "label": "Сила наклона",
-            "value": 11,
-            "end": "11%"
-          },
-          {
-            "id": "motion-app_tilt_strength",
-            "kind": "sliderRow",
-            "label": "Сила эффекта",
             "value": 11,
             "end": "11%"
           },

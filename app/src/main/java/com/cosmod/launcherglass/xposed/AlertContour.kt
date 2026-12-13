@@ -15,6 +15,21 @@ internal object AlertContour {
         internal var drawable:Drawable?=null;internal val rect=Rect()
     }
     private val shapes=WeakHashMap<View,Shape>()
+    private val liveShapes = WeakHashMap<View, Shape>()
+
+    fun live(view: View, material: Drawable?, cornerPercent: Int): Shape {
+        val nativeBounds = resolve(view, material).bounds
+        val radius = minOf(nativeBounds.width(), nativeBounds.height()) * cornerPercent.coerceIn(0, 50) / 100f
+        val shape = liveShapes.getOrPut(view) { Shape() }
+        if (shape.bounds != nativeBounds || shape.radius != radius) {
+            shape.bounds.set(nativeBounds)
+            shape.radius = radius
+            shape.path.rewind()
+            if (!nativeBounds.isEmpty) shape.path.addRoundRect(nativeBounds, radius, radius, Path.Direction.CW)
+            shape.revision++
+        }
+        return shape
+    }
     private class Geometry {
         val rect=Rect()
         val outlined=Rect()

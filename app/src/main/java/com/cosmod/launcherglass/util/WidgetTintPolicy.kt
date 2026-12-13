@@ -2,6 +2,9 @@ package com.cosmod.launcherglass.util
 internal object WidgetTintPolicy {
     private val artworkNames = listOf("background", "backdrop", "wallpaper", "snapshot", "photo", "picture",
         "cover", "avatar", "headshot", "portrait", "artwork", "thumbnail", "profile_image", "player_head", "user_head")
+    fun usesLegacyBackdropTint(contentTintEnabled: Boolean, hasIndependentPlateTint: Boolean): Boolean =
+        contentTintEnabled && !hasIndependentPlateTint
+
     fun logo(width:Int,height:Int,hostWidth:Int,hostHeight:Int,resourceName:String="",
              preserveUnidentifiedMedia:Boolean=false):Boolean {
         if(width<=0 || height<=0 || hostWidth<=0 || hostHeight<=0)return false

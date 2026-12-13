@@ -4,15 +4,15 @@ internal data class AppWindowDeformation(
     val topOffset: Float, val bottomOffset: Float, val topWidth: Float, val bottomWidth: Float,
     val topCenter: Float, val bottomCenter: Float
 ) {
-    fun writeMatrix(out: FloatArray, left: Float, top: Float, width: Float, height: Float) {
-        val topFactor = 1f / topWidth
-        val bottomFactor = 1f / bottomWidth
+    fun writeMatrix(out: FloatArray, left: Float, top: Float, width: Float, height: Float, weight: Float = 1f) {
+        val topFactor = 1f / (1f + (topWidth - 1f) * weight)
+        val bottomFactor = 1f / (1f + (bottomWidth - 1f) * weight)
         val perspective = (bottomFactor - topFactor) / height
-        val topY = (top + topOffset * height) * topFactor
-        val bottomY = (top + height + bottomOffset * height) * bottomFactor
+        val topY = (top + topOffset * weight * height) * topFactor
+        val bottomY = (top + height + bottomOffset * weight * height) * bottomFactor
         val centerX = left + .5f * width
-        val topX = (left + topCenter * width) * topFactor - centerX
-        val bottomX = (left + bottomCenter * width) * bottomFactor - centerX
+        val topX = (centerX + (topCenter - .5f) * weight * width) * topFactor - centerX
+        val bottomX = (centerX + (bottomCenter - .5f) * weight * width) * bottomFactor - centerX
         val dx = (bottomX - topX) / height
         val dy = (bottomY - topY) / height
         out.fill(0f)
@@ -26,8 +26,9 @@ internal data class AppWindowDeformation(
         out[15] = topFactor - perspective * top
     }
 
-    fun writeCenteredMatrix(out: FloatArray, left: Float, top: Float, width: Float, height: Float): Boolean {
-        writeMatrix(out, left, top, width, height)
+    fun writeCenteredMatrix(out: FloatArray, left: Float, top: Float, width: Float, height: Float,
+        weight: Float = 1f): Boolean {
+        writeMatrix(out, left, top, width, height, weight)
         val x = left + width * .5f
         val y = top + height * .5f
         val w = out[13] * y + out[15]

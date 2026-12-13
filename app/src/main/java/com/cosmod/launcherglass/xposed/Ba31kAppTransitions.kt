@@ -6,7 +6,6 @@ import com.cosmod.launcherglass.util.Ba31kGenieMotion
 import com.cosmod.launcherglass.util.GlassLogger
 import java.util.WeakHashMap
 import java.util.concurrent.atomic.AtomicLong
-import kotlin.math.sqrt
 
 /** Spring motion and settings shared by the ColorOS transaction adapters. */
 internal object Ba31kAppTransitions {
@@ -75,8 +74,9 @@ internal object Ba31kAppTransitions {
         synchronized(springs) {
             springs.getOrPut(owner) { Ba31kGenieMotion() }
         }.sample(fraction, iconLeft, iconWidth, iconRow, values.strength,
-            (if (opening) .240 else .336) / sqrt(values.stiffness) / values.speed(opening),
-            values.damping + if (swipe) .10 else 0.0, values.initialVelocity, opening, now, tilt = values.tilt)
+            (if (opening) .240 else .336) / values.speed(opening),
+            values.damping + if (swipe) .10 else 0.0, values.initialVelocity, opening, now,
+            tilt = values.tilt, stiffness = values.stiffness)
 
     /** Time-scale the existing channels together. Their native stiffness ratios shape the crop. */
     fun tuneSpring(args: Array<Any?>, values: Config, opening: Boolean, swipe: Boolean) {
@@ -85,6 +85,6 @@ internal object Ba31kAppTransitions {
         if (!stiffness.isFinite() || stiffness <= 0 || !damping.isFinite() || damping <= 0) return
         val speed = values.speed(opening)
         args[1] = (stiffness * speed * speed).toFloat()
-        if (swipe) args[2] = (damping * (1.0 - .13 * values.bounce)).coerceAtLeast(.76).toFloat()
+        if (swipe) args[2] = (damping * (1.0 - .13 * values.bounce)).toFloat()
     }
 }

@@ -4,6 +4,13 @@
 
 ## Русский
 
+### Сборка 523
+
+- Скругление теперь меняет внешний контур стекла живых оповещений. Углы баннеров сохраняют радиус при раскрытии.
+- Исправлено направление наклона iOS-переходов. Иконка повторяет перспективу окна, а настройки пружины применяются к деформации.
+- Для ручного цвета добавлены цветные ползунки оттенка, круг, сетка, точные параметры и сохранение образцов. Подложка и содержимое виджетов настраиваются отдельно.
+- Убраны повторяющиеся настройки и заменена иконка OFlow. Новая иконка использует отдельные фон, знак и монохромный слой.
+
 ### Сборка 522
 
 - Анализ смен объективов повторно использует кадры из одного участка записи. Для трудных стыков сопоставляет несколько пар кадров и удерживает кадрирование в заданном пределе.
@@ -602,6 +609,13 @@
 - Основная конфигурация разработки — **OnePlus 13, ColorOS 17**. Набор системных эффектов зависит от версии System UI и лаунчера. Стекло обеих шторок рассчитано на ColorOS 17. Для его работы включите **System UI** в области LSPosed, а для стекла иконок выберите **Flux** в ColorOS. [Инструкция по установке](https://github.com/Kostubet/CPI-Kostubet-Edition/blob/main/INSTALL.md#русский)
 
 ## English
+
+### Build 523
+
+- Live alert rounding now changes the glass outline. Banner corners keep their radius while the notification expands.
+- Corrected the direction of iOS transition tilt. App icons follow the window perspective, and spring settings affect the deformation.
+- Manual colors have hue gradients, a wheel, a grid, precise sliders, and saved swatches. Widget backgrounds and content have separate tint controls.
+- Removed duplicate settings and replaced the OFlow icon with separate adaptive background, foreground, and monochrome layers.
 
 ### Build 522
 

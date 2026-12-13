@@ -1,6 +1,7 @@
 package com.cosmod.launcherglass.xposed
 
 import android.app.Application
+import android.app.WallpaperManager
 import com.cosmod.launcherglass.BuildConfig
 import android.content.Context
 import android.graphics.*
@@ -64,7 +65,7 @@ internal object LiveAlertGlass {
                 val canvas=p.args[0] as Canvas
                 try {
                     val replaced=NativeAlertMaterial.draw(canvas,view,prefs,replacing=true)
-                    val path=if(replaced)null else NativeAlertMaterial.contour(canvas,view)
+                    val path=if(replaced)null else NativeAlertMaterial.contour(canvas,view,prefs)
                     if(!replaced && path==null)return
                     val save=canvas.save()
                     p.setObjectExtra("cpiAlertNativeClip",save)
@@ -114,7 +115,8 @@ internal object LiveAlertGlass {
             .firstOrNull {it.name==LiveAlertTargets.EXPANDED_CARD} ?: return
         if(!clippedCards.add(type))return
         try {
-            val background=type.getDeclaredMethod("getBgView")
+            val background=type.getDeclaredMethod("getBgView").apply { isAccessible = true }
+            if (!View::class.java.isAssignableFrom(background.returnType)) return
             val draw=type.getDeclaredMethod("dispatchDraw",Canvas::class.java)
             XposedBridge.hookMethod(draw,object:XC_MethodHook(){
                 override fun beforeHookedMethod(p:MethodHookParam){
@@ -124,7 +126,7 @@ internal object LiveAlertGlass {
                     try {
                         val plate=background.invoke(card) as? View ?: return
                         if(plate.isLayoutRequested || plate.width<card.width*.85f || plate.height<card.height*.85f)return
-                        val path=NativeAlertMaterial.contour(canvas,plate) ?: return
+                        val path=NativeAlertMaterial.contour(canvas,plate,prefs) ?: return
                         cardMatrix.reset()
                         plate.transformMatrixToGlobal(cardMatrix)
                         card.transformMatrixToLocal(cardMatrix)
@@ -253,13 +255,29 @@ internal object LiveAlertGlass {
         views.keys.weakSnapshot().filter(View::isShown).forEach(View::postInvalidateOnAnimation)
     }
 
+    private fun wallpaperTintChanged(colors: android.app.WallpaperColors?, which: Int) {
+        if ((which and WallpaperManager.FLAG_SYSTEM) == 0) return
+        val tintFollowsWallpaper = SurfaceTints.followsWallpaper(prefs)
+        val bannerFollowsWallpaper = NotificationBannerGlass.followsWallpaper(prefs)
+        if (!tintFollowsWallpaper && !bannerFollowsWallpaper) return
+        val tone = IconPalette.wallpaperTone(colors)
+        val changed = tintFollowsWallpaper && SurfaceTints.update(prefs, tone)
+        if (changed) {
+            lockWallpaperChanged()
+            LockscreenGlass.onTintChanged()
+            VolumeGlass.onTintChanged()
+        }
+        if (changed || bannerFollowsWallpaper) NotificationBannerGlass.wallpaperTintChanged(prefs, tone)
+    }
+
     private fun load(next: Bundle){
         val c=context ?: return
         prefs=next
         PerformancePolicy.update(c,prefs)
         EdgeLight.update(prefs)
         KyantGlassEngine.update(prefs)
-        SurfaceTints.update(prefs,com.cosmod.launcherglass.util.IconPalette.wallpaperTone(c))
+        val wallpaperTone = IconPalette.wallpaperTone(c)
+        SurfaceTints.update(prefs, wallpaperTone)
         WallpaperGlow.update(prefs)
         val master=prefs.getBoolean(SettingsProvider.KEY_ENABLED,false)
         runCatching { ProgressiveStatusBarBlur.configure(prefs,master,hostLoader) }.onFailure {
@@ -289,7 +307,7 @@ internal object LiveAlertGlass {
         val active=allowed && wantIsland
         val banners=NotificationBannerGlass.configure(
             allowed && wantBanners,
-            prefs,hostLoader
+            prefs, hostLoader, wallpaperTone
         )
         AlertBackdrop.configure(active || banners || allowed && wantVolume && prefs.getInt("volume_glass_style",1)==1,c)
         LockscreenGlass.configure(prefs,allowed && wantLock)
@@ -350,6 +368,13 @@ internal object LiveAlertGlass {
                     androidx.core.content.ContextCompat.registerReceiver(c,restart,filter,SystemUiControl.PERMISSION,main,
                         androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
                     c.contentResolver.registerContentObserver(SettingsProvider.CONTENT_URI, true, reload)
+                    runCatching {
+                        WallpaperManager.getInstance(c).addOnColorsChangedListener({ colors, which ->
+                            wallpaperTintChanged(colors, which)
+                        }, main)
+                    }.onFailure { error ->
+                        GlassLogger.limited("LiveAlertGlass", "wallpaperTintListener") { error.toString() }
+                    }
                     reload.reloadImmediately()
                 }catch(t:Throwable){disable(t)}
             }

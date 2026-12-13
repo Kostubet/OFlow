@@ -47,6 +47,7 @@ internal object AppGenieTransition {
     }
     private var speedInstalled = false
     private var cornersInstalled = false
+    private var trajectoryInstalled = false
     private var launcherContract = "unresolved"
     private var legacyCompatible = false
     private var layers: GenieTransitionLayers? = null
@@ -57,11 +58,11 @@ internal object AppGenieTransition {
 
     private fun active() = Ba31kAppTransitions.config != null
 
-    fun diagnostics() = "iOS motion enabled=${active()}, installed=$installed, colorOs16=$legacyCompatible, speed=$speedInstalled, corners=$cornersInstalled, icon=" + (layers?.iconInstalled == true) + ", iconFrames=${layers?.projectedFrames() ?: 0}, replay=" + (layers?.replayInstalled == true) + ", contract=$launcherContract"
+    fun diagnostics() = "iOS motion enabled=${active()}, installed=$installed, colorOs16=$legacyCompatible, speed=$speedInstalled, corners=$cornersInstalled, trajectory=$trajectoryInstalled, icon=" + (layers?.supportsIconProjection() == true) + ", iconFrames=${layers?.projectedFrames() ?: 0}, replay=" + (layers?.replayInstalled == true) + ", contract=$launcherContract"
 
     fun usesProjectedIcon(): Boolean {
         val config = Ba31kAppTransitions.config ?: return false
-        return installed && layers?.supportsIconProjection() == true && config.projectsWindow &&
+        return (installed || legacyCompatible) && layers?.supportsIconProjection() == true && config.projectsWindow &&
             (config.opening || config.closing) && ValueAnimator.areAnimatorsEnabled()
     }
 
@@ -110,11 +111,16 @@ internal object AppGenieTransition {
             launcherContract = "${transaction.name} -> ${builder.name}, target=${target.name}, record=${record.name}"
             val transitionLayers = GenieTransitionLayers(setPerspective, identity)
             layers = transitionLayers
-            installFrameScope(loader, hooks)
-            for(pipeline in GenieLauncherContract.pipelines(loader,params))hooks+=XposedBridge.hookMethod(pipeline,object:XC_MethodHook(){
-                override fun beforeHookedMethod(p:MethodHookParam){transitionLayers.beginFrame()}
-                override fun afterHookedMethod(p:MethodHookParam){transitionLayers.endFrame()}
-            })
+            trajectoryInstalled = bindFeature("trajectory", hooks) { installFrameScope(loader, hooks) }
+            bindFeature("icon frame pipeline", hooks) {
+                for (pipeline in GenieLauncherContract.pipelines(loader, params)) {
+                    hooks += XposedBridge.hookMethod(pipeline, object : XC_MethodHook() {
+                        override fun beforeHookedMethod(p: MethodHookParam) { transitionLayers.beginFrame() }
+                        override fun afterHookedMethod(p: MethodHookParam) { transitionLayers.endFrame() }
+                    })
+                }
+                true
+            }
 
             val sourceMethods = setOf("startAppLaunchWindowAnim", "startAppCloseWindowAnim")
             for (name in listOf("OplusLauncherAppTransitionHelper", "OplusLauncherAppTransitionHelperV2")) {
@@ -155,9 +161,9 @@ internal object AppGenieTransition {
                 }
             }
             hooks += XposedBridge.hookAllConstructors(helper, sourceCapture)
-            cornersInstalled = runCatching { installDroplet(builder, hooks); true }.getOrElse {
-                GlassLogger.limited("AppGenieTransition", "corners") { "Droplet contract unavailable: $it" }
-                false
+            cornersInstalled = bindFeature("corners", hooks) {
+                installDroplet(builder, hooks)
+                true
             }
 
             hooks += XposedBridge.hookMethod(transform, object : XC_MethodHook() {
@@ -266,33 +272,26 @@ internal object AppGenieTransition {
                                 current.replayMatrix = perspective.copyOf()
                             }
                         }
-                        val fraction = 1 - current.minimized
-                        val overlap = if (usesProjectedIcon()) {
-                            val weight = 1 - com.cosmod.launcherglass.util.Ba31kGenieMotion.ease((fraction - .57) / .24)
-                            val iconPerspective = perspective?.takeIf { weight > 0 }?.let { matrix ->
-                                FloatArray(16) { i -> identity[i] + (matrix[i] - identity[i]) * weight.toFloat() }
-                            }
-                            val appMatrix = iconPerspective?.let { FloatArray(9).also(current.native::getValues) }
-                            GenieTransitionLayers.SharedProjection(iconPerspective, appMatrix, pose, weight.toFloat())
-                        } else null
-
-                        transitionLayers.stageWindow(current.transaction, current.screen, current.time, overlap)
+                        if (transitionLayers.supportsIconProjection()) {
+                            transitionLayers.stageWindow(current.transaction, current.screen, current.time,
+                                pose.takeIf { perspective != null && usesProjectedIcon() }, 1 - current.minimized)
+                        }
                         if (perspective != null) Ba31kAppTransitions.recordFrame(current.opening)
                     } catch (error: Throwable) {
                         GlassLogger.limited("AppGenieTransition", "matrix") { "Native matrix retained: $error" }
                     }
                 }
             })
-            transitionLayers.installIcon(loader, params, contract.surface, hooks,
+            transitionLayers.installIcon(loader, hooks,
                 active = {
                     PrefsHelper.enabled && usesProjectedIcon() && widgetTransition.get() != true
-                })
+                }) { GenieLauncherContract.icon(loader, params, contract.surface) }
             transitionLayers.installReplay(loader, record, hooks, active = { PrefsHelper.enabled && active() }) { owner ->
                 frame.get()?.takeIf { it.record === owner }?.let { current ->
                     current.replayMatrix?.let { GenieTransitionLayers.Replay(it, current.time) }
                 }
             }
-            speedInstalled = installSpeed(loader, type.type, hooks, sourceCapture)
+            speedInstalled = bindFeature("speed", hooks) { installSpeed(loader, type.type, hooks, sourceCapture) }
             installed = true
             GlassLogger.i("AppGenieTransition", "ColorOS genie transition hooks installed: $launcherContract")
         } catch (error: Throwable) {
@@ -300,19 +299,39 @@ internal object AppGenieTransition {
             installed = false
             speedInstalled = false
             cornersInstalled = false
+            trajectoryInstalled = false
             layers = null
-            if (android.os.Build.VERSION.SDK_INT == 36) legacyCompatible = Ba31kColorOs16.install(loader)
+            if (android.os.Build.VERSION.SDK_INT == 36) {
+                legacyCompatible = Ba31kColorOs16.install(loader) {
+                    PrefsHelper.enabled && usesProjectedIcon() && widgetTransition.get() != true
+                }
+                if (legacyCompatible) {
+                    layers = Ba31kColorOs16.iconLayers
+                    speedInstalled = Ba31kColorOs16.speedInstalled
+                    cornersInstalled = true
+                    launcherContract = "ColorOS 16 RectTransformHelper"
+                    trajectoryInstalled = bindFeature("ColorOS 16 trajectory", ArrayList()) {
+                        installFrameScope(loader, it, legacy = true)
+                    }
+                }
+            }
             if (!legacyCompatible) GlassLogger.e("AppGenieTransition", "Window transform contract unavailable", error)
         }
     }
 
-    private fun installFrameScope(loader: ClassLoader, hooks: MutableList<XC_MethodHook.Unhook>) {
+    private fun installFrameScope(loader: ClassLoader, hooks: MutableList<XC_MethodHook.Unhook>,
+                                  legacy: Boolean = false): Boolean {
+        var trajectoryBound = false
         for (owner in GenieLauncherContract.callbacks(loader)) {
             val opening=owner.name.contains("startAppLaunchWindowAnim")
             if(!opening && !owner.name.contains("startAppCloseWindowAnim"))continue
             val widget = owner.declaredFields.singleOrNull {
                 it.name == "\$isWidget" && it.type == Boolean::class.javaPrimitiveType
-            }?.apply { isAccessible = true } ?: continue
+            }?.apply { isAccessible = true }
+            val sourceView = if (legacy && opening && widget == null) owner.declaredFields.singleOrNull {
+                it.name == "\$view" && View::class.java.isAssignableFrom(it.type)
+            }?.apply { isAccessible = true } else null
+            if (widget == null && sourceView == null) continue
             val iconRect = owner.declaredFields.firstOrNull {
                 it.name in setOf("\$iconRect","\$iconRectF") && it.type == RectF::class.java
             }?.apply { isAccessible = true }
@@ -320,17 +339,23 @@ internal object AppGenieTransition {
                 it.name == "\$screenRectF" && it.type == RectF::class.java
             }?.apply { isAccessible = true }
             val update = owner.declaredMethods.singleOrNull {
-                it.name == "onUpdate" && it.parameterTypes.firstOrNull() == RectF::class.java
+                it.name == "onUpdate" && it.returnType == Void.TYPE && it.parameterCount == 6 &&
+                    it.parameterTypes[0] == RectF::class.java &&
+                    (1..5).all { index -> it.parameterTypes[index] == Float::class.javaPrimitiveType }
             } ?: continue
+            if (iconRect != null && fullRect != null) trajectoryBound = true
             hooks += XposedBridge.hookMethod(update, object : XC_MethodHook() {
                 override fun beforeHookedMethod(p: MethodHookParam) {
-                    if (active()) {
+                    if (active() && layers != null) {
                         layers?.beginFrame()
                         p.setObjectExtra("cpiGenieFrameScope", true)
                     }
                     p.setObjectExtra("cpiPreviousWidget", widgetTransition.get())
                     p.setObjectExtra("cpiPreviousDirection", animationDirection.get())
-                    widgetTransition.set(widget.getBoolean(p.thisObject))
+                    val view = sourceView?.get(p.thisObject) as? View
+                    val isWidget = widget?.getBoolean(p.thisObject) ?: (view == null ||
+                        view is android.appwidget.AppWidgetHostView || PhotoWidgetMaterial.transitionHost(view) != null)
+                    widgetTransition.set(isWidget)
                     animationDirection.set(opening)
                     val config = Ba31kAppTransitions.config
                     if (config != null) {
@@ -341,12 +366,12 @@ internal object AppGenieTransition {
                     }
                     if (PrefsHelper.enabled && config?.trajectory == true &&
                         (if (opening) config.opening else config.closing) &&
-                        widget.getBoolean(p.thisObject) == false && ValueAnimator.areAnimatorsEnabled()) {
+                        !isWidget && ValueAnimator.areAnimatorsEnabled()) {
                         val current = p.args[0] as? RectF
                         val icon = iconRect?.get(p.thisObject) as? RectF
                         val full = fullRect?.get(p.thisObject) as? RectF
                         if (current != null && icon != null && full != null && !icon.isEmpty &&
-                            !full.isEmpty && full.height() > icon.height() &&
+                            !full.isEmpty && full.height() > maxOf(full.width(), icon.height()) &&
                             NativeIconAccess.field(p.thisObject, "\$needsRotation") != true) {
                             val progress = (current.height() - icon.height()) / (full.height() - icon.height())
                             val path = synchronized(paths) { paths.getOrPut(p.thisObject) { AppGenieTrajectory() } }
@@ -374,6 +399,17 @@ internal object AppGenieTransition {
                     }
                 }
             })
+        }
+        return trajectoryBound
+    }
+
+    private inline fun bindFeature(name: String, hooks: MutableList<XC_MethodHook.Unhook>,
+                                   register: (MutableList<XC_MethodHook.Unhook>) -> Boolean): Boolean {
+        val start = hooks.size
+        return runCatching { register(hooks) }.getOrElse { error ->
+            while (hooks.size > start) hooks.removeAt(hooks.lastIndex).unhook()
+            GlassLogger.limited("AppGenieTransition", name) { "Launcher contract unavailable: $error" }
+            false
         }
     }
 
@@ -406,18 +442,8 @@ internal object AppGenieTransition {
 
     private fun installSpeed(loader: ClassLoader, animationType: Class<*>,
                              hooks: MutableList<XC_MethodHook.Unhook>, sourceCapture: XC_MethodHook): Boolean {
-        // 17.3.12 sets up all channels through this setter before starting the shared spring.
-        val spring = XposedHelpers.findClassIfExists("com.android.quickstep.util.animation.CustomRectFSpringAnim", loader)
-            ?: return false
-        val channel = XposedHelpers.findClassIfExists(spring.name + "\$SpringChannel", loader) ?: return false
-        val kind = spring.declaredFields.singleOrNull { it.type == animationType }
-            ?.apply { isAccessible = true } ?: return false
-        val float = Float::class.javaPrimitiveType
-        val setter = spring.declaredMethods.singleOrNull {
-            it.returnType == Void.TYPE &&
-                it.parameterTypes.contentEquals(arrayOf(channel, float, float))
-        } ?: return false
-        hooks += XposedBridge.hookAllConstructors(spring, sourceCapture)
+        val (kind, setter) = GenieLauncherContract.spring(loader, animationType) ?: return false
+        hooks += XposedBridge.hookAllConstructors(setter.declaringClass, sourceCapture)
         hooks += XposedBridge.hookMethod(setter, object : XC_MethodHook() {
             override fun beforeHookedMethod(p: MethodHookParam) {
                 val config = Ba31kAppTransitions.config ?: return

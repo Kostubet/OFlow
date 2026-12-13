@@ -3,13 +3,15 @@ package com.kostubet.cpi.design
 import com.cosmod.launcherglass.ui.DesktopAppearance
 import com.cosmod.launcherglass.ui.FeatureSections
 import com.cosmod.launcherglass.ui.FlexibleGridSettings
-import com.cosmod.launcherglass.ui.SettingsProvider
 import com.cosmod.launcherglass.ui.SettingsDefaults
+import com.cosmod.launcherglass.ui.SettingsProvider
 import com.cosmod.launcherglass.ui.SettingsTransfer
+import com.cosmod.launcherglass.ui.ShadeGlassSettings
 import com.cosmod.launcherglass.ui.SoftGlassSettings
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -56,6 +58,28 @@ class ModuleBindingsCoverageTest {
     }
 
     @Test
+    fun featureTabsDoNotRepeatEquivalentControls() {
+        val catalog = JSONArray(assetFile("preview.json").readText())
+        val featureByPage = buildMap {
+            for (index in 0 until catalog.length()) {
+                val page = catalog.getJSONObject(index)
+                val id = page.getString("id")
+                val root = page.optJSONArray("tabs")?.optJSONObject(0)?.optString("to").orEmpty()
+                put(id, root.ifEmpty { id })
+            }
+        }
+        val controlsByFeature = collectInteractiveIds(catalog).entries.groupBy { (_, pageAndKind) ->
+            featureByPage.getValue(pageAndKind.substringBefore(':'))
+        }
+        val duplicates = controlsByFeature.values.flatMap { controls ->
+            controls.mapNotNull { (id, _) -> ModuleSettingBindings.get(id)?.let { it to id } }
+                .groupBy({ it.first }, { it.second })
+                .values.filter { it.size > 1 }
+        }
+        assertTrue("Duplicate controls: $duplicates", duplicates.isEmpty())
+    }
+
+    @Test
     fun allPortableControlsStayWithinImportRanges() {
         val portable = SettingsDefaults.portable()
         val problems = mutableListOf<String>()
@@ -92,6 +116,17 @@ class ModuleBindingsCoverageTest {
         assertEquals(FeatureSections.key("LOCKSCREEN"), ModuleSettingBindings.get("lock-3-0")?.prefKey)
         assertEquals(FeatureSections.key("VOLUME"), ModuleSettingBindings.get("volume-3-0")?.prefKey)
         assertEquals("volume_glass_enabled", ModuleSettingBindings.get("volume-ui_volume_glass")?.prefKey)
+        val volumeRim = ModuleSettingBindings.get("volume-style-ui_glass_rim") as PrefBinding.SliderInt
+        assertEquals("volume_glass_rim", volumeRim.prefKey)
+        assertEquals(0, volumeRim.toPref(0f))
+        assertEquals(100, volumeRim.toPref(50f))
+        assertEquals(200, volumeRim.toPref(100f))
+        assertNull(ModuleSettingBindings.get("volume-3-1"))
+        assertEquals(
+            ShadeGlassSettings.CONTROL_OUTLINE_WIDTH_STEPS,
+            ModuleSettingBindings.get("shade-shade_glass_outline_width")?.prefKey,
+        )
+        assertNull(ModuleSettingBindings.get("notifications-shade_glass_outline_width"))
         assertEquals(FlexibleGridSettings.PLAYER_SEEK, ModuleSettingBindings.get("flex-grid-flexible_grid_player_seek")?.prefKey)
         assertEquals(true, SettingsDefaults.portable()[FlexibleGridSettings.PLAYER_SEEK])
         assertEquals(SettingsProvider.KEY_DRAWER_BLUR_ENABLED, ModuleSettingBindings.get("icons-ui_drawer_blur")?.prefKey)

@@ -7,6 +7,7 @@ import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 import dalvik.system.BaseDexClassLoader
 import dalvik.system.DexFile
+import java.lang.reflect.Field
 
 /** Resolves renamed OEM classes through the native window update signature. Runs once at installation. */
 internal object GenieLauncherContract {
@@ -39,6 +40,26 @@ internal object GenieLauncherContract {
             Modifier.isStatic(method.modifiers) && p.size==6 && p[1]==Float::class.javaPrimitiveType &&
                 p[2]==params && p[3]==RectF::class.java && p[4]==Runnable::class.java
         }
+
+    data class Spring(val kind: Field, val setter: Method)
+
+    fun spring(loader: ClassLoader, animationType: Class<*>): Spring? {
+        val nativeName = "com.android.quickstep.util.animation.CustomRectFSpringAnim"
+        val channel = runCatching { loader.loadClass("$nativeName\$SpringChannel") }.getOrNull() ?: return null
+        fun resolve(name: String): Spring? = runCatching {
+            val owner = loader.loadClass(name)
+            val kind = owner.declaredFields.single {
+                !Modifier.isStatic(it.modifiers) && it.type == animationType
+            }
+            val float = Float::class.javaPrimitiveType
+            val setter = owner.declaredMethods.single {
+                !Modifier.isStatic(it.modifiers) && it.returnType == Void.TYPE &&
+                    it.parameterTypes.contentEquals(arrayOf(channel, float, float))
+            }
+            Spring(kind.apply { isAccessible = true }, setter)
+        }.getOrNull()
+        return resolve(nativeName) ?: index(loader).springs.mapNotNull(::resolve).singleOrNull()
+    }
     data class Surface(
         val transaction: Class<*>,
         val builder: Class<*>,

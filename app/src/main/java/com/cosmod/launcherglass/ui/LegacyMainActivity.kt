@@ -4027,7 +4027,12 @@ class LegacyMainActivity : AppCompatActivity() {
         if(screen==Screen.PHOTO){
             val profile=com.cosmod.launcherglass.xposed.WidgetMaterialSettings.read(bundle,wallpaperTone)
             val active=enabled && profile.enabled
-            result=result.copy(opacity=globalOpacity,backgroundFilter=if(active)profile.tintFilter else null,contentOpacity=if(active)profile.opacity else 100,
+            result=result.copy(
+                plateColor = if (active) profile.backgroundTint?.color ?: Color.WHITE else Color.WHITE,
+                opacity = if (active) profile.backgroundTint?.opacity ?: globalOpacity else globalOpacity,
+                backgroundFilter = if (active) profile.backdropFilter else null,
+                widgetContentFilter = if (active) profile.tintFilter else null,
+                contentOpacity = if (active) profile.opacity else 100,
                 fade=if(active)profile.fade else 0,elementsFollowBackground=active && bundle.getBoolean("widget_elements_follow_background"),
                 elementFilter=if(active && bundle.getBoolean("widget_logo_tint") && !bundle.getBoolean("widget_elements_follow_background"))android.graphics.ColorMatrixColorFilter(
                     com.cosmod.launcherglass.util.WidgetElementTint.matrix(com.cosmod.launcherglass.xposed.SurfaceTints.color(
@@ -4200,6 +4205,7 @@ class LegacyMainActivity : AppCompatActivity() {
             toggle(R.string.ui_genie_trajectory,settings.TRAJECTORY,appMotion)
             toggle(R.string.ui_genie_droplet,settings.DROPLET,appMotion)
             amount(R.string.ui_ba31k_droplet_strength,settings.DROPLET_STRENGTH){appMotion() && bool(settings.DROPLET)}
+            toggle(R.string.ui_ba31k_app_blur,settings.APP_BLUR,appMotion)
             amount(R.string.ui_ba31k_speed,settings.SPEED)
         }
         group(R.string.ui_ba31k_spring) {

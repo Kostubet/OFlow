@@ -25,8 +25,12 @@ internal object Ba31kColorOs16 {
     private val reportedMatrixKinds = ConcurrentHashMap.newKeySet<String>()
     private val reportedCallbackKinds = ConcurrentHashMap.newKeySet<String>()
     private val identity = FloatArray(16).apply { for (i in 0..3) this[i * 5] = 1f }
+    var iconLayers: GenieTransitionLayers? = null
+        private set
+    var speedInstalled = false
+        private set
 
-    fun install(loader: ClassLoader): Boolean = runCatching {
+    fun install(loader: ClassLoader, iconActive: () -> Boolean): Boolean = runCatching {
         val helper = loader.loadClass("com.android.quickstep.util.animation.RectTransformHelper")
         val transform = helper.declaredMethods.single { method ->
             val args = method.parameterTypes
@@ -56,6 +60,7 @@ internal object Ba31kColorOs16 {
         }
         val hooks = ArrayList<XC_MethodHook.Unhook>()
         try {
+            val layers = installIconLayers(loader, params, tx, props, hooks, iconActive)
             val nativeProjection = matrixCommit != null && runCatching {
                 val sourceBounds = helper.getDeclaredField("mSourceWindowRect").apply { isAccessible = true }
                 val surfaceField = props.getDeclaredField("mSurface").apply { isAccessible = true }
@@ -96,11 +101,13 @@ internal object Ba31kColorOs16 {
                             (p.args[1] as Matrix).mapRect(rect)
                             val scale = if (clip.isEmpty) 0.0 else rect.height() / clip.height().toDouble()
                             val opening = name in opens
+                            val transactionOwner = transactionField.get(prop)
                             val projection = if (scale > 0.0 && settings?.projectsWindow == true) {
-                                sampleProjection(surface, settings, full, clip, rect, scale, opening, name == "SWIPE_TO_HOME")
+                                sampleProjection(surface, settings, full, clip, rect, scale, opening,
+                                    name == "SWIPE_TO_HOME", layers, transactionOwner)
                             } else null
                             if (projection == null && surface !in warped) return
-                            val native = transaction.invoke(transactionField.get(prop))
+                            val native = transaction.invoke(transactionOwner)
                             setPerspective.invoke(native, surface, projection ?: identity)
                             recordProjection(surface, opening, projection)
                         }.onFailure {
@@ -161,7 +168,7 @@ internal object Ba31kColorOs16 {
                         if (perspective != null) {
                             val projection = if (ready && settings?.projectsWindow == true) {
                                 sampleProjection(p.args[5] ?: surface, settings, full, clip, rect,
-                                    scale, opening, name == "SWIPE_TO_HOME")
+                                    scale, opening, name == "SWIPE_TO_HOME", layers, p.args[2])
                             } else null
                             if (projection != null || surface in warped) {
                                 perspective.invoke(prop, projection ?: identity)
@@ -183,17 +190,60 @@ internal object Ba31kColorOs16 {
                 }
             })
             GlassLogger.i("Ba31kColorOs16", "ColorOS 16 window projection installed, direct=$nativeProjection")
-            runCatching { installSpeed(loader, hooks) }.onFailure {
+            speedInstalled = runCatching { installSpeed(loader, hooks) }.onFailure {
                 GlassLogger.limited("Ba31kColorOs16", "spring") { "Native spring retained: $it" }
-            }
+            }.isSuccess
+            iconLayers = layers
         } catch (error: Throwable) {
             hooks.forEach { it.unhook() }
             throw error
         }
         true
     }.getOrElse {
+        iconLayers = null
+        speedInstalled = false
         GlassLogger.limited("Ba31kColorOs16", "contract") { "Native launcher retained: $it" }
         false
+    }
+
+    private fun installIconLayers(loader: ClassLoader, params: Class<*>, transaction: Class<*>,
+                                  props: Class<*>, hooks: MutableList<XC_MethodHook.Unhook>,
+                                  active: () -> Boolean): GenieTransitionLayers? {
+        val start = hooks.size
+        return runCatching {
+            val perspective = props.getMethod("setMatrix4x4", FloatArray::class.java)
+            val setMatrix = props.getMethod("setMatrix", Matrix::class.java)
+            val surface = props.getDeclaredField("mSurface").apply { isAccessible = true }
+            check(surface.type == SurfaceControl::class.java && perspective.returnType == props && setMatrix.returnType == props)
+            val layers = GenieTransitionLayers(perspective, identity)
+            layers.installIcon(loader, hooks, active) {
+                val owner = loader.loadClass("com.android.quickstep.util.animation.IconLayerUpdater")
+                val flag = Boolean::class.javaPrimitiveType
+                val update = owner.getDeclaredMethod("updateIconLayer", params, flag, RectF::class.java,
+                    SurfaceControl::class.java, transaction, flag, Matrix::class.java)
+                check(update.returnType == Void.TYPE && !Modifier.isStatic(update.modifiers))
+                GenieLauncherContract.Icon(owner, update)
+            }
+            if (layers.iconInstalled) hooks += XposedBridge.hookMethod(setMatrix, object : XC_MethodHook() {
+                override fun afterHookedMethod(p: MethodHookParam) {
+                    if (p.hasThrowable() || !layers.hasIconWork()) return
+                    runCatching {
+                        val leash = surface.get(p.thisObject) as? SurfaceControl ?: return
+                        if (!leash.isValid) return
+                        if (!layers.captureIcon(p.thisObject, leash, p.args[0] as Matrix)) {
+                            layers.clearIcon(p.thisObject, leash)
+                        }
+                    }.onFailure { error ->
+                        GlassLogger.limited("Ba31kColorOs16", "icon frame") { "Native icon retained: $error" }
+                    }
+                }
+            })
+            layers.takeIf { it.supportsIconProjection() }
+        }.getOrElse { error ->
+            while (hooks.size > start) hooks.removeAt(hooks.lastIndex).unhook()
+            GlassLogger.limited("Ba31kColorOs16", "icon") { "Native icon retained: $error" }
+            null
+        }
     }
 
     private fun isActive(config: Ba31kAppTransitions.Config?, name: String?): Boolean =
@@ -211,17 +261,25 @@ internal object Ba31kColorOs16 {
         scale: Double,
         opening: Boolean,
         swipe: Boolean,
+        layers: GenieTransitionLayers?,
+        transaction: Any,
     ): FloatArray? {
         if (clip.isEmpty || full.isEmpty || full.width() >= full.height()) return null
         val remaining = (1.0 - scale).coerceAtLeast(.2)
         val x = (rect.centerX() - full.exactCenterX()) / (full.width() * remaining)
         val y = 2.0 * (rect.centerY() - full.exactCenterY()) / (full.height() * remaining)
         val iconWidth = .065 * full.height() / full.width()
-        val deformation = Ba31kAppTransitions.deformation(owner, config, openFraction(scale),
-            .5 + x - iconWidth * .5, iconWidth, y, opening, swipe, System.nanoTime()) ?: return null
-        val out = buffer.get()!!
-        deformation.writeMatrix(out, clip.left.toFloat(), clip.top.toFloat(), clip.width().toFloat(), clip.height().toFloat())
-        return out.takeIf { it.all(Float::isFinite) }
+        val fraction = openFraction(scale)
+        val time = System.nanoTime()
+        val deformation = Ba31kAppTransitions.deformation(owner, config, fraction,
+            .5 + x - iconWidth * .5, iconWidth, y, opening, swipe, time)
+        val projection = deformation?.let {
+            val out = buffer.get()!!
+            it.writeMatrix(out, clip.left.toFloat(), clip.top.toFloat(), clip.width().toFloat(), clip.height().toFloat())
+            out.takeIf { out.all(Float::isFinite) }
+        }
+        layers?.stageWindow(transaction, rect, time, deformation.takeIf { projection != null }, fraction)
+        return projection
     }
 
     private fun recordProjection(surface: SurfaceControl, opening: Boolean, projection: FloatArray?) {
@@ -236,8 +294,12 @@ internal object Ba31kColorOs16 {
     private fun installSpeed(loader: ClassLoader, hooks: MutableList<XC_MethodHook.Unhook>) {
         val type = loader.loadClass("com.android.quickstep.util.animation.CustomRectFSpringAnim")
         val kind = type.getDeclaredField("mAnimType").apply { isAccessible = true }
+        val channel = loader.loadClass("${type.name}\$RectAnimType")
+        val float = Float::class.javaPrimitiveType
+        check(kind.type.isEnum && channel.isEnum && !Modifier.isStatic(kind.modifiers))
         val setter = type.declaredMethods.single {
-            it.name == "setSpringHolderParamByType" && it.parameterTypes.size == 3
+            it.name == "setSpringHolderParamByType" && it.returnType == Void.TYPE &&
+                !Modifier.isStatic(it.modifiers) && it.parameterTypes.contentEquals(arrayOf(channel, float, float))
         }
         hooks += XposedBridge.hookMethod(setter, object : XC_MethodHook() {
             override fun beforeHookedMethod(p: MethodHookParam) {

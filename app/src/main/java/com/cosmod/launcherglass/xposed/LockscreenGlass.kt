@@ -724,6 +724,8 @@ internal object LockscreenGlass {
         if(tree!=null)removeIdleMovementObserver(tree)
     }
 
+    fun onTintChanged() = repaint()
+
     private fun repaint(){
         for(motion in movingTargets.values)if(motion is MovingTarget.Tracked)motion.attempts=0
         if(Surface.WIDGETS !in profiles)clearWidgetBackgrounds()

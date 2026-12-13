@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_tint_wheel">Wheel</string>
+    <string name="ui_tint_grid">Grid</string>
+    <string name="ui_tint_sliders">Sliders</string>
+    <string name="ui_tint_alpha">Opacity</string>
+    <string name="ui_tint_hue">Hue</string>
+    <string name="ui_tint_saturation">Saturation</string>
+    <string name="ui_tint_brightness">Brightness</string>
+    <string name="ui_tint_add_swatch">Save swatch</string>
+    <string name="ui_tint_from_wallpaper">Uses wallpaper colors. Open the picker to set a manual color.</string>
+    <string name="ui_tint_apply_manual">Use manual color</string>
+</resources>
