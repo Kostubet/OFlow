@@ -1,6 +1,7 @@
 package com.cosmod.launcherglass.camera
 
 import kotlin.math.exp
+import kotlin.math.ln
 
 /** Nominal rear lens bands, used together with the stock presenter's region checks. */
 internal object LensSwitchRules {
@@ -28,15 +29,16 @@ internal class LensSwitchCropBridge {
     private var lastPhysicalId: String? = null
     private var peakScale = 1.0
     private var cropAtMs = 0L
+    private var relaxDurationMs = MIN_RELAX_MS
 
     fun beginZoomOut(start: Double, target: Double, durationMs: Long, nowMs: Long): Long = synchronized(lock) {
         if (!start.isFinite() || !target.isFinite() || target <= 0.0 || target >= start) {
             watchUntilMs = Long.MIN_VALUE
             targetRatio = Double.NaN
-            return@synchronized nowMs + SETTLE_TAIL_MS
+            return@synchronized nowMs + MAX_RELAX_MS
         }
         val activeWindow = nowMs in watchFromMs..watchUntilMs
-        val newEndMs = nowMs + durationMs.coerceAtLeast(1L) + SETTLE_TAIL_MS
+        val newEndMs = nowMs + durationMs.coerceAtLeast(1L) + WATCH_TAIL_MS
         if (!activeWindow) {
             targetRatio = target
             watchFromMs = nowMs
@@ -48,7 +50,7 @@ internal class LensSwitchCropBridge {
             targetRatio = target
             watchUntilMs = maxOf(watchUntilMs, newEndMs)
         }
-        watchUntilMs + SETTLE_TAIL_MS
+        watchUntilMs + MAX_RELAX_MS
     }
 
     fun stopWatching() {
@@ -62,7 +64,12 @@ internal class LensSwitchCropBridge {
         nowMs in watchFromMs..watchUntilMs
     }
 
-    fun onPreviewFrame(ratio: Double, physicalId: String?, nowMs: Long) {
+    fun onPreviewFrame(
+        ratio: Double,
+        physicalId: String?,
+        nowMs: Long,
+        commandedRatio: Double = Double.NaN,
+    ) {
         synchronized(lock) {
             if (nowMs !in watchFromMs..watchUntilMs || nowMs <= lastFrameAtMs) return
             if (physicalId.isNullOrEmpty() || !ratio.isFinite() || ratio <= 0.0) {
@@ -70,10 +77,17 @@ internal class LensSwitchCropBridge {
                 lastFrameAtMs = nowMs
                 return
             }
+            val unexpectedDrop = if (commandedRatio.isFinite() && commandedRatio > 0.0) {
+                ratio < commandedRatio * DROP_FACTOR
+            } else {
+                true
+            }
             val previousId = lastPhysicalId
-            if (previousId != null && previousId != physicalId && ratio < lastRatio * DROP_FACTOR) {
+            if (previousId != null && previousId != physicalId &&
+                ratio < lastRatio * DROP_FACTOR && unexpectedDrop) {
                 val previousVisibleRatio = lastRatio * scaleAtLocked(nowMs)
                 peakScale = (previousVisibleRatio / ratio).coerceIn(1.0, MAX_CROP_SCALE)
+                relaxDurationMs = photoZoomDurationMs(peakScale, 1.0).coerceIn(MIN_RELAX_MS, MAX_RELAX_MS)
                 cropAtMs = nowMs
             }
             lastPhysicalId = physicalId
@@ -86,14 +100,16 @@ internal class LensSwitchCropBridge {
 
     private fun scaleAtLocked(nowMs: Long): Double {
         val elapsedMs = (nowMs - cropAtMs).coerceAtLeast(0L)
-        if (peakScale == 1.0 || elapsedMs >= SETTLE_TAIL_MS) return 1.0
-        return 1.0 + (peakScale - 1.0) * exp(-elapsedMs / RELAX_TAU_MS)
+        if (peakScale <= 1.0 || elapsedMs >= relaxDurationMs) return 1.0
+        val eased = photoZoomEase(elapsedMs.toDouble() / relaxDurationMs)
+        return exp(ln(peakScale) * (1.0 - eased))
     }
 
     private companion object {
-        const val DROP_FACTOR = 0.90
-        const val MAX_CROP_SCALE = 1.75
-        const val RELAX_TAU_MS = 55.0
-        const val SETTLE_TAIL_MS = 280L
+        const val DROP_FACTOR = 0.92
+        const val MAX_CROP_SCALE = 3.0
+        const val WATCH_TAIL_MS = 280L
+        const val MIN_RELAX_MS = 260L
+        const val MAX_RELAX_MS = 460L
     }
 }

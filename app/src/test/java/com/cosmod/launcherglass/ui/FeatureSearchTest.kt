@@ -3,10 +3,17 @@ import com.cosmod.launcherglass.R
 import org.junit.Assert.*
 import org.junit.Test
 class FeatureSearchTest {
-    @Test fun cameraZoomIndexesTuningAndDiagnostics() {
+    @Test fun cameraZoomIndexesActiveControlsAndDiagnostics() {
         val labels = FeatureSearch.labels("CAMERA_ZOOM")
-        assertTrue(R.string.camera_zoom_speed_in in labels)
+        assertTrue(R.string.camera_zoom_photo_anim in labels)
+        assertTrue(R.string.camera_zoom_lens_crop in labels)
+        assertTrue(R.string.camera_zoom_default_gallery in labels)
         assertTrue(R.string.camera_zoom_diagnostics in labels)
+        assertTrue(R.string.camera_zoom_speed_in in labels)
+        assertTrue(R.string.camera_zoom_speed_out in labels)
+        assertTrue(R.string.camera_zoom_photo_acceleration in labels)
+        assertTrue(R.string.camera_zoom_photo_braking in labels)
+        assertTrue(R.string.camera_zoom_photo_reset in labels)
     }
     @Test fun everyFeatureSectionIsIndexed(){
         for(section in FeatureSections.sections)assertTrue("Missing $section",FeatureSearch.labels(section).isNotEmpty())

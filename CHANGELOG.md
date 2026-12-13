@@ -16,13 +16,18 @@
 
 - Исправлен уменьшенный дубль контура жидкого стекла при открытии панели громкости.
 
-### Исправления после аудита
+### Сборка 518
 
 - Исправлена отрисовка стекла клавиш PIN поверх штатной клавиатуры на ColorOS 16 и 17.
 - Раздел громкости и стекло панели снова управляются отдельными переключателями. При обновлении размытия ColorOS радиус применяется один раз.
 - Локальный импорт принимает JSON с нестандартным MIME-типом и приводит старые числа к поддерживаемому диапазону. Ошибка импорта показывает причину.
 - Переключатель позиции воспроизведения управляет полосой перемотки в двух дополнительных раскладках большого плеера.
 - Убраны устаревшие регуляторы захвата фона, которые уже не использовались для отрисовки.
+
+### Сборка 517
+
+- Кнопки кратности в видео снова используют кривую фоторежима. Повторное нажатие начинает переход от масштаба, полученного от камеры.
+- Добавлены раздельная скорость приближения и отдаления, мягкость разгона и торможения и сброс параметров анимации.
 
 ### Сборка 514
 
@@ -610,13 +615,18 @@
 
 - Fixed a smaller duplicate liquid glass outline when the volume panel opens.
 
-### Audit fixes
+### Build 518
 
 - Fixed PIN key glass rendering with the native keyboard on ColorOS 16 and 17.
 - Volume settings and volume panel glass have separate switches. ColorOS blur updates apply the radius adjustment once.
 - Local import accepts JSON with a nonstandard MIME type and clamps older values to supported ranges. Import failures show the reason.
 - Playback position controls the seek bar in both alternative large-player layouts.
 - Removed obsolete capture controls that the renderer no longer reads.
+
+### Build 517
+
+- Video zoom buttons use the Photo mode curve again. A new tap starts from the zoom ratio reported by the camera.
+- Added separate zoom-in and zoom-out speeds, ease-in and ease-out controls, and a reset for the animation settings.
 
 ### Build 514
 

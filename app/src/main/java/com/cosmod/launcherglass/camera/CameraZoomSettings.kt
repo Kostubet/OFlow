@@ -17,6 +17,7 @@ internal object CameraZoomSettings {
     const val PHOTO_ANIM = "camera_zoom_photo_anim"
     const val LENS_CROP = "camera_zoom_lens_crop"
     const val VIDEO_LENS_SMOOTHING = "camera_video_lens_smoothing"
+    const val DEFAULT_GALLERY = "camera_zoom_default_gallery"
     const val DIAGNOSTICS = "camera_zoom_diagnostics"
     const val MODE = "camera_zoom_mode"
     const val CURVE = "camera_zoom_curve"
@@ -41,8 +42,13 @@ internal object CameraZoomSettings {
     const val STATE_ACTIVE = "active"
     const val STATE_ERROR = "error"
 
-    val booleans = listOf(ENABLED, PHOTO_ANIM, LENS_CROP, VIDEO_LENS_SMOOTHING, DIAGNOSTICS, PINCH, SLIDER, STEPS).associateWith { false }
+    val booleans = listOf(ENABLED, PHOTO_ANIM, LENS_CROP, VIDEO_LENS_SMOOTHING, DEFAULT_GALLERY, DIAGNOSTICS, PINCH, SLIDER, STEPS).associateWith { false }
     data class Knob(val key: String, val default: Int, val range: IntRange)
+    val photoSpeedIn = Knob("camera_zoom_photo_speed_in", 100, 50..175)
+    val photoSpeedOut = Knob("camera_zoom_photo_speed_out", 100, 50..175)
+    val photoAcceleration = Knob("camera_zoom_photo_acceleration", 18, 3..70)
+    val photoBraking = Knob("camera_zoom_photo_braking", 94, 25..99)
+    val photoControls = listOf(photoSpeedIn, photoSpeedOut, photoAcceleration, photoBraking)
     val controls = listOf(
         Knob(IN, 220, 15..350), Knob(OUT, 245, 15..350), Knob(MAX_SPEED, 280, 15..400),
         Knob(SMOOTHING, 100, 10..160), Knob(ACCELERATION, 105, 5..160),
@@ -51,8 +57,9 @@ internal object CameraZoomSettings {
         Knob(SENSITIVITY, 100, 20..200), Knob(BEZIER_FIRST, 20, 0..100),
         Knob(BEZIER_SECOND, 85, 0..100),
     )
-    val integers = controls.associate { it.key to it.default } + mapOf(MODE to 0, CURVE to ZoomCurve.S_CURVE.ordinal)
-    val ranges = controls.associate { it.key to it.range } +
+    val integers = (controls + photoControls).associate { it.key to it.default } +
+        mapOf(MODE to 0, CURVE to ZoomCurve.S_CURVE.ordinal)
+    val ranges = (controls + photoControls).associate { it.key to it.range } +
         mapOf(MODE to ZoomMode.entries.indices, CURVE to ZoomCurve.entries.indices)
 
     fun tuning(read: (String) -> Int): ZoomTuning {
@@ -66,6 +73,22 @@ internal object CameraZoomSettings {
             value(RESPONSE, 1000.0), value(SENSITIVITY, 100.0), curve,
             value(BEZIER_FIRST, 100.0) to value(BEZIER_SECOND, 100.0),
         ))
+    }
+
+    fun photoTuning(read: (Knob) -> Int): PhotoZoomTuning {
+        fun fraction(knob: Knob) = read(knob).coerceIn(knob.range) / 100.0
+        return PhotoZoomTuning(
+            speedIn = fraction(photoSpeedIn),
+            speedOut = fraction(photoSpeedOut),
+            acceleration = fraction(photoAcceleration),
+            braking = fraction(photoBraking),
+        )
+    }
+
+    fun resetPhotoTuning(prefs: SharedPreferences) {
+        prefs.edit().apply {
+            photoControls.forEach { remove(it.key) }
+        }.apply()
     }
 
     fun read(prefs: SharedPreferences): Bundle = Bundle().apply {

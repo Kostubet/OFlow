@@ -13,7 +13,6 @@ private val functionScenes = mapOf(
     "shade" to FunctionPreviewKind.Shade,
     "flex-grid" to FunctionPreviewKind.Shade,
     "lock" to FunctionPreviewKind.Lock,
-    "camera" to FunctionPreviewKind.Camera,
     "glass" to FunctionPreviewKind.Glass,
 )
 

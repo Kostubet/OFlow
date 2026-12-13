@@ -1,13 +1,21 @@
 <resources>
     <string name="camera_tab">Камера</string>
-    <string name="camera_zoom_title">iOS Smooth Video Zoom</string>
-    <string name="camera_zoom_keywords">камера видео зум увеличение приближение отдаление объектив запись</string>
+    <string name="camera_zoom_title">Плавный зум</string>
+    <string name="camera_zoom_keywords">камера видео плавный зум объектив галерея фото</string>
     <string name="camera_zoom_description">Плавное приближение и отдаление при видеозаписи с настройкой скорости и ускорения.</string>
     <string name="camera_zoom_enable">Включить плавный зум</string>
     <string name="camera_zoom_photo_anim">Анимация зума как в фото</string>
-    <string name="camera_zoom_photo_anim_desc">Стоковая физика и кривая зума из фоторежима при переключении кратности в видео</string>
-    <string name="camera_zoom_lens_crop">Кадрирование при смене объектива</string>
-    <string name="camera_zoom_lens_crop_desc">На короткое время кадрирует новый кадр, когда камера подтверждает смену объектива при отдалении.</string>
+    <string name="camera_zoom_photo_anim_desc">Стоковая физика и кривая зума из фоторежима для кнопок кратности и колеса зума в видео</string>
+    <string name="camera_zoom_photo_controls">Параметры анимации кнопок</string>
+    <string name="camera_zoom_photo_acceleration">Мягкость разгона</string>
+    <string name="camera_zoom_photo_braking">Мягкость торможения</string>
+    <string name="camera_zoom_photo_reset">Сбросить параметры анимации</string>
+    <string name="camera_zoom_photo_reset_hint">Вернуть параметры фоторежима</string>
+    <string name="camera_zoom_photo_reset_done">Параметры фоторежима восстановлены</string>
+    <string name="camera_zoom_lens_crop">Бесшовная смена камер</string>
+    <string name="camera_zoom_lens_crop_desc">Плавно кадрирует кадр нового объектива при смене камер на отдалении в видео</string>
+    <string name="camera_zoom_default_gallery">Использовать галерею по умолчанию</string>
+    <string name="camera_zoom_default_gallery_desc">Открывать фото и видео из миниатюры камеры в системной галерее по умолчанию</string>
     <string name="camera_zoom_verify_hint">Экспериментальная функция. CPI меняет зум в записи только после проверки контроллера штатной камеры.</string>
     <string name="camera_zoom_scope_hint">Добавь штатную «Камеру» в область действия CPI в LSPosed, затем закрой и снова открой её.</string>
     <string name="camera_zoom_mode">Режим плавности</string>

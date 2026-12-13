@@ -8,6 +8,46 @@ import kotlin.math.exp
 import kotlin.math.ln
 
 class PhotoZoomAnimationTest {
+    @Test fun buttonUsesThePhotoCurveAcrossBothLensBoundaries() {
+        val zoom = PhotoZoomAnimation(3.0)
+        zoom.aim(.6, 0.0)
+        val duration = photoZoomDurationSeconds(3.0, .6)
+        var previous = 3.0
+        for (frame in 1..40) {
+            val seconds = frame / 60.0
+            val ratio = zoom.step(seconds, frame * 1_000_000_000L / 60)
+            assertEquals(3.0 * exp(ln(.6 / 3.0) * photoZoomEase(seconds / duration)), ratio, 1e-6)
+            assertTrue(ratio <= previous)
+            assertEquals(ratio, zoom.step(seconds + .004, frame * 1_000_000_000L / 60), 0.0)
+            previous = ratio
+        }
+        assertFalse(zoom.active)
+        assertEquals(.6, zoom.ratio, 1e-6)
+    }
+
+    @Test fun photoSettingsControlBothDirectionsAndTheCurve() {
+        val defaults = CameraZoomSettings.photoTuning { it.default }
+        assertEquals(PhotoZoomTuning(), defaults)
+        val tuning = CameraZoomSettings.photoTuning {
+            when (it) {
+                CameraZoomSettings.photoSpeedIn -> 175
+                CameraZoomSettings.photoSpeedOut -> 50
+                CameraZoomSettings.photoAcceleration -> 44
+                else -> 80
+            }
+        }
+        assertEquals(PhotoZoomTuning(1.75, .5, .44, .8), tuning)
+        for ((start, target) in listOf(1.0 to 3.0, 3.0 to 1.0)) {
+            val custom = PhotoZoomAnimation(start, tuning)
+            custom.aim(target, 0.0)
+            val ratio = custom.step(.040)
+            val speed = if (start < target) 1.75 else .5
+            val progress = .040 * speed / photoZoomDurationSeconds(start, target)
+            val expected = start * exp(ln(target / start) * photoZoomEase(progress, .44, .8))
+            assertEquals(expected, ratio, 1e-6)
+        }
+    }
+
     @Test fun easeCurveMatchesHardwarePhotoModeBezier() {
         assertEquals(0.0, photoZoomEase(0.0), 1e-6)
         assertEquals(0.0, photoZoomEase(-0.5), 1e-6)
@@ -112,6 +152,7 @@ class PhotoZoomAnimationTest {
     @Test fun photoAnimAndLensCropDefaultsAreRegisteredInCameraZoomSettings() {
         assertEquals(false, CameraZoomSettings.booleans[CameraZoomSettings.PHOTO_ANIM])
         assertEquals(false, CameraZoomSettings.booleans[CameraZoomSettings.LENS_CROP])
+        assertEquals(false, CameraZoomSettings.booleans[CameraZoomSettings.DEFAULT_GALLERY])
     }
 
     @Test fun durationMsCoversAllCrossLensTransitionsInBothDirections() {
@@ -170,5 +211,109 @@ class PhotoZoomAnimationTest {
             assertTrue("Expected gentle start at 5% for $start->$target", earlyLogProgress in 0.01..0.08)
             assertTrue("Expected cushioned deceleration tail at 65% for $start->$target", tailLogProgress in 0.88..0.97)
         }
+    }
+
+    @Test fun wheelZoomTracksMonotonicallyWithoutOvershootAcrossAllFps() {
+        val pairs = listOf(
+            3.0 to 1.0,
+            3.0 to 0.6,
+            1.0 to 0.6,
+            0.6 to 1.0,
+            0.6 to 3.0,
+            1.0 to 3.0,
+        )
+        for ((start, target) in pairs) {
+            val direction = if (target > start) 1.0 else -1.0
+            for (fps in listOf(24, 30, 60, 120)) {
+                val wheel = PhotoWheelZoomAnimation(start)
+                assertFalse(wheel.active)
+                wheel.aim(target, 0.0)
+                assertTrue(wheel.active)
+
+                var previous = start
+                val frames = fps * 2
+                for (f in 1..frames) {
+                    val ratio = wheel.step(f.toDouble() / fps)
+                    assertTrue("Wheel reversed at fps=$fps frame=$f", (ratio - previous) * direction >= -1e-9)
+                    assertTrue("Wheel overshot target at fps=$fps frame=$f", (target - ratio) * direction >= -1e-9)
+                    previous = ratio
+                }
+                assertFalse("Wheel should settle after 2s at fps=$fps", wheel.active)
+                assertEquals(target, wheel.ratio, 1e-6)
+            }
+        }
+    }
+
+    @Test fun continuousWheelDragPreservesMomentumAndCushionsAtRelease() {
+        val wheel = PhotoWheelZoomAnimation(3.0)
+        var t = 0.0
+        var ratio = 3.0
+        // Simulate dragging zoom wheel smoothly from 3.0x down toward 1.0x at ~60fps.
+        for (i in 1..15) {
+            val dragTarget = 3.0 - (2.0 * i / 15.0)
+            wheel.aim(dragTarget, t)
+            t += 0.016
+            val next = wheel.step(t)
+            assertTrue("Wheel stalled or jumped up at step $i: $next vs $ratio", next < ratio && next >= 1.0)
+            ratio = next
+        }
+        assertTrue("Wheel should lag smoothly behind final touch before release, got $ratio", ratio > 1.04)
+        assertTrue(wheel.active)
+
+        val beforeTail = ratio
+        t += 0.033
+        val firstTail = wheel.step(t)
+        assertTrue("Wheel must cushion smoothly after release", firstTail < beforeTail && firstTail > 1.0)
+
+        repeat(60) {
+            t += 0.016
+            wheel.step(t)
+        }
+        assertFalse(wheel.active)
+        assertEquals(1.0, wheel.ratio, 1e-6)
+    }
+
+    @Test fun wheelMidFlightReversalChangesDirectionSmoothly() {
+        val wheel = PhotoWheelZoomAnimation(3.0)
+        wheel.aim(0.6, 1.0)
+        var t = 1.0
+        repeat(3) {
+            t += 0.016
+            wheel.step(t)
+        }
+        val turningPoint = wheel.ratio
+        assertTrue(turningPoint in 1.4..2.9)
+
+        wheel.aim(2.5, t)
+        assertEquals(turningPoint, wheel.ratio, 0.0)
+        repeat(60) {
+            t += 0.016
+            wheel.step(t)
+        }
+        assertFalse(wheel.active)
+        assertEquals(2.5, wheel.ratio, 1e-6)
+    }
+
+    @Test fun wheelPhysicalSwitchStallDoesNotConsumeDecelerationTail() {
+        val wheel = PhotoWheelZoomAnimation(3.0)
+        wheel.aim(0.6, 0.0)
+        var t = 0.0
+        repeat(3) {
+            t += 0.016
+            wheel.step(t)
+        }
+        val beforeStall = wheel.ratio
+        // Simulate a 250ms physical lens switch frame gap.
+        t += 0.250
+        val afterStall = wheel.step(t)
+        assertTrue("Wheel must preserve its tail after a 250ms lens-switch gap", wheel.active)
+        assertTrue("Wheel must not snap to 0.6 on stalled frame, got $afterStall", afterStall in 0.75..beforeStall)
+
+        repeat(60) {
+            t += 0.016
+            wheel.step(t)
+        }
+        assertFalse(wheel.active)
+        assertEquals(0.6, wheel.ratio, 1e-6)
     }
 }

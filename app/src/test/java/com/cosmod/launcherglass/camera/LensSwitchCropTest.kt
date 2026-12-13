@@ -17,10 +17,10 @@ class LensSwitchCropTest {
     }
 
     @Test
-    fun `crop starts on the new lens and decays for each reported zoom out`() {
+    fun `crop starts on the new lens and decays with photo bezier tail for each reported zoom out`() {
         for ((start, target, expected) in listOf(
-            Triple(3.0, 1.0, 1.75f),
-            Triple(3.0, 0.6, 1.75f),
+            Triple(3.0, 1.0, 3.0f),
+            Triple(3.0, 0.6, 3.0f),
             Triple(1.0, 0.6, 1.0f / 0.6f),
         )) {
             val bridge = LensSwitchCropBridge()
@@ -30,8 +30,11 @@ class LensSwitchCropTest {
             assertEquals(1f, bridge.currentScale(1_200L), 0f)
             bridge.onPreviewFrame(target, "new", 1_230L)
             assertEquals(expected, bridge.currentScale(1_230L), 0.0001f)
-            assertTrue(bridge.currentScale(1_300L) in 1.001f..(expected - 0.001f))
-            assertEquals(1f, bridge.currentScale(1_510L), 0f)
+            val midScale = bridge.currentScale(1_380L)
+            val lateScale = bridge.currentScale(1_550L)
+            assertTrue("Mid scale out of range: $midScale", midScale in 1.005f..(expected - 0.001f))
+            assertTrue("Crop should keep relaxing monotonically: $lateScale vs $midScale", lateScale in 1.0f..midScale)
+            assertEquals(1f, bridge.currentScale(1_700L), 0f)
             assertFalse(bridge.isWatching(1_731L))
         }
     }
@@ -63,10 +66,10 @@ class LensSwitchCropTest {
         bridge.onPreviewFrame(3.0, "tele", 1_030L)
         bridge.beginZoomOut(2.9, 1.0, 450L, 1_064L)
         bridge.onPreviewFrame(1.0, "wide", 1_100L)
-        assertEquals(1.75f, bridge.currentScale(1_100L), 0f)
+        assertEquals(3.0f, bridge.currentScale(1_100L), 0.0001f)
         bridge.onPreviewFrame(3.0, "tele", 1_040L)
-        bridge.onPreviewFrame(1.0, "wide", 1_200L)
-        assertTrue(bridge.currentScale(1_200L) < 1.2f)
+        bridge.onPreviewFrame(1.0, "wide", 1_320L)
+        assertTrue(bridge.currentScale(1_320L) in 1.01f..1.6f)
     }
 
     @Test
@@ -105,10 +108,27 @@ class LensSwitchCropTest {
         assertEquals(1f, bridge.currentScale(1_066L), 0f)
         // First physical handover to wide still triggers smooth bridge from preserved tele history.
         bridge.onPreviewFrame(1.5, "wide", 1_120L)
-        assertEquals(1.75f, bridge.currentScale(1_120L), 0.0001f)
+        assertEquals(2.0f, bridge.currentScale(1_120L), 0.0001f)
         // Second handover to ultrawide keeps decaying smoothly, while an unrelated ~1.8s drop stays neutral.
         bridge.onPreviewFrame(0.6, "ultrawide", 1_200L)
-        assertTrue(bridge.currentScale(1_200L) in 1.01f..1.75f)
+        assertTrue(bridge.currentScale(1_200L) in 1.5f..3.0f)
         assertEquals(1f, bridge.currentScale(3_000L), 0f)
+    }
+
+    @Test
+    fun `smooth wheel crossing avoids crop when HAL matches commanded ratio`() {
+        val bridge = LensSwitchCropBridge()
+        bridge.beginZoomOut(3.5, 0.6, 550L, 1_000L)
+        bridge.onPreviewFrame(3.1, "tele", 1_016L, commandedRatio = 3.1)
+        // Smooth commanded drop from 3.1x to 2.4x stays aligned with commandedRatio: no false GL crop.
+        bridge.onPreviewFrame(2.4, "wide", 1_033L, commandedRatio = 2.4)
+        assertEquals(1f, bridge.currentScale(1_033L), 0f)
+
+        // When HAL unexpectedly snaps to 1.0x while commandedRatio is still 2.6x, crop bridge engages.
+        val unexpected = LensSwitchCropBridge()
+        unexpected.beginZoomOut(3.5, 0.6, 550L, 1_000L)
+        unexpected.onPreviewFrame(3.0, "tele", 1_016L, commandedRatio = 3.0)
+        unexpected.onPreviewFrame(1.0, "wide", 1_033L, commandedRatio = 2.6)
+        assertEquals(3.0f, unexpected.currentScale(1_033L), 0.0001f)
     }
 }

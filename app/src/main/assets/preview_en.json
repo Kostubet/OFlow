@@ -211,7 +211,7 @@
           {
             "id": "features-7-0",
             "kind": "arrowRow",
-            "label": "iOS Smooth Video Zoom",
+            "label": "Smooth Zoom",
             "icon": "Camera",
             "to": "camera"
           }
@@ -5074,29 +5074,23 @@
   },
   {
     "id": "camera",
-    "title": "iOS Smooth Video Zoom",
+    "title": "Smooth Zoom",
     "sections": [
       {
         "caption": "",
         "items": [
           {
-            "id": "camera-2-0",
-            "kind": "switchRow",
-            "label": "Enable zoom smoothing",
-            "checked": true
-          },
-          {
             "id": "camera-photo-anim",
             "kind": "switchRow",
             "label": "Photo-mode zoom animation",
-            "supporting": "Stock Photo-mode Bezier zoom physics for focal steps in Video mode",
+            "supporting": "Stock Photo-mode Bezier zoom physics for focal steps and the zoom wheel in Video mode",
             "checked": false
           },
           {
             "id": "camera-lens-crop",
             "kind": "switchRow",
-            "label": "Seamless lens-switch crop",
-            "supporting": "Hides physical module switching jitter (0.6x / 1x / 3x) with Photo-mode framing crop and sensor pre-warm",
+            "label": "Seamless camera switching",
+            "supporting": "Smoothly crops the new lens frame during zoom-out camera switches in Video mode",
             "checked": false
           },
           {
@@ -5107,144 +5101,54 @@
             "checked": false
           },
           {
-            "id": "camera-2-2",
-            "kind": "sliderRow",
-            "label": "Zoom-out speed",
-            "value": 47
-          },
+            "id": "camera-default-gallery",
+            "kind": "switchRow",
+            "label": "Use default gallery",
+            "supporting": "Open photos and videos from the camera thumbnail in the system default gallery app",
+            "checked": false
+          }
+        ]
+      },
+      {
+        "caption": "Zoom button animation",
+        "items": [
           {
-            "id": "camera-2-1",
+            "id": "camera-zoom-photo-speed-in",
             "kind": "sliderRow",
             "label": "Zoom-in speed",
-            "value": 55
-          }
-        ]
-      },
-      {
-        "caption": "Controls",
-        "items": [
-          {
-            "id": "camera-4-2",
-            "kind": "switchRow",
-            "label": "Smooth preset zoom buttons",
-            "checked": false
+            "supporting": "100% matches Photo mode speed",
+            "value": 100,
+            "end": "100%"
           },
           {
-            "id": "camera-4-0",
-            "kind": "switchRow",
-            "label": "Smooth pinch-to-zoom",
-            "checked": true
-          },
-          {
-            "id": "camera-4-1",
-            "kind": "switchRow",
-            "label": "Smooth zoom slider",
-            "checked": true
-          }
-        ]
-      },
-      {
-        "caption": "Zoom curve",
-        "items": [
-          {
-            "id": "camera-camera_zoom_mode",
-            "kind": "dropdownRow",
-            "label": "Motion mode",
-            "tabs": [
-              {
-                "label": "Inertia"
-              },
-              {
-                "label": "Custom tuning"
-              }
-            ],
-            "selected": 0
-          },
-          {
-            "id": "camera-camera_zoom_collect",
-            "kind": "switchRow",
-            "label": "Collect camera zoom metrics",
-            "checked": false
-          },
-          {
-            "id": "camera-camera_zoom_response",
+            "id": "camera-zoom-photo-speed-out",
             "kind": "sliderRow",
-            "label": "Gesture response time",
-            "value": 50,
-            "end": "50%"
+            "label": "Zoom-out speed",
+            "supporting": "100% matches Photo mode speed",
+            "value": 100,
+            "end": "100%"
           },
           {
-            "id": "camera-camera_zoom_bezier_second",
+            "id": "camera-zoom-photo-acceleration",
             "kind": "sliderRow",
-            "label": "Bézier second control",
-            "value": 50,
-            "end": "50%"
+            "label": "Ease-in",
+            "supporting": "Higher values make the start more gradual",
+            "value": 18,
+            "end": "18%"
           },
           {
-            "id": "camera-camera_zoom_braking",
+            "id": "camera-zoom-photo-braking",
             "kind": "sliderRow",
-            "label": "Braking",
-            "value": 50,
-            "end": "50%"
+            "label": "Ease-out",
+            "supporting": "Higher values extend the slowdown near the target",
+            "value": 94,
+            "end": "94%"
           },
           {
-            "id": "camera-camera_zoom_speed_max",
-            "kind": "sliderRow",
-            "label": "Speed limit",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "camera-camera_zoom_jerk",
-            "kind": "sliderRow",
-            "label": "Acceleration change limit",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "camera-camera_zoom_bezier_first",
-            "kind": "sliderRow",
-            "label": "Bézier first control",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "camera-camera_zoom_damping",
-            "kind": "sliderRow",
-            "label": "Smoothing",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "camera-camera_zoom_acceleration",
-            "kind": "sliderRow",
-            "label": "Acceleration",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "camera-camera_zoom_sensitivity",
-            "kind": "sliderRow",
-            "label": "Gesture sensitivity",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "camera-camera_zoom_curve",
-            "kind": "basicRow",
-            "label": "Motion curve",
-            "end": "—"
-          },
-          {
-            "id": "camera-camera_zoom_preview",
-            "kind": "basicRow",
-            "label": "Calculated zoom trajectory",
-            "end": "—"
-          },
-          {
-            "id": "camera-camera_zoom_refresh",
+            "id": "camera-photo-reset",
             "kind": "button",
-            "label": "Refresh diagnostics"
+            "label": "Reset animation settings",
+            "supporting": "Restore Photo mode settings"
           }
         ]
       },
@@ -5252,10 +5156,21 @@
         "caption": "Diagnostics",
         "items": [
           {
+            "id": "camera-camera_zoom_collect",
+            "kind": "switchRow",
+            "label": "Collect camera zoom metrics",
+            "checked": false
+          },
+          {
             "id": "camera-camera_zoom_state",
             "kind": "basicRow",
             "label": "Hook status",
             "end": "Checking…"
+          },
+          {
+            "id": "camera-camera_zoom_refresh",
+            "kind": "button",
+            "label": "Refresh diagnostics"
           }
         ]
       }

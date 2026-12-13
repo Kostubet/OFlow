@@ -17,7 +17,6 @@ class FunctionPreviewCatalogTest {
         assertEquals(FunctionPreviewKind.Shade, functionPreviewKind("shade"))
         assertEquals(FunctionPreviewKind.Shade, functionPreviewKind("flex-grid"))
         assertEquals(FunctionPreviewKind.Lock, functionPreviewKind("lock"))
-        assertEquals(FunctionPreviewKind.Camera, functionPreviewKind("camera"))
         assertEquals(FunctionPreviewKind.Glass, functionPreviewKind("glass"))
     }
 
@@ -25,6 +24,7 @@ class FunctionPreviewCatalogTest {
     fun nonVisualSectionsDoNotEmitPlaceholderPreviews() {
         val nonVisual = listOf(
             "drawer-folders",
+            "camera",
             "app-menu",
             "light",
             "haptic",

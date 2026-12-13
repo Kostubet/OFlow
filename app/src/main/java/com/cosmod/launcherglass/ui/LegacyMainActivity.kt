@@ -1427,73 +1427,36 @@ class LegacyMainActivity : AppCompatActivity() {
 
     private fun buildCameraZoom(body: LinearLayout) {
         val zoom = com.cosmod.launcherglass.camera.CameraZoomSettings
-        val custom = { number(zoom.MODE) == com.cosmod.launcherglass.camera.ZoomMode.CUSTOM.ordinal }
-        val bezier = { custom() && number(zoom.CURVE) == com.cosmod.launcherglass.camera.ZoomCurve.BEZIER.ordinal }
         val basics = column()
-        add(basics, switchRow(getString(R.string.camera_zoom_enable), zoom.ENABLED, getString(R.string.camera_zoom_verify_hint)))
-        divider(basics)
         add(basics, switchRow(getString(R.string.camera_zoom_photo_anim), zoom.PHOTO_ANIM, getString(R.string.camera_zoom_photo_anim_desc)))
         divider(basics)
         add(basics, switchRow(getString(R.string.camera_zoom_lens_crop), zoom.LENS_CROP, getString(R.string.camera_zoom_lens_crop_desc)))
         add(basics, switchRow(getString(R.string.camera_video_lens_smoothing), zoom.VIDEO_LENS_SMOOTHING,
             getString(R.string.camera_video_lens_smoothing_desc)))
         divider(basics)
-        modeChoice(basics, R.string.camera_zoom_mode, zoom.MODE,
-            listOf("iPhone Style", "Cinematic", "Responsive", "Adaptive", "Custom")) { true }
+        add(basics, switchRow(getString(R.string.camera_zoom_default_gallery), zoom.DEFAULT_GALLERY, getString(R.string.camera_zoom_default_gallery_desc)))
         add(body, card(basics), bottom = 12)
 
-        val preview = column()
-        add(preview, informationRow(R.string.camera_zoom_preview, getString(R.string.camera_zoom_preview_hint)))
-        val graph = CameraZoomCurveView(this, onSurface, primary).apply {
-            setPadding(dp(16), dp(5), dp(16), dp(4))
-            contentDescription = getString(R.string.camera_zoom_preview)
-        }
-        preview.addView(graph, LinearLayout.LayoutParams(-1, dp(128)))
-        var target = 30
-        fun updateCurve() = graph.preview(target / 10.0, zoom.tuning(::number))
-        val targetSelector = CouiSlider(this, darkUi, primary, getString(R.string.camera_zoom_preview_target), 54, 24, null) {
-            String.format(java.util.Locale.getDefault(), "%.1f×", (it + 6) / 10.0)
-        }
-        targetSelector.onChange = { target = it + 6; updateCurve() }
-        add(preview, targetSelector)
-        refreshers.add(::updateCurve)
-        updateCurve()
-        add(body, card(preview), bottom = 12)
-
-        val parameters = column()
+        val animation = column()
         val labels = listOf(
-            R.string.camera_zoom_speed_in, R.string.camera_zoom_speed_out, R.string.camera_zoom_speed_max,
-            R.string.camera_zoom_damping, R.string.camera_zoom_acceleration, R.string.camera_zoom_braking,
-            R.string.camera_zoom_jerk, R.string.camera_zoom_inertia, R.string.camera_zoom_response,
-            R.string.camera_zoom_sensitivity, R.string.camera_zoom_bezier_first, R.string.camera_zoom_bezier_second
+            R.string.camera_zoom_speed_in,
+            R.string.camera_zoom_speed_out,
+            R.string.camera_zoom_photo_acceleration,
+            R.string.camera_zoom_photo_braking,
         )
-        modeChoice(parameters, R.string.camera_zoom_curve, zoom.CURVE,
-            listOf("Linear", "Ease In", "Ease Out", "Ease In Out", "S-Curve", "Spring", "Custom Bézier")) { custom() }
-        for ((index, knob) in zoom.controls.withIndex()) {
-            val suffix = when (knob.key) {
-                zoom.INERTIA, zoom.RESPONSE -> " ms"
-                zoom.BRAKING, zoom.ACCELERATION, zoom.JERK, zoom.SMOOTHING -> ""
-                else -> "%"
-            }
-            val control = slider(getString(labels[index]), knob.key, knob.range.first, knob.range.last, suffix,
-                formatter = if (knob.key in setOf(zoom.BRAKING, zoom.ACCELERATION, zoom.SMOOTHING)) {
-                    { value -> String.format(java.util.Locale.getDefault(), "%.1f", value / 10.0) }
-                } else null,
-                onPreview = { draft ->
-                    graph.preview(target / 10.0, zoom.tuning { key -> if (key == knob.key) draft else number(key) })
-                })
-            gate(control, if (knob.key == zoom.BEZIER_FIRST || knob.key == zoom.BEZIER_SECOND) bezier else custom)
-            add(parameters, control)
+        zoom.photoControls.zip(labels).forEach { (knob, label) ->
+            add(animation, slider(getString(label), knob.key, knob.range.first, knob.range.last, "%"))
         }
-        accordionCard(body, R.string.camera_zoom_custom, parameters)
-
-        val controls = column()
-        add(controls, switchRow(getString(R.string.camera_zoom_pinch), zoom.PINCH))
-        divider(controls)
-        add(controls, switchRow(getString(R.string.camera_zoom_slider), zoom.SLIDER))
-        divider(controls)
-        add(controls, switchRow(getString(R.string.camera_zoom_steps), zoom.STEPS))
-        accordionCard(body, R.string.camera_zoom_inputs, controls)
+        add(animation, preferenceLink(
+            getString(R.string.camera_zoom_photo_reset),
+            getString(R.string.camera_zoom_photo_reset_hint),
+        ) {
+            zoom.resetPhotoTuning(prefs)
+            refreshControls()
+            contentResolver.notifyChange(SettingsProvider.CONTENT_URI, null)
+            Toast.makeText(this, R.string.camera_zoom_photo_reset_done, Toast.LENGTH_SHORT).show()
+        })
+        accordionCard(body, R.string.camera_zoom_photo_controls, animation)
 
         val diagnostics = column()
         val metrics = column()

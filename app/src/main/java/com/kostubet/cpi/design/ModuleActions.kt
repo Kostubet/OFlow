@@ -83,10 +83,10 @@ internal class ModuleRuntimeStatus(
                     SettingsProvider.KEY_ENABLED,
                     SettingsDefaults.boolean(SettingsProvider.KEY_ENABLED),
                 )
-                val camEnabled = (prefs.getBoolean(CameraZoomSettings.ENABLED, SettingsDefaults.boolean(CameraZoomSettings.ENABLED)) ||
-                    prefs.getBoolean(CameraZoomSettings.PHOTO_ANIM, SettingsDefaults.boolean(CameraZoomSettings.PHOTO_ANIM)) ||
+                val camEnabled = (prefs.getBoolean(CameraZoomSettings.PHOTO_ANIM, SettingsDefaults.boolean(CameraZoomSettings.PHOTO_ANIM)) ||
                     prefs.getBoolean(CameraZoomSettings.VIDEO_LENS_SMOOTHING, false) ||
-                    prefs.getBoolean(CameraZoomSettings.LENS_CROP, SettingsDefaults.boolean(CameraZoomSettings.LENS_CROP))) &&
+                    prefs.getBoolean(CameraZoomSettings.LENS_CROP, SettingsDefaults.boolean(CameraZoomSettings.LENS_CROP)) ||
+                    prefs.getBoolean(CameraZoomSettings.DEFAULT_GALLERY, SettingsDefaults.boolean(CameraZoomSettings.DEFAULT_GALLERY))) &&
                     masterOn
                 val runtime = CameraZoomSettings.status(context)
                 val state = runtime?.getString("state", null)
@@ -155,10 +155,10 @@ internal class ModuleRuntimeStatus(
         if (disposed) return
         executor.execute {
             if (disposed) return@execute
-            val enabled = (prefs.getBoolean(CameraZoomSettings.ENABLED, SettingsDefaults.boolean(CameraZoomSettings.ENABLED)) ||
-                prefs.getBoolean(CameraZoomSettings.PHOTO_ANIM, SettingsDefaults.boolean(CameraZoomSettings.PHOTO_ANIM)) ||
+            val enabled = (prefs.getBoolean(CameraZoomSettings.PHOTO_ANIM, SettingsDefaults.boolean(CameraZoomSettings.PHOTO_ANIM)) ||
                 prefs.getBoolean(CameraZoomSettings.VIDEO_LENS_SMOOTHING, false) ||
-                prefs.getBoolean(CameraZoomSettings.LENS_CROP, SettingsDefaults.boolean(CameraZoomSettings.LENS_CROP))) &&
+                prefs.getBoolean(CameraZoomSettings.LENS_CROP, SettingsDefaults.boolean(CameraZoomSettings.LENS_CROP)) ||
+                prefs.getBoolean(CameraZoomSettings.DEFAULT_GALLERY, SettingsDefaults.boolean(CameraZoomSettings.DEFAULT_GALLERY))) &&
                 prefs.getBoolean(SettingsProvider.KEY_ENABLED, SettingsDefaults.boolean(SettingsProvider.KEY_ENABLED))
             val runtime = CameraZoomSettings.status(context)
             val state = runtime?.getString("state", null)
@@ -343,6 +343,13 @@ internal class ModuleActions(
             "camera-camera_zoom_refresh" -> {
                 status.updateCameraStatus()
                 toast(if (settings.isEn) "Diagnostics refreshed" else "Диагностика обновлена")
+            }
+            "camera-photo-reset" -> {
+                settings.flushPendingCommits()
+                CameraZoomSettings.resetPhotoTuning(prefs)
+                settings.reloadFromPrefs()
+                notifyHooks()
+                toast(activity.getString(R.string.camera_zoom_photo_reset_done))
             }
             "about-6-0", "links-2-1" -> openUrl("https://t.me/KostubetTopics")
             "about-6-1", "links-2-0", "links-Сайт проекта" -> openUrl("https://github.com/Kostubet/CPI-Kostubet-Edition")

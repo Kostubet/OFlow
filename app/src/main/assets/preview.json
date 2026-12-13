@@ -211,7 +211,7 @@
           {
             "id": "features-7-0",
             "kind": "arrowRow",
-            "label": "iOS Smooth Video Zoom",
+            "label": "Плавный зум",
             "icon": "Camera",
             "to": "camera"
           }
@@ -5074,29 +5074,23 @@
   },
   {
     "id": "camera",
-    "title": "iOS Smooth Video Zoom",
+    "title": "Плавный зум",
     "sections": [
       {
         "caption": "",
         "items": [
           {
-            "id": "camera-2-0",
-            "kind": "switchRow",
-            "label": "Включить плавный зум",
-            "checked": true
-          },
-          {
             "id": "camera-photo-anim",
             "kind": "switchRow",
             "label": "Анимация зума как в фото",
-            "supporting": "Стоковая физика и кривая зума из фоторежима при переключении кратности в видео",
+            "supporting": "Стоковая физика и кривая зума из фоторежима для кнопок кратности и колеса зума в видео",
             "checked": false
           },
           {
             "id": "camera-lens-crop",
             "kind": "switchRow",
-            "label": "Бесшовная смена камер (кадрирование)",
-            "supporting": "Скрывает подёргивания при смене модулей (0.6x / 1x / 3x) кадрированием и предпрогревом сенсора как в фото",
+            "label": "Бесшовная смена камер",
+            "supporting": "Плавно кадрирует кадр нового объектива при смене камер на отдалении в видео",
             "checked": false
           },
           {
@@ -5107,144 +5101,54 @@
             "checked": false
           },
           {
-            "id": "camera-2-2",
-            "kind": "sliderRow",
-            "label": "Скорость отдаления",
-            "value": 47
-          },
+            "id": "camera-default-gallery",
+            "kind": "switchRow",
+            "label": "Использовать галерею по умолчанию",
+            "supporting": "Открывать фото и видео из миниатюры камеры в системной галерее по умолчанию",
+            "checked": false
+          }
+        ]
+      },
+      {
+        "caption": "Параметры анимации кнопок",
+        "items": [
           {
-            "id": "camera-2-1",
+            "id": "camera-zoom-photo-speed-in",
             "kind": "sliderRow",
             "label": "Скорость приближения",
-            "value": 55
-          }
-        ]
-      },
-      {
-        "caption": "Управление",
-        "items": [
-          {
-            "id": "camera-4-2",
-            "kind": "switchRow",
-            "label": "Сглаживать кнопки фиксированного зума",
-            "checked": false
+            "supporting": "100% соответствует скорости фоторежима",
+            "value": 100,
+            "end": "100%"
           },
           {
-            "id": "camera-4-0",
-            "kind": "switchRow",
-            "label": "Сглаживать масштабирование двумя пальцами",
-            "checked": true
-          },
-          {
-            "id": "camera-4-1",
-            "kind": "switchRow",
-            "label": "Сглаживать ползунок зума",
-            "checked": true
-          }
-        ]
-      },
-      {
-        "caption": "Кривая зума",
-        "items": [
-          {
-            "id": "camera-camera_zoom_mode",
-            "kind": "dropdownRow",
-            "label": "Режим плавности",
-            "tabs": [
-              {
-                "label": "Инерция"
-              },
-              {
-                "label": "Тонкая настройка зума"
-              }
-            ],
-            "selected": 0
-          },
-          {
-            "id": "camera-camera_zoom_collect",
-            "kind": "switchRow",
-            "label": "Собирать метрики зума",
-            "checked": false
-          },
-          {
-            "id": "camera-camera_zoom_response",
+            "id": "camera-zoom-photo-speed-out",
             "kind": "sliderRow",
-            "label": "Время реакции на жест",
-            "value": 50,
-            "end": "50%"
+            "label": "Скорость отдаления",
+            "supporting": "100% соответствует скорости фоторежима",
+            "value": 100,
+            "end": "100%"
           },
           {
-            "id": "camera-camera_zoom_bezier_second",
+            "id": "camera-zoom-photo-acceleration",
             "kind": "sliderRow",
-            "label": "Второй параметр Безье",
-            "value": 50,
-            "end": "50%"
+            "label": "Мягкость разгона",
+            "supporting": "Большее значение делает начало перехода мягче",
+            "value": 18,
+            "end": "18%"
           },
           {
-            "id": "camera-camera_zoom_braking",
+            "id": "camera-zoom-photo-braking",
             "kind": "sliderRow",
-            "label": "Замедление",
-            "value": 50,
-            "end": "50%"
+            "label": "Мягкость торможения",
+            "supporting": "Большее значение удлиняет замедление к цели",
+            "value": 94,
+            "end": "94%"
           },
           {
-            "id": "camera-camera_zoom_speed_max",
-            "kind": "sliderRow",
-            "label": "Максимальная скорость",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "camera-camera_zoom_jerk",
-            "kind": "sliderRow",
-            "label": "Ограничение рывков",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "camera-camera_zoom_bezier_first",
-            "kind": "sliderRow",
-            "label": "Первый параметр Безье",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "camera-camera_zoom_damping",
-            "kind": "sliderRow",
-            "label": "Сглаживание",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "camera-camera_zoom_acceleration",
-            "kind": "sliderRow",
-            "label": "Ускорение",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "camera-camera_zoom_sensitivity",
-            "kind": "sliderRow",
-            "label": "Чувствительность жестов",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "camera-camera_zoom_curve",
-            "kind": "basicRow",
-            "label": "Кривая движения",
-            "end": "—"
-          },
-          {
-            "id": "camera-camera_zoom_preview",
-            "kind": "basicRow",
-            "label": "Расчётная траектория зума",
-            "end": "—"
-          },
-          {
-            "id": "camera-camera_zoom_refresh",
+            "id": "camera-photo-reset",
             "kind": "button",
-            "label": "Обновить диагностику"
+            "label": "Сбросить параметры анимации",
+            "supporting": "Вернуть параметры фоторежима"
           }
         ]
       },
@@ -5252,10 +5156,21 @@
         "caption": "Диагностика",
         "items": [
           {
+            "id": "camera-camera_zoom_collect",
+            "kind": "switchRow",
+            "label": "Собирать метрики зума",
+            "checked": false
+          },
+          {
             "id": "camera-camera_zoom_state",
             "kind": "basicRow",
             "label": "Состояние перехвата",
             "end": "Проверка…"
+          },
+          {
+            "id": "camera-camera_zoom_refresh",
+            "kind": "button",
+            "label": "Обновить диагностику"
           }
         ]
       }

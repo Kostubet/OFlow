@@ -723,6 +723,10 @@ internal object ModuleSettingBindings {
         bool("camera-photo-anim", CameraZoomSettings.PHOTO_ANIM)
         bool("camera-lens-crop", CameraZoomSettings.LENS_CROP)
         bool("camera-video-lens-smoothing", CameraZoomSettings.VIDEO_LENS_SMOOTHING)
+        bool("camera-default-gallery", CameraZoomSettings.DEFAULT_GALLERY)
+        for (knob in CameraZoomSettings.photoControls) {
+            slider(knob.key.replace('_', '-'), knob.key, knob.range.first, knob.range.last, "%")
+        }
         bool("camera-4-0", CameraZoomSettings.PINCH)
         bool("camera-4-1", CameraZoomSettings.SLIDER)
         bool("camera-4-2", CameraZoomSettings.STEPS)
