@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="community_avatar_crop_title">Crop avatar</string>
+    <string name="community_avatar_crop_gestures">Drag to move the photo. Pinch or use the slider to zoom.</string>
+    <string name="community_avatar_crop_zoom">Zoom</string>
+    <string name="community_avatar_crop_error">Could not open this photo. Choose another image.</string>
+    <string name="community_avatar_crop_upload">Upload avatar</string>
+</resources>

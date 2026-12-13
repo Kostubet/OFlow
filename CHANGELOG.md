@@ -4,6 +4,16 @@
 
 ## Русский
 
+### Сборка 526
+
+- В публичных профилях появились списки подписок и подписчиков, число постов и полученных лайков. Редактирование профиля вынесено на отдельный экран с кадрированием аватарки.
+- В карточке конфига появился предпросмотр настроек и плавающие кнопки лайка и избранного. Ответы в комментариях сворачиваются, а меню открывается удержанием. Перезапуск остался в разделах настроек системных функций.
+
+### Сборка 525
+
+- Каталог, карточка конфига, публикация и аккаунт обновлены на компонентах COUI. Публикация открывается плавающей кнопкой с плюсом.
+- Добавлены публичные аватарки и профили с публикациями, подписки, комментарии с ответами и упоминаниями, а также уведомления.
+
 ### Сборка 524
 
 - Исправлена проверка поворота экрана в iOS-переходах. На лаунчере 17.5.5 она могла пропускать деформацию при закрытии и вызывать рывок при открытии. Размытие осталось под управлением ColorOS.
@@ -616,6 +626,16 @@
 - Основная конфигурация разработки — **OnePlus 13, ColorOS 17**. Набор системных эффектов зависит от версии System UI и лаунчера. Стекло обеих шторок рассчитано на ColorOS 17. Для его работы включите **System UI** в области LSPosed, а для стекла иконок выберите **Flux** в ColorOS. [Инструкция по установке](https://github.com/Kostubet/CPI-Kostubet-Edition/blob/main/INSTALL.md#русский)
 
 ## English
+
+### Build 526
+
+- Public profiles show followers, following, posts and received likes. A separate profile editor includes avatar cropping.
+- Config details include a settings preview and floating reaction buttons. Replies are collapsed by default and long press opens the comment menu. Restart actions remain on system feature pages.
+
+### Build 525
+
+- Redesigned the catalog, config details, publishing, and account screens with COUI. The floating plus button opens the publish form.
+- Added public avatars and profiles with publications, follows, comment threads with replies and mentions, and notifications.
 
 ### Build 524
 

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="community_handle">\@%1$s</string>
+    <string name="community_publications">Конфиги сообщества</string>
+    <string name="community_sign_in">Вход</string>
+    <string name="community_profile">Профиль</string>
+    <string name="community_avatar_change">Сменить аватарку</string>
+    <string name="community_avatar_remove">Удалить аватарку</string>
+    <string name="community_avatar_public">Эту аватарку увидят все в каталоге, в вашем профиле и рядом с вашими комментариями.</string>
+    <string name="community_avatar_remove_hint">Аватарка исчезнет из каталога. Публикации и комментарии сохранятся.</string>
+    <string name="community_avatar_unavailable">Для аватарок требуется обновление сервера каталога.</string>
+    <string name="community_avatar_name_first">Сначала задайте публичное имя.</string>
+    <string name="community_avatar_saved">Аватарка обновлена</string>
+    <string name="community_sign_out_hint">Чтобы публиковать, комментировать и смотреть уведомления, нужно будет войти снова.</string>
+    <string name="community_backend_update">Для этой функции требуется обновление сервера каталога.</string>
+    <string name="community_affected">Что изменится</string>
+    <string name="community_no_changes">У вас уже применены такие настройки.</string>
+    <string name="community_reactions">Реакции</string>
+    <string name="community_retry">Повторить попытку</string>
+    <string name="community_apply_title">Применить конфиг?</string>
+    <string name="community_apply_hint">«%1$s» изменит перечисленные настройки на этом устройстве.</string>
+    <string name="community_section_icons">Иконки и рабочий стол</string>
+    <string name="community_section_folders">Папки</string>
+    <string name="community_section_widgets">Виджеты</string>
+    <string name="community_section_dock">Док</string>
+    <string name="community_section_notifications">Баннеры и живые оповещения</string>
+    <string name="community_section_quick_settings">Центр управления</string>
+    <string name="community_section_lockscreen">Экран блокировки</string>
+    <string name="community_section_motion">Переходы между приложениями</string>
+    <string name="community_section_camera">Камера</string>
+    <string name="community_section_other">Другие настройки</string>
+    <string name="community_notification_channel">Каталог конфигов</string>
+    <string name="community_notification_settings">Уведомления Android</string>
+    <string name="community_notification_settings_summary">Показывать новые уведомления каталога вне OFlow. Android может задерживать фоновую доставку.</string>
+    <string name="community_notification_open_settings">Открыть настройки уведомлений Android</string>
+    <string name="community_notification_more">Непрочитанные в каталоге</string>
+    <string name="community_current_settings">Текущие настройки OFlow</string>
+    <string name="community_preview_banners">Баннеры уведомлений</string>
+    <string name="community_preview_live">Живые оповещения</string>
+    <string name="community_preview_volume">Панель громкости</string>
+</resources>

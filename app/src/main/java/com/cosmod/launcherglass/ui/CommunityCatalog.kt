@@ -3,6 +3,8 @@ package com.cosmod.launcherglass.ui
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -27,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -45,22 +47,29 @@ import com.cosmod.launcherglass.R
 import com.cosmod.launcherglass.community.CommunityAccount
 import com.cosmod.launcherglass.community.CommunityApi
 import com.cosmod.launcherglass.community.CommunityOAuth
+import com.cosmod.launcherglass.community.CommunityNotifications
 import io.github.suqi8.coui.kmp.basic.BasicComponent
 import io.github.suqi8.coui.kmp.basic.Card
 import io.github.suqi8.coui.kmp.basic.FloatingActionButton
 import io.github.suqi8.coui.kmp.basic.Icon
+import io.github.suqi8.coui.kmp.basic.IconButton
 import io.github.suqi8.coui.kmp.basic.InputField
 import io.github.suqi8.coui.kmp.basic.CircularProgressIndicator
-import io.github.suqi8.coui.kmp.basic.ButtonDefaults
 import io.github.suqi8.coui.kmp.basic.CardListGroup
 import io.github.suqi8.coui.kmp.basic.SegmentButton
-import io.github.suqi8.coui.kmp.basic.TextButton
 import io.github.suqi8.coui.kmp.basic.SearchBar
 import io.github.suqi8.coui.kmp.basic.Text
 import io.github.suqi8.coui.kmp.basic.TextField
 import io.github.suqi8.coui.kmp.basic.TextFieldMode
 import io.github.suqi8.coui.kmp.icon.COUIIcons
 import io.github.suqi8.coui.kmp.icon.extended.Add
+import io.github.suqi8.coui.kmp.icon.extended.Contacts
+import io.github.suqi8.coui.kmp.icon.extended.Favorites
+import io.github.suqi8.coui.kmp.icon.extended.FavoritesFill
+import io.github.suqi8.coui.kmp.layout.DialogButtonBar
+import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction
+import io.github.suqi8.coui.kmp.overlay.OverlayBottomSheet
+import io.github.suqi8.coui.kmp.preference.PreferenceCategory
 import io.github.suqi8.coui.kmp.preference.ArrowPreference
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.window.WindowDialog
@@ -70,10 +79,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class CatalogFilter(val label: Int) {
+internal enum class CatalogFilter(val label: Int) {
     ALL(R.string.community_filter_all),
-    MINE(R.string.community_mine),
     FAVORITES(R.string.community_filter_favorites),
+    MINE(R.string.community_mine),
 }
 
 @Composable
@@ -81,6 +90,15 @@ internal fun CommunityCatalog(
     snapshot: () -> String,
     onPreview: (SettingsTransfer.Document) -> Unit,
     onAccount: () -> Unit,
+    modifier: Modifier = Modifier,
+    externalQuery: String? = null,
+    selectedFilter: CatalogFilter = CatalogFilter.ALL,
+    onFilterSelected: (CatalogFilter) -> Unit = {},
+    onOpenConfig: ((CommunityApi.Entry) -> Unit)? = null,
+    onOpenPublish: ((String) -> Unit)? = null,
+    showPublishButton: Boolean = true,
+    refreshRevision: Int = 0,
+    listModifier: Modifier = Modifier,
 ) {
     if (!CommunityAccount.configured) {
         CommunityUnavailable()
@@ -89,14 +107,15 @@ internal fun CommunityCatalog(
 
     val focus = LocalFocusManager.current
     val request = rememberCommunityRequest()
-    var query by remember { mutableStateOf("") }
+    var localQuery by remember { mutableStateOf("") }
+    val query = externalQuery ?: localQuery
     var loadedQuery by remember { mutableStateOf<String?>(null) }
-    var catalogFilter by remember { mutableStateOf(CatalogFilter.ALL) }
+    var catalogFilter by remember(selectedFilter) { mutableStateOf(selectedFilter) }
     val mine = catalogFilter == CatalogFilter.MINE
     val favorites = catalogFilter == CatalogFilter.FAVORITES
     var signedIn by remember { mutableStateOf(false) }
     var canPin by remember { mutableStateOf(false) }
-    var supportsReactions by remember { mutableStateOf(false) }
+    var supportsReactions by remember { mutableStateOf<Boolean?>(null) }
     var entries by remember { mutableStateOf<List<CommunityApi.Entry>>(emptyList()) }
     var hasMore by remember { mutableStateOf(false) }
     var searchLoading by remember { mutableStateOf(false) }
@@ -120,7 +139,7 @@ internal fun CommunityCatalog(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    LaunchedEffect(accountSync, refresh) {
+    LaunchedEffect(accountSync, refresh, refreshRevision) {
         try {
             val isSignedIn = withContext(Dispatchers.IO) { CommunityAccount.get(context).identity != null }
             signedIn = isSignedIn
@@ -136,11 +155,11 @@ internal fun CommunityCatalog(
             request.status = communityError(error)
         }
     }
-    LaunchedEffect(filter, catalogFilter, refresh) {
-        if (filter.isNotEmpty()) delay(320)
+    LaunchedEffect(filter, catalogFilter, refresh, refreshRevision) {
         searchLoading = true
         searchError = 0
         try {
+            if (filter.isNotEmpty()) delay(320)
             val page = withContext(Dispatchers.IO) {
                 CommunityAccount.get(context).search(filter, null, mine, favorites)
             }
@@ -157,13 +176,13 @@ internal fun CommunityCatalog(
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            SearchBar(
+            if (externalQuery == null) SearchBar(
                 inputField = {
                     InputField(
                         query = query,
-                        onQueryChange = { query = it.take(80) },
+                        onQueryChange = { localQuery = it.take(80) },
                         onSearch = { focus.clearFocus(); refresh++ },
                         expanded = query.isNotEmpty(),
                         onExpandedChange = { if (!it) focus.clearFocus() },
@@ -175,15 +194,10 @@ internal fun CommunityCatalog(
                 insideMargin = DpSize.Zero,
                 modifier = Modifier.padding(horizontal = 16.dp),
             ) {}
-            Spacer(Modifier.height(12.dp))
-            if (signedIn) {
+            if (externalQuery == null) Spacer(Modifier.height(12.dp))
+            if (signedIn && showPublishButton) {
                 val visibleFilters = remember(supportsReactions) {
-                    CatalogFilter.entries.filter { supportsReactions || it != CatalogFilter.FAVORITES }
-                }
-                if (!supportsReactions && catalogFilter == CatalogFilter.FAVORITES) {
-                    catalogFilter = CatalogFilter.ALL
-                    entries = emptyList()
-                    loadedQuery = null
+                    CatalogFilter.entries.filter { supportsReactions != false || it != CatalogFilter.FAVORITES }
                 }
                 val selectedIdx = visibleFilters.indexOf(catalogFilter).coerceAtLeast(0)
                 SegmentButton(
@@ -193,6 +207,7 @@ internal fun CommunityCatalog(
                         val picked = visibleFilters.getOrNull(index) ?: return@SegmentButton
                         if (picked != catalogFilter && !request.busy) {
                             catalogFilter = picked
+                            onFilterSelected(picked)
                             entries = emptyList()
                             loadedQuery = null
                         }
@@ -202,7 +217,7 @@ internal fun CommunityCatalog(
                 )
             }
             LazyColumn(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).then(listModifier),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 88.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -217,27 +232,46 @@ internal fun CommunityCatalog(
                         BasicComponent(title = stringResource(R.string.community_empty))
                     }
                 }
-                items(entries, key = { it.id }) { entry ->
-                    val enabled = !request.busy && !searchLoading && loadedQuery == filter
-                    CatalogEntry(
-                        entry, enabled, canPin, mine,
-                        onPreview = {
-                            focus.clearFocus()
-                            request.run({ download(entry.id) }, onPreview)
-                        },
-                        onReaction = { reaction, selected ->
-                            if (!signedIn) {
-                                showAccountRequired = true
-                            } else {
-                                request.run({ setReaction(entry.id, reaction, selected) }) { reactions ->
-                                    entries = entries.map { if (it.id == entry.id) it.copy(reactions = reactions) else it }
-                                    if (favorites && !reactions.favorited) refresh++
+                if (loadedQuery == filter) {
+                    val pinned = entries.filter { it.pinned && catalogFilter == CatalogFilter.ALL && query.isBlank() }
+                    val regular = if (pinned.isEmpty()) entries else entries.filterNot { it.pinned }
+                    val groups = listOf(R.string.community_pinned to pinned,
+                        (if (filter.isNotEmpty()) R.string.community_find else R.string.community_publications) to regular)
+                    for ((label, group) in groups) {
+                        if (group.isEmpty()) continue
+                        item(key = label) { PreferenceCategory(title = stringResource(label)) }
+                        group.chunked(8).forEach { chunk ->
+                            item(key = chunk.first().id) {
+                                Card(Modifier.fillMaxWidth()) {
+                                    CardListGroup {
+                                        chunk.forEach { entry ->
+                                            item(key = entry.id) {
+                                                CatalogEntry(
+                                                    entry, !request.busy && !searchLoading, canPin && onOpenConfig == null,
+                                                    mine && onOpenConfig == null,
+                                                    showLike = onOpenConfig == null,
+                                                    onPreview = {
+                                                        focus.clearFocus()
+                                                        if (onOpenConfig != null) onOpenConfig(entry)
+                                                        else request.run({ download(entry.id) }, onPreview)
+                                                    },
+                                                    onReaction = { reaction, selected ->
+                                                        if (!signedIn) showAccountRequired = true
+                                                        else request.run({ setReaction(entry.id, reaction, selected) }) { reactions ->
+                                                            entries = entries.map { if (it.id == entry.id) it.copy(reactions = reactions) else it }
+                                                            if (favorites && !reactions.favorited) refresh++
+                                                        }
+                                                    },
+                                                    onPin = { request.run({ setPin(entry.id, !entry.pinned) }) { refresh++ } },
+                                                    onRemove = { removeEntry = entry; showRemoval = true },
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
-                        },
-                        onPin = { request.run({ setPin(entry.id, !entry.pinned) }) { refresh++ } },
-                        onRemove = { removeEntry = entry; showRemoval = true },
-                    )
+                        }
+                    }
                 }
                 if (hasMore && loadedQuery == filter && entries.isNotEmpty()) item {
                     CouiAction(stringResource(R.string.community_more), false, {
@@ -262,13 +296,15 @@ internal fun CommunityCatalog(
         FloatingActionButton(
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp),
             enabled = !request.busy,
-            visible = !showPublish && !showAccountRequired,
+            visible = showPublishButton && !showPublish && !showAccountRequired,
             material = true,
             onClick = {
                 focus.clearFocus()
                 request.run({ name() }) { publicName ->
                     nickname = publicName
-                    if (publicName == null) showAccountRequired = true else showPublish = true
+                    if (publicName == null) showAccountRequired = true
+                    else if (onOpenPublish != null) onOpenPublish(publicName)
+                    else showPublish = true
                 }
             },
         ) {
@@ -294,7 +330,7 @@ internal fun CommunityCatalog(
         showPublish = false
         request.status = R.string.community_published
         catalogFilter = CatalogFilter.ALL
-        query = ""
+        localQuery = ""
         refresh++
     }
     removeEntry?.let { entry ->
@@ -305,7 +341,7 @@ internal fun CommunityCatalog(
             onPositive = {
                 showRemoval = false
                 request.run({ remove(entry.id) }) { entries = entries.filterNot { it.id == entry.id } }
-            }, onDismissFinished = { removeEntry = null }, content = null)
+            }, onDismissFinished = { removeEntry = null }, content = null, useCouiWindow = true)
     }
 }
 
@@ -315,68 +351,67 @@ private fun CatalogEntry(
     enabled: Boolean,
     canPin: Boolean,
     canRemove: Boolean,
+    showLike: Boolean,
     onPreview: () -> Unit,
     onReaction: (CommunityApi.Reaction, Boolean) -> Unit,
     onPin: () -> Unit,
     onRemove: () -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
-        CardListGroup {
-            item {
-                ArrowPreference(
-                    title = entry.title,
-                    summary = listOfNotNull(
-                        stringResource(R.string.community_pinned).takeIf { entry.pinned },
-                        "@${entry.author}",
-                        entry.description.takeIf(String::isNotBlank),
-                    ).joinToString("\n"),
-                    enabled = enabled,
-                    onClick = onPreview,
-                )
-            }
-        }
-        entry.reactions?.let { reactions ->
-            Row(
-                Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+    BasicComponent(
+        title = entry.title,
+        summary = stringResource(R.string.community_handle, entry.author),
+        enabled = enabled,
+        startAction = { CommunityAuthorAvatar(entry.avatarKey) },
+        endActions = {
+            entry.reactions?.let { reactions ->
+                if (showLike) CatalogReaction(true, reactions.likes, reactions.liked, enabled) {
+                    onReaction(CommunityApi.Reaction.LIKE, !reactions.liked)
+                }
                 CatalogReaction(
-                    if (reactions.liked) "♥" else "♡", reactions.likes, reactions.liked, enabled,
-                    stringResource(if (reactions.liked) R.string.community_unlike else R.string.community_like),
-                ) { onReaction(CommunityApi.Reaction.LIKE, !reactions.liked) }
-                CatalogReaction(
-                    if (reactions.favorited) "★" else "☆", reactions.favorites, reactions.favorited, enabled,
-                    stringResource(if (reactions.favorited) R.string.community_unfavorite else R.string.community_favorite),
+                    like = false, reactions.favorites, reactions.favorited, enabled,
                 ) { onReaction(CommunityApi.Reaction.FAVORITE, !reactions.favorited) }
             }
-        }
-        if (canPin || canRemove) CardListGroup {
-            if (canPin) item {
-                BasicComponent(
-                    title = stringResource(if (entry.pinned) R.string.community_unpin else R.string.community_pin),
-                    enabled = enabled,
-                    onClick = onPin,
-                )
-            }
-            if (canRemove) item {
-                BasicComponent(title = stringResource(R.string.community_remove), enabled = enabled, onClick = onRemove)
-            }
-        }
-    }
+        },
+        onClick = onPreview,
+    )
+    if (canPin) BasicComponent(title = stringResource(if (entry.pinned) R.string.community_unpin else R.string.community_pin),
+        enabled = enabled, onClick = onPin)
+    if (canRemove) BasicComponent(title = stringResource(R.string.community_remove), enabled = enabled, onClick = onRemove)
 }
 
 @Composable
-private fun CatalogReaction(
-    icon: String, count: Long, active: Boolean, enabled: Boolean, label: String, onClick: () -> Unit,
+internal fun CatalogReaction(
+    like: Boolean,
+    count: Long,
+    active: Boolean,
+    enabled: Boolean,
+    showCount: Boolean = false,
+    onClick: () -> Unit,
 ) {
-    TextButton(
-        text = "$icon  $count",
+    val vector = if (like) {
+        if (active) COUIIcons.CommunityHeartFill else COUIIcons.CommunityHeart
+    } else {
+        if (active) COUIIcons.FavoritesFill else COUIIcons.Favorites
+    }
+    val label = stringResource(if (like) {
+        if (active) R.string.community_unlike else R.string.community_like
+    } else {
+        if (active) R.string.community_unfavorite else R.string.community_favorite
+    })
+    IconButton(
         onClick = onClick,
         modifier = Modifier.semantics { contentDescription = "$label, $count"; selected = active },
         enabled = enabled,
-        minHeight = 40.dp,
-        colors = if (active) ButtonDefaults.textButtonColorsPrimary() else ButtonDefaults.textButtonColors(),
-    )
+        material = false,
+        backgroundColor = Color.Transparent,
+        minWidth = if (showCount) 64.dp else 48.dp,
+    ) {
+        val tint = if (active) COUITheme.colorScheme.labelTheme else COUITheme.colorScheme.labelPrimary
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(vector, null, Modifier.size(22.dp), tint = tint)
+            if (showCount) Text(count.toString(), color = tint, style = COUITheme.textStyles.bodyM)
+        }
+    }
 }
 
 @Composable
@@ -393,36 +428,53 @@ internal fun CommunityLoading(label: Int = R.string.community_working) {
 }
 
 @Composable
-internal fun CommunityAccountScreen(signInResult: CommunityOAuth.Result?, onSignInHandled: () -> Unit) {
+internal fun CommunityAccountScreen(
+    signInResult: CommunityOAuth.Result?,
+    onCatalog: ((CatalogFilter) -> Unit)? = null,
+    onOpenProfile: ((String) -> Unit)? = null,
+    onEditProfile: (() -> Unit)? = null,
+    onProfileChanged: () -> Unit = {},
+    profileRevision: Int = 0,
+    onSignInHandled: () -> Unit,
+) {
     if (!CommunityAccount.configured) {
         CommunityUnavailable()
         return
     }
     val request = rememberCommunityRequest()
-    val focus = LocalFocusManager.current
     val context = LocalContext.current
-    var email by remember { mutableStateOf<String?>(null) }
-    var nickname by remember { mutableStateOf(TextFieldValue()) }
-    var accountChecked by remember { mutableStateOf(false) }
-    LaunchedEffect(signInResult) {
+    var connected by remember { mutableStateOf(false) }
+    var profile by remember { mutableStateOf<CommunityApi.Profile?>(null) }
+    var accountChecked by remember(profileRevision) { mutableStateOf(false) }
+    var editLegacyProfile by remember { mutableStateOf(false) }
+    var confirmSignOut by remember { mutableStateOf(false) }
+    val notificationScope = rememberCoroutineScope()
+    val requestNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        if (allowed) {
+            CommunityNotifications.schedule(context)
+            notificationScope.launch { runCatching { CommunityNotifications.deliver(context.applicationContext) } }
+        }
+    }
+    LaunchedEffect(signInResult, profileRevision) {
         if (signInResult == null && accountChecked) return@LaunchedEffect
         accountChecked = true
         if (signInResult != null) onSignInHandled()
         when (signInResult) {
             CommunityOAuth.Result.CANCELLED -> request.status = R.string.community_github_cancelled
             CommunityOAuth.Result.FAILED -> request.status = R.string.community_github_failed
-            else -> request.run({ identity?.let { it to name() } }) { account ->
-                email = account?.first
-                nickname = TextFieldValue(account?.second.orEmpty())
+            else -> request.run({ identity?.let { profile() } }) { account ->
+                connected = account != null
+                profile = account
             }
         }
     }
-    Card(Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            val account = email
-            if (account == null) {
-                Text(stringResource(R.string.community_github_hint))
-                CouiAction(stringResource(R.string.community_github_sign_in), true, {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (!connected) {
+            PreferenceCategory(title = stringResource(R.string.community_sign_in))
+            Card(Modifier.fillMaxWidth()) {
+                ArrowPreference(stringResource(R.string.community_github_sign_in),
+                    summary = stringResource(R.string.community_github_hint), enabled = !request.busy,
+                    startAction = { Icon(COUIIcons.Contacts, null, Modifier.size(24.dp)) }, onClick = {
                     request.run({ beginGitHubSignIn() }) { url ->
                         runCatching {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
@@ -430,23 +482,78 @@ internal fun CommunityAccountScreen(signInResult: CommunityOAuth.Result?, onSign
                             request.status = R.string.community_github_failed
                         }
                     }
-                }, Modifier.fillMaxWidth(), enabled = !request.busy)
-            } else {
-                Text(account.ifBlank { stringResource(R.string.community_github_connected) })
-                CatalogField(nickname, { nickname = it }, R.string.community_name, 24)
-                Text(stringResource(R.string.community_name_hint), color = COUITheme.colorScheme.labelSecondary)
-                val name = nickname.text.trim()
-                CouiAction(stringResource(R.string.community_save_name), true, {
-                    focus.clearFocus()
-                    request.run({ setName(name) }) { request.status = R.string.community_saved }
-                }, Modifier.fillMaxWidth(), enabled = !request.busy && CommunityApi.NICKNAME.matches(name))
-                CouiAction(stringResource(R.string.community_sign_out), false, {
-                    focus.clearFocus()
-                    request.run({ signOut() }) { email = null; nickname = TextFieldValue() }
-                }, Modifier.fillMaxWidth(), enabled = !request.busy)
+                })
             }
-            if (request.busy) CommunityLoading()
-            else if (request.status != 0) Text(stringResource(request.status))
+        } else {
+            val current = profile
+            PreferenceCategory(title = stringResource(R.string.community_profile))
+            Card(Modifier.fillMaxWidth()) {
+                CardListGroup {
+                    item {
+                        val route = current?.id ?: current?.name?.let { "@$it" }
+                        val canOpen = route != null && onOpenProfile != null
+                        ArrowPreference(
+                            title = current?.name?.let { stringResource(R.string.community_handle, it) }
+                                ?: stringResource(R.string.community_social_edit_profile),
+                            summary = stringResource(R.string.community_github_connected),
+                            startAction = { CommunityAuthorAvatar(current?.avatarKey, Modifier.size(46.dp)) },
+                            enabled = !request.busy,
+                            onClick = {
+                                if (canOpen) onOpenProfile?.invoke(checkNotNull(route))
+                                else if (onEditProfile != null) onEditProfile()
+                                else editLegacyProfile = true
+                            },
+                        )
+                    }
+                    item { ArrowPreference(stringResource(R.string.community_notification_settings),
+                        summary = stringResource(R.string.community_notification_settings_summary),
+                        startAction = { Icon(COUIIcons.CommunityBell, null, Modifier.size(24.dp)) },
+                        onClick = {
+                            if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                                context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+                                    android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                                requestNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                context.startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName))
+                            }
+                        }) }
+                }
+            }
+            onCatalog?.let { open ->
+                PreferenceCategory(title = stringResource(R.string.community_publications))
+                Card(Modifier.fillMaxWidth()) {
+                    CardListGroup {
+                        item { ArrowPreference(stringResource(R.string.community_filter_favorites),
+                            startAction = { Icon(COUIIcons.Favorites, null, Modifier.size(24.dp)) },
+                            onClick = { open(CatalogFilter.FAVORITES) }) }
+                    }
+                }
+            }
+            Card(Modifier.fillMaxWidth()) {
+                BasicComponent(title = stringResource(R.string.community_sign_out), enabled = !request.busy,
+                    onClick = { confirmSignOut = true })
+            }
+        }
+        if (request.busy) CommunityLoading()
+        else if (request.status != 0) Card(Modifier.fillMaxWidth()) { BasicComponent(title = stringResource(request.status)) }
+    }
+    if (editLegacyProfile) OverlayBottomSheet(
+        show = true, title = stringResource(R.string.community_social_edit_profile),
+        renderInRootScaffold = false, onDismissRequest = { editLegacyProfile = false },
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            CommunityProfileEditor(onChanged = { profile = it; onProfileChanged() })
+        }
+    }
+    if (confirmSignOut) CommunityConfirm(R.string.community_sign_out, R.string.community_sign_out_hint,
+        dismiss = { confirmSignOut = false }) {
+        confirmSignOut = false
+        request.run({ signOut() }) {
+            CommunityNotifications.signOut(context)
+            connected = false
+            profile = null
+            onProfileChanged()
         }
     }
 }
@@ -489,6 +596,7 @@ private fun PublishConfigDialog(
         onDismissFinished = {},
         positiveEnabled = !request.busy && name.isNotEmpty(),
         negativeEnabled = !request.busy,
+        useCouiWindow = true,
         content = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 CatalogField(title, { title = it }, R.string.community_config_name,
@@ -514,13 +622,33 @@ private fun CommunityUnavailable() {
 }
 
 @Composable
-private fun rememberCommunityRequest(): CommunityRequest {
+internal fun CommunityConfirm(title: Int, summary: Int, dismiss: () -> Unit, confirm: () -> Unit) =
+    CommunityConfirm(title, stringResource(summary), android.R.string.ok, dismiss, confirm)
+
+@Composable
+internal fun CommunityConfirm(title: Int, summary: String, action: Int, dismiss: () -> Unit, confirm: () -> Unit) {
+    OverlayBottomSheet(
+        show = true, title = stringResource(title), onDismissRequest = dismiss,
+        renderInRootScaffold = false,
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(summary, color = COUITheme.colorScheme.labelSecondary)
+            DialogButtonBar(
+                negative = DialogButtonBarAction(stringResource(android.R.string.cancel), onClick = dismiss),
+                positive = DialogButtonBarAction(stringResource(action), recommended = true, onClick = confirm),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun rememberCommunityRequest(): CommunityRequest {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     return remember(scope, context) { CommunityRequest(scope, context.applicationContext) }
 }
 
-private class CommunityRequest(
+internal class CommunityRequest(
     private val scope: CoroutineScope,
     private val context: Context,
 ) {
@@ -549,6 +677,7 @@ private class CommunityRequest(
 private fun communityError(error: Exception): Int = when {
     error !is CommunityApi.Failure -> R.string.community_error
     error.code == "23505" -> R.string.community_name_taken
+    error.code == "PGRST202" -> R.string.community_backend_update
     error.status == 429 -> R.string.community_rate_limited
     error.status in 401..403 -> R.string.community_sign_in_required
     error.status == 404 -> R.string.community_missing_entry
@@ -556,7 +685,7 @@ private fun communityError(error: Exception): Int = when {
 }
 
 @Composable
-private fun CatalogField(
+internal fun CatalogField(
     value: TextFieldValue,
     onChange: (TextFieldValue) -> Unit,
     label: Int,

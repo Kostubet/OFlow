@@ -51,8 +51,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.cosmod.launcherglass.R
 import com.cosmod.launcherglass.ui.CommunityAccountScreen
-import com.cosmod.launcherglass.ui.CommunityCatalog
-import com.cosmod.launcherglass.ui.SettingsTransfer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -195,7 +193,7 @@ internal fun RootPages(
                         }
                     } else null,
                     actions = {
-                        if (!isFeatures) RestartMenu(actions, Modifier.lockPagerOnPress(chromeTouch)) { dialog = it }
+                        if (pageId == "overview") RestartMenu(actions, Modifier.lockPagerOnPress(chromeTouch)) { dialog = it }
                     },
                 ) { chrome ->
                     val padding = remember(chrome.contentPadding, bottomPadding) {
@@ -256,6 +254,12 @@ internal fun RootPages(
 }
 
 private val bannerSettingsPages = setOf("banners", "banners-colors", "banners-style")
+private val processSettingsPages = (
+    setOf("icons", "folders", "widgets", "dock", "banners", "live", "volume", "lock", "glass")
+        .flatMap { listOf(it, "$it-colors", "$it-style") } +
+        listOf("shade", "notifications", "sidebar", "light", "performance", "motion", "flex-grid",
+            "app-menu", "drawer-folders")
+    ).toSet()
 
 @Composable
 internal fun DetailPage(
@@ -265,6 +269,8 @@ internal fun DetailPage(
     actions: ModuleActions,
     session: OFlowSession,
     page: Page,
+    onOpenProfile: (String) -> Unit,
+    onEditProfile: () -> Unit,
     open: (String) -> Unit,
     back: () -> Unit,
 ) {
@@ -274,7 +280,6 @@ internal fun DetailPage(
     val tabState = rememberPagerState(page.selectedTab.coerceIn(0, (tabs.size - 1).coerceAtLeast(0))) { tabs.size.coerceAtLeast(1) }
     val coroutineScope = rememberCoroutineScope()
     var pending by remember { mutableStateOf<DialogModel?>(null) }
-    var pendingDoc by remember { mutableStateOf<SettingsTransfer.Document?>(null) }
     var tintTarget by remember { mutableStateOf<TintTarget?>(null) }
     val showBannerTest = page.id in bannerSettingsPages
     val onRowAction: (Setting) -> Unit = { row ->
@@ -284,20 +289,15 @@ internal fun DetailPage(
         title = page.title,
         onBack = back,
         topBarStyle = iconDetailBarStyle(tabs, if (refreshed) CouiTopBarStyle.Refreshed else CouiTopBarStyle.Large),
+        topBarGlowEnabled = page.id != "account",
         wide = isWideWindow(),
         actions = {
-            if (page.id == "community") {
-                ModuleToolbarButton(
-                    icon = COUIIcons.Contacts,
-                    label = stringResource(R.string.community_account),
-                ) { open("account") }
-            }
             if (page.id == "camera") {
                 ModuleToolbarButton(
                     icon = ModuleGlyphs.restart,
                     label = stringResource(R.string.ui_restart_camera),
                 ) { pending = actions.restartDialog(ConfirmKind.RESTART_CAMERA) }
-            } else {
+            } else if (page.id in processSettingsPages) {
                 RestartMenu(actions) { pending = it }
             }
         },
@@ -331,19 +331,6 @@ internal fun DetailPage(
         },
     ) { chrome ->
         when (page.id) {
-            "community" -> {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(chrome.contentPadding),
-                ) {
-                    CommunityCatalog(
-                        snapshot = { SettingsTransfer.export(settings.sharedPrefs) },
-                        onPreview = { doc -> pendingDoc = doc },
-                        onAccount = { open("account") },
-                    )
-                }
-            }
             "account" -> {
                 PageList(chrome, chrome.contentPadding, rememberLazyListState()) {
                     item(key = "account-native") {
@@ -352,7 +339,14 @@ internal fun DetailPage(
                                 .fillMaxWidth()
                                 .padding(horizontal = pageGutter(refreshed)),
                         ) {
-                            CommunityAccountScreen(session.communitySignIn) {
+                            CommunityAccountScreen(
+                                session.communitySignIn,
+                                onCatalog = { filter -> session.communityFilter = filter; open("community") },
+                                onOpenProfile = onOpenProfile,
+                                onEditProfile = onEditProfile,
+                                onProfileChanged = session::communityProfileChanged,
+                                profileRevision = session.communityRevision,
+                            ) {
                                 session.clearCommunitySignIn()
                             }
                         }
@@ -391,33 +385,6 @@ internal fun DetailPage(
         }
         TintPickerDialog(tintTarget, settings) { tintTarget = null }
         ModuleDialog(pending, isEn = settings.isEn, onConfirm = actions::executeConfirmed) { pending = it }
-        pendingDoc?.let { doc ->
-            val blur = panelBlur(MaterialBlurDefaults::dialog)
-            val applyTitle = stringResource(R.string.ui_config_apply)
-            val titleText = doc.metadata.title.ifBlank { applyTitle }
-            val descText = doc.metadata.description.ifBlank {
-                if (settings.isEn) "Apply this preset to current OFlow settings?" else "Применить этот пресет к текущим настройкам OFlow?"
-            }
-            OverlayDialog(
-                show = true,
-                title = titleText,
-                summary = descText,
-                backgroundModifier = blur?.backgroundModifier ?: Modifier,
-                backgroundColor = blur?.backgroundColor ?: DialogDefaults.backgroundColor(),
-                materialStroke = blur != null,
-                renderInRootScaffold = false,
-                onDismissRequest = { pendingDoc = null },
-                onDismissFinished = {},
-            ) {
-                DialogButtonBar(
-                    negative = DialogButtonBarAction(stringResource(android.R.string.cancel), onClick = { pendingDoc = null }),
-                    positive = DialogButtonBarAction(applyTitle, recommended = true, onClick = {
-                        actions.applyConfigDocument(doc)
-                        pendingDoc = null
-                    }),
-                )
-            }
-        }
     }
 }
 

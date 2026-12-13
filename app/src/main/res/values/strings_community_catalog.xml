@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="community_handle">\@%1$s</string>
+    <string name="community_publications">Community configs</string>
+    <string name="community_sign_in">Sign in</string>
+    <string name="community_profile">Profile</string>
+    <string name="community_avatar_change">Change profile photo</string>
+    <string name="community_avatar_remove">Remove profile photo</string>
+    <string name="community_avatar_public">Everyone can see this photo in the catalog, on your profile and next to your comments.</string>
+    <string name="community_avatar_remove_hint">Your public photo will be removed. Your publications and comments will remain.</string>
+    <string name="community_avatar_unavailable">Profile photos require a catalog server update.</string>
+    <string name="community_avatar_name_first">Choose a public nickname first.</string>
+    <string name="community_avatar_saved">Profile photo updated</string>
+    <string name="community_sign_out_hint">You will need to sign in again to publish, comment or see your notifications.</string>
+    <string name="community_backend_update">This feature requires a catalog server update.</string>
+    <string name="community_affected">Settings that will change</string>
+    <string name="community_no_changes">Your settings already match this config.</string>
+    <string name="community_reactions">Reactions</string>
+    <string name="community_retry">Try again</string>
+    <string name="community_apply_title">Apply this config?</string>
+    <string name="community_apply_hint">“%1$s” will update the listed settings on this device.</string>
+    <string name="community_section_icons">Icons and desktop</string>
+    <string name="community_section_folders">Folders</string>
+    <string name="community_section_widgets">Widgets</string>
+    <string name="community_section_dock">Dock</string>
+    <string name="community_section_notifications">Banners and live alerts</string>
+    <string name="community_section_quick_settings">Control centre</string>
+    <string name="community_section_lockscreen">Lock screen</string>
+    <string name="community_section_motion">App transitions</string>
+    <string name="community_section_camera">Camera</string>
+    <string name="community_section_other">Other settings</string>
+    <string name="community_notification_channel">Config catalog</string>
+    <string name="community_notification_settings">Android notifications</string>
+    <string name="community_notification_settings_summary">Show new catalog notifications outside OFlow. Android may delay background delivery.</string>
+    <string name="community_notification_open_settings">Open Android notification settings</string>
+    <string name="community_notification_more">Unread in the catalog</string>
+    <string name="community_current_settings">Current OFlow settings</string>
+    <string name="community_preview_banners">Notification banners</string>
+    <string name="community_preview_live">Live alerts</string>
+    <string name="community_preview_volume">Volume panel</string>
+</resources>

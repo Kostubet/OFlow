@@ -69,6 +69,14 @@ internal class CommunityAccount private constructor(context: Context) {
     fun setName(name: String) = api.setName(access(), name)
 
     @Synchronized
+    fun profile(): CommunityApi.Profile = api.profile(access())
+
+    @Synchronized
+    fun setAvatar(jpegBase64: String?) = api.setAvatar(access(), jpegBase64)
+
+    fun avatar(pictureKey: String): String? = api.avatar(pictureKey)
+
+    @Synchronized
     fun search(query: String, after: CommunityApi.Entry?, mine: Boolean, favorites: Boolean): CommunityApi.Page {
         val token = if (mine || favorites) access() else current()?.access
         return api.search(query, after, mine, favorites, token)
@@ -87,11 +95,18 @@ internal class CommunityAccount private constructor(context: Context) {
     fun download(id: String) = api.download(id)
 
     @Synchronized
+    fun entry(id: String) = api.entry(id, current()?.access)
+
+    @Synchronized
     fun publish(title: String, description: String, settings: String) =
         api.publish(access(), title, description, settings)
 
     @Synchronized
     fun remove(id: String) = api.remove(access(), id)
+
+    @Synchronized
+    internal fun socialRpc(method: String, args: JSONObject, authenticated: Boolean): String =
+        api.rpc(method, args, if (authenticated) access() else current()?.access)
 
     private fun access() = current()?.access ?: throw CommunityApi.Failure(401, "sign_in")
 

@@ -9,7 +9,7 @@
     <string name="community_publish">Publish a config</string>
     <string name="community_publish_action">Publish</string>
     <string name="community_account">OFlow account</string>
-    <string name="community_github_hint">Sign in with GitHub to create or open your OFlow account. Only your chosen OFlow nickname appears in the catalog.</string>
+    <string name="community_github_hint">Sign in with GitHub to create or open your OFlow account. Your OFlow nickname and any avatar you choose are public.</string>
     <string name="community_github_sign_in">Sign in with GitHub</string>
     <string name="community_github_connected">Signed in with GitHub</string>
     <string name="community_github_cancelled">GitHub sign-in was cancelled.</string>

@@ -38,9 +38,11 @@ internal class CommunityApi(url: String, private val key: String) {
     }
 
     data class Entry(val id: String, val title: String, val description: String, val author: String,
-        val createdAt: String, val pinned: Boolean, val reactions: Reactions?)
+        val createdAt: String, val pinned: Boolean, val reactions: Reactions?, val avatarKey: String? = null,
+        val authorId: String? = null, val comments: Long = 0)
 
     data class Page(val entries: List<Entry>, val supportsReactions: Boolean)
+    data class Profile(val name: String?, val avatarKey: String?, val supportsAvatars: Boolean, val id: String? = null)
 
     fun githubSignInUrl(verifier: String): String = CommunityOAuth.authorizeUrl(base, verifier)
 
@@ -71,26 +73,61 @@ internal class CommunityApi(url: String, private val key: String) {
         rpc("cpi_set_profile_name", JSONObject().put("nickname", name), access)
     }
 
+    fun profile(access: String): Profile = try {
+        val text = rpc("cpi_get_own_profile", JSONObject(), access)
+        val row = text.takeUnless { it.trim() == "null" }?.let(::JSONObject)
+        Profile(row?.getString("nickname"), row?.avatarKey("avatar_key"), true, row?.avatarKey("id"))
+    } catch (error: Failure) {
+        if (error.code != "PGRST202") throw error
+        Profile(name(access), null, false)
+    }
+
+    fun setAvatar(access: String, jpegBase64: String?): String? =
+        scalar(rpc("cpi_set_profile_avatar", JSONObject().put("jpeg_base64", jpegBase64 ?: JSONObject.NULL), access))
+            ?.takeIf(AVATAR_KEY::matches)
+
+    fun avatar(pictureKey: String): String? {
+        if (!AVATAR_KEY.matches(pictureKey)) return null
+        return scalar(rpc("cpi_get_catalog_avatar", JSONObject().put("picture_key", pictureKey)))
+            ?.takeIf { it.length <= 65_536 }
+    }
+
+    private fun scalar(text: String): String? = JSONArray("[$text]").let {
+        if (it.isNull(0)) null else it.getString(0)
+    }
+
+    private fun JSONObject.avatarKey(field: String): String? = optString(field).takeIf(AVATAR_KEY::matches)
+
     fun search(query: String, after: Entry?, mine: Boolean, favorites: Boolean, access: String?): Page {
         val cursor = JSONObject().put("search_text", query.take(80)).put("own_only", mine)
             .put("after_time", after?.createdAt ?: JSONObject.NULL)
             .put("after_id", after?.id ?: JSONObject.NULL)
         val payload = JSONObject(cursor.toString()).put("favorites_only", favorites)
             .put("after_pinned", after?.pinned ?: JSONObject.NULL)
-        val (rows, supportsReactions) = try {
-            JSONArray(rpc("cpi_find_configs_v2", payload, access)) to true
-        } catch (error: Failure) {
-            if (error.code != "PGRST202" || favorites) throw error
-            JSONArray(rpc("cpi_find_configs", cursor, access)) to false
+        val current = listOf("cpi_find_configs_v4", "cpi_find_configs_v3", "cpi_find_configs_v2").firstNotNullOfOrNull { name ->
+            try { JSONArray(rpc(name, payload, access)) } catch (failure: Failure) {
+                if (failure.code != "PGRST202" || name == "cpi_find_configs_v2" && favorites) throw failure
+                null
+            }
         }
+        val rows = current ?: JSONArray(rpc("cpi_find_configs", cursor, access))
         require(rows.length() <= PAGE_SIZE)
-        val entries = List(rows.length()) { i ->
-            val row = rows.getJSONObject(i)
-            Entry(row.getString("id"), row.getString("title"), row.getString("description"),
-                row.getString("author"), row.getString("created_at"), row.optBoolean("pinned"),
-                if (supportsReactions) Reactions.read(row) else null)
-        }
-        return Page(entries, supportsReactions)
+        return Page(List(rows.length()) { readEntry(rows.getJSONObject(it), current != null) }, current != null)
+    }
+
+    private fun readEntry(row: JSONObject, reactions: Boolean) = Entry(
+        row.getString("id"), row.getString("title"), row.getString("description"),
+        row.getString("author"), row.getString("created_at"), row.optBoolean("pinned"),
+        if (reactions) Reactions.read(row) else null, row.avatarKey("avatar_key"),
+        row.avatarKey("author_id"), row.optLong("comments"),
+    )
+
+    fun entry(configId: String, access: String?): Entry? = try {
+        JSONArray(rpc("cpi_get_catalog_entry", JSONObject().put("config_id", configId), access))
+            .optJSONObject(0)?.let { readEntry(it, true) }
+    } catch (failure: Failure) {
+        if (failure.code != "PGRST202") throw failure
+        null
     }
 
     fun canPin(access: String): Boolean = try {
@@ -131,10 +168,18 @@ internal class CommunityApi(url: String, private val key: String) {
             throw Failure(404, "")
     }
 
-    private fun rpc(method: String, args: JSONObject, access: String? = null) =
-        request("/rest/v1/rpc/$method", args, access)
+    internal fun rpc(method: String, args: JSONObject, access: String? = null): String {
+        // A full page of 24 comments can contain 2000 Unicode characters per body.
+        val responseLimit = if (method in COMMENT_QUERIES) 384 * 1024 else 128 * 1024
+        return request("/rest/v1/rpc/$method", args, access, responseLimit)
+    }
 
-    private fun request(path: String, body: JSONObject, access: String? = null): String {
+    private fun request(
+        path: String,
+        body: JSONObject,
+        access: String? = null,
+        responseLimit: Int = 128 * 1024,
+    ): String {
         val connection = URL(base.toString().trimEnd('/') + path).openConnection() as HttpsURLConnection
         try {
             connection.requestMethod = "POST"
@@ -158,7 +203,7 @@ internal class CommunityApi(url: String, private val key: String) {
                 while (true) {
                     val size = input.read(buffer)
                     if (size < 0) break
-                    if (output.size() + size > 128 * 1024) throw Failure(status, "response_too_large")
+                    if (output.size() + size > responseLimit) throw Failure(status, "response_too_large")
                     output.write(buffer, 0, size)
                 }
                 output.toString("UTF-8")
@@ -176,7 +221,9 @@ internal class CommunityApi(url: String, private val key: String) {
     }
 
     companion object {
+        private val COMMENT_QUERIES = setOf("cpi_find_config_comment_threads", "cpi_find_config_comment_replies")
         const val PAGE_SIZE = 24
         val NICKNAME = Regex("[A-Za-z0-9_]{3,24}")
+        private val AVATAR_KEY = Regex("[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}")
     }
 }

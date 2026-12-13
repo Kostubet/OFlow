@@ -99,6 +99,7 @@ class MainActivity : ComponentActivity() {
             },
         )
         handleCommunitySignIn(intent)
+        handleCommunityInbox(intent)
 
         setContent {
             OFlowRoot(
@@ -117,6 +118,14 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleCommunitySignIn(intent)
+        handleCommunityInbox(intent)
+    }
+
+    private fun handleCommunityInbox(intent: Intent) {
+        if (intent.action == com.cosmod.launcherglass.community.CommunityNotifications.OPEN && ::session.isInitialized) {
+            intent.action = null
+            session.communityInboxRequest++
+        }
     }
 
     private fun handleCommunitySignIn(intent: Intent) {
@@ -138,6 +147,7 @@ class MainActivity : ComponentActivity() {
         if (::session.isInitialized) {
             session.onResume()
         }
+        com.cosmod.launcherglass.community.CommunityNotifications.schedule(this)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

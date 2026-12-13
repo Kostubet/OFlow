@@ -36,6 +36,7 @@ import io.github.suqi8.coui.kmp.basic.SnackbarHostState
 import io.github.suqi8.coui.kmp.basic.ToolbarPosition
 import io.github.suqi8.coui.kmp.basic.TopAppBar
 import io.github.suqi8.coui.kmp.basic.TopAppBarDefaults
+import io.github.suqi8.coui.kmp.basic.TopAppBarSearchState
 import io.github.suqi8.coui.kmp.basic.glowScrollOffsetPx
 import io.github.suqi8.coui.kmp.blur.LayerBackdrop
 import io.github.suqi8.coui.kmp.blur.TopAppBarGlow
@@ -104,6 +105,8 @@ fun CouiPageScaffold(
     wide: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
     topBarBottomContent: @Composable () -> Unit = {},
+    topBarSearchState: TopAppBarSearchState? = null,
+    topBarGlowEnabled: Boolean = true,
     customTopBar: (@Composable (ScrollBehavior, LayerBackdrop?) -> Unit)? = null,
     snackbarHostState: SnackbarHostState? = null,
     bottomBar: @Composable () -> Unit = {},
@@ -139,6 +142,8 @@ fun CouiPageScaffold(
                         wide = wide,
                         actions = actions,
                         bottomContent = topBarBottomContent,
+                        searchState = topBarSearchState,
+                        glowEnabled = topBarGlowEnabled,
                     )
                 }
             }
@@ -212,11 +217,13 @@ fun CouiPageTopBar(
     wide: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
     bottomContent: @Composable () -> Unit = {},
+    searchState: TopAppBarSearchState? = null,
+    glowEnabled: Boolean = true,
 ) {
     val colors = COUITheme.colorScheme
     // A transparent bar with a glow suppresses the divider like COUI 17; a null glow keeps a solid bar.
-    val barColor = if (backdrop != null) Color.Transparent else colors.backgroundWithCard
-    val glow: (@Composable BoxScope.() -> Unit)? = if (backdrop != null) {
+    val barColor = if (backdrop != null && glowEnabled) Color.Transparent else colors.backgroundWithCard
+    val glow: (@Composable BoxScope.() -> Unit)? = if (backdrop != null && glowEnabled) {
         {
             TopAppBarGlow(
                 backdrop = backdrop,
@@ -269,6 +276,7 @@ fun CouiPageTopBar(
             titlePadding = if (home || refreshed) 24.dp else Dp.Unspecified,
             largeTitleBottomMargin = if (home || refreshed) 18.dp else Dp.Unspecified,
             glow = glow,
+            searchState = searchState,
             navigationIcon = navigationIcon,
             actions = actions,
             bottomContent = bottomContent,

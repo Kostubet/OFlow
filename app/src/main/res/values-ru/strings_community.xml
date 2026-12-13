@@ -9,7 +9,7 @@
     <string name="community_publish">Опубликовать конфиг</string>
     <string name="community_publish_action">Опубликовать</string>
     <string name="community_account">Аккаунт OFlow</string>
-    <string name="community_github_hint">Войди через GitHub, чтобы создать или открыть аккаунт OFlow. В каталоге будет виден только выбранный тобой ник OFlow.</string>
+    <string name="community_github_hint">Войди через GitHub, чтобы создать или открыть аккаунт OFlow. В каталоге будут видны твой ник OFlow и аватар, если ты его добавишь.</string>
     <string name="community_github_sign_in">Войти через GitHub</string>
     <string name="community_github_connected">Вход через GitHub выполнен</string>
     <string name="community_github_cancelled">Вход через GitHub отменён.</string>

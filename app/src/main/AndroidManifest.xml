@@ -80,6 +80,9 @@
             android:enableOnBackInvokedCallback="true" />
 
         <activity android:name=".update.CpiUpdateActivity" android:exported="false" />
+        <service android:name=".community.CommunityNoticeJob" android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <service android:name=".update.CpiUpdateService" android:exported="true"
             android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver android:name=".update.CpiUpdateReceiver" android:exported="false" />

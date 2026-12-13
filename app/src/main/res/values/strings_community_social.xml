@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="community_social_comments">Comments</string>
+    <string name="community_social_no_comments">No comments yet</string>
+    <string name="community_social_comment">Write a comment</string>
+    <string name="community_social_send">Send</string>
+    <string name="community_social_reply">Reply</string>
+    <string name="community_social_reply_to">Reply to @%1$s</string>
+    <string name="community_social_mention">Mention @%1$s</string>
+    <string name="community_social_reply_cancel">Cancel reply</string>
+    <string name="community_social_comment_remove">Delete comment</string>
+    <string name="community_social_comment_removed">Comment deleted</string>
+    <string name="community_social_comment_missing">This comment is no longer available.</string>
+    <string name="community_social_comment_selected">Selected comment</string>
+    <string name="community_social_sign_in">Sign in</string>
+    <string name="community_social_nickname_required">Set a public nickname in your OFlow account to comment or follow.</string>
+    <string name="community_social_retry">Try again</string>
+    <string name="community_social_profile">Profile</string>
+    <string name="community_social_profile_missing">This public profile is no longer available.</string>
+    <string name="community_social_follow">Follow</string>
+    <string name="community_social_follow_back">Follow back</string>
+    <string name="community_social_unfollow">Unfollow</string>
+    <string name="community_social_followers">Followers: %1$d</string>
+    <string name="community_social_following">Following: %1$d</string>
+    <string name="community_social_publications">Publications</string>
+    <string name="community_social_no_publications">No publications yet</string>
+    <string name="community_social_notifications">Notifications</string>
+    <string name="community_social_no_notifications">No notifications yet</string>
+    <string name="community_social_read_all">Mark all as read</string>
+    <string name="community_social_unread">Unread</string>
+    <string name="community_social_notice_follow">\@%1$s followed you</string>
+    <string name="community_social_notice_comment">\@%1$s commented on your config</string>
+    <string name="community_social_notice_reply">\@%1$s replied to your comment</string>
+    <string name="community_social_notice_mention">\@%1$s mentioned you</string>
+    <string name="community_social_unavailable">Community features are temporarily unavailable.</string>
+    <string name="community_social_edit_profile">Edit profile</string>
+    <string name="community_social_following_title">Following</string>
+    <string name="community_social_followers_title">Followers</string>
+    <string name="community_social_no_following">No subscriptions yet</string>
+    <string name="community_social_no_followers">No followers yet</string>
+    <string name="community_social_received_likes">Likes received: %1$d</string>
+    <string name="community_social_post_count">Posts: %1$d</string>
+    <string name="community_social_public_profile">My profile</string>
+    <string name="community_social_show_replies">Replies · %1$d</string>
+    <string name="community_social_hide_replies">Hide replies</string>
+    <string name="community_social_comment_remove_hint">Remove this comment from the discussion?</string>
+</resources>

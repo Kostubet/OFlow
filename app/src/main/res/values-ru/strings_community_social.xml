@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="community_social_comments">Комментарии</string>
+    <string name="community_social_no_comments">Пока нет комментариев</string>
+    <string name="community_social_comment">Написать комментарий</string>
+    <string name="community_social_send">Отправить</string>
+    <string name="community_social_reply">Ответить</string>
+    <string name="community_social_reply_to">Ответ для @%1$s</string>
+    <string name="community_social_mention">Упомянуть @%1$s</string>
+    <string name="community_social_reply_cancel">Отменить ответ</string>
+    <string name="community_social_comment_remove">Удалить комментарий</string>
+    <string name="community_social_comment_removed">Комментарий удалён</string>
+    <string name="community_social_comment_missing">Этот комментарий больше недоступен.</string>
+    <string name="community_social_comment_selected">Выбранный комментарий</string>
+    <string name="community_social_sign_in">Войти</string>
+    <string name="community_social_nickname_required">Чтобы комментировать и подписываться, задайте публичный ник в аккаунте OFlow.</string>
+    <string name="community_social_retry">Повторить</string>
+    <string name="community_social_profile">Профиль</string>
+    <string name="community_social_profile_missing">Этот публичный профиль больше недоступен.</string>
+    <string name="community_social_follow">Подписаться</string>
+    <string name="community_social_follow_back">Добавить в ответ</string>
+    <string name="community_social_unfollow">Отписаться</string>
+    <string name="community_social_followers">Подписчики: %1$d</string>
+    <string name="community_social_following">Подписки: %1$d</string>
+    <string name="community_social_publications">Публикации</string>
+    <string name="community_social_no_publications">Пока нет публикаций</string>
+    <string name="community_social_notifications">Уведомления</string>
+    <string name="community_social_no_notifications">Пока нет уведомлений</string>
+    <string name="community_social_read_all">Прочитать все</string>
+    <string name="community_social_unread">Непрочитанное</string>
+    <string name="community_social_notice_follow">\@%1$s подписался на вас</string>
+    <string name="community_social_notice_comment">\@%1$s оставил комментарий к вашему конфигу</string>
+    <string name="community_social_notice_reply">\@%1$s ответил на ваш комментарий</string>
+    <string name="community_social_notice_mention">\@%1$s упомянул вас</string>
+    <string name="community_social_unavailable">Функции сообщества временно недоступны.</string>
+    <string name="community_social_edit_profile">Редактировать профиль</string>
+    <string name="community_social_following_title">Подписки</string>
+    <string name="community_social_followers_title">Подписчики</string>
+    <string name="community_social_no_following">Пока нет подписок</string>
+    <string name="community_social_no_followers">Пока нет подписчиков</string>
+    <string name="community_social_received_likes">Полученные лайки: %1$d</string>
+    <string name="community_social_post_count">Посты: %1$d</string>
+    <string name="community_social_public_profile">Мой профиль</string>
+    <string name="community_social_show_replies">Ответы · %1$d</string>
+    <string name="community_social_hide_replies">Свернуть ответы</string>
+    <string name="community_social_comment_remove_hint">Удалить этот комментарий из обсуждения?</string>
+</resources>

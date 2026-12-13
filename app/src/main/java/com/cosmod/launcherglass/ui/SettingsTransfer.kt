@@ -190,11 +190,23 @@ internal object SettingsTransfer {
         }
     }
 
+    fun appliedValues(values: Map<String, Any>): Map<String, Any> = buildMap {
+        for ((key, default) in defaults) {
+            when (val value = appliedValue(key, default, values)) {
+                is Boolean -> put(key, value)
+                is Int -> put(key, legacyNumber(key, value.toLong()).toInt())
+            }
+        }
+    }
+
+    private fun appliedValue(key: String, default: Any, values: Map<String, Any>): Any? =
+        values[key] ?: default.takeUnless { optionalFolder(key) && !SettingsDefaults.hasFactoryValue(key) }
+
     fun write(editor: SharedPreferences.Editor,values: Map<String,Any>,keys: Set<String>): SharedPreferences.Editor {
         // Complete replacement of portable settings; retain local state and migration markers.
         for ((key, default) in defaults) {
             if (key !in keys) continue
-            val value = values[key] ?: if (optionalFolder(key) && !SettingsDefaults.hasFactoryValue(key)) null else default
+            val value = appliedValue(key, default, values)
             when (value) {
                 is Boolean -> editor.putBoolean(key, value)
                 is Int -> editor.putInt(key, value)

@@ -74,8 +74,9 @@ internal fun CouiConfirmation(
     content: (@Composable () -> Unit)?,
     positiveEnabled: Boolean = true,
     negativeEnabled: Boolean = true,
+    useCouiWindow: Boolean = false,
 ) {
-    if (CouiAppearance.read(LocalContext.current) == CouiAppearance.ORIGINAL) {
+    if (!useCouiWindow && CouiAppearance.read(LocalContext.current) == CouiAppearance.ORIGINAL) {
         ColorOs17ConfirmDialog(show, title, summary, negativeText, positiveText, onDismissRequest,
             onNegative, onPositive, onDismissFinished, content, positiveEnabled, negativeEnabled)
         return

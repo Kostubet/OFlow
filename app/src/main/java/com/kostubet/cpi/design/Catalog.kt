@@ -42,7 +42,7 @@ internal class Catalog(activity: Activity) {
     private val isEn = UiLanguage.tag(activity) == "en"
     private val source = activity.assets.open(if (isEn) "preview_en.json" else "preview.json").bufferedReader().use { it.readText() }
 
-    private val sourcePages = JSONArray(source).objects().map { page ->
+    private val sourcePages: Map<String, Page> = JSONArray(source).objects().map { page ->
         Page(
             id = page.getString("id"),
             title = page.getString("title"),
@@ -74,13 +74,13 @@ internal class Catalog(activity: Activity) {
         )
     }.associateBy(Page::id)
 
-    val featureGroups = sourcePages.getValue("features").groups
-    val byId = sourcePages + featureGroups.associate { group ->
+    val featureGroups: List<Group> = sourcePages.getValue("features").groups
+    val byId: Map<String, Page> = sourcePages + featureGroups.associate { group ->
         val id = featureGroupRoute(group)
         id to Page(id, group.title, listOf(group.copy(title = "")), emptyList(), 0)
     }
 
-    private val refreshedGroups by lazy { byId.mapValues { (_, page) -> page.refreshedGroups(isEn) } }
+    private val refreshedGroups: Map<String, List<Group>> by lazy { byId.mapValues { (_, page) -> page.refreshedGroups(isEn) } }
 
     operator fun get(id: String): Page = checkNotNull(byId[id]) { "Missing preview page: $id" }
 
