@@ -218,6 +218,14 @@ internal object CommunitySocialApi {
         rows(context, "cpi_find_mention_profiles", JSONObject().put("nickname_prefix", prefix), limit = 5)
             .map { it.author("id", "nickname") }
 
+    fun commentMentions(context: Context, prefix: String): List<Author> = try {
+        rows(context, "cpi_find_comment_mentions", JSONObject().put("nickname_prefix", prefix),
+            authenticated = true, limit = 5).map { it.author("id", "nickname") }
+    } catch (failure: CommunityApi.Failure) {
+        if (failure.code != "PGRST202") throw failure
+        if (prefix.isEmpty()) emptyList() else mentionProfiles(context, prefix)
+    }
+
     fun moderate(context: Context, configId: String, commentId: String?, reason: String) {
         val args = JSONObject().put("config_id", configId).put("reason", reason)
         val rpc = if (commentId == null) "cpi_moderate_catalog_config" else {

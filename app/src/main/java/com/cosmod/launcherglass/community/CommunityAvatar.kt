@@ -34,7 +34,7 @@ internal object CommunityAvatar {
             }
         }
 
-    private fun decode(base64: String): Bitmap? {
+    fun decode(base64: String): Bitmap? {
         val jpeg = Base64.decode(base64, Base64.NO_WRAP)
         if (jpeg.size !in 4..MAX_BYTES) return null
         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }

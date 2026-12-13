@@ -55,7 +55,7 @@ internal fun CommunityAvatarCrop(
     uri: Uri,
     request: CommunityRequest,
     onDismiss: () -> Unit,
-    onUpload: (Bitmap, AvatarCrop) -> Unit,
+    onSelect: (Bitmap, AvatarCrop) -> Unit,
 ) {
     val resolver = LocalContext.current.applicationContext.contentResolver
     // Release the displayed bitmap with the sheet. The graphics renderer may still hold its
@@ -125,12 +125,12 @@ internal fun CommunityAvatarCrop(
                 negative = DialogButtonBarAction(stringResource(android.R.string.cancel), enabled = !request.busy,
                     onClick = dismiss),
                 positive = DialogButtonBarAction(
-                    text = stringResource(R.string.community_avatar_crop_upload),
+                    text = stringResource(R.string.community_avatar_crop_select),
                     enabled = source != null && selection != null && !request.busy,
                     recommended = true,
                     onClick = {
                         // Read the latest state even if the last gesture has not recomposed yet.
-                        if (source != null && !request.busy) crop?.let { onUpload(source, it) }
+                        if (source != null && !request.busy) crop?.let { onSelect(source, it) }
                     },
                 ),
             )

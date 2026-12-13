@@ -55,6 +55,7 @@
 
         <activity
             android:name=".ui.MainActivity"
+            android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.CpiDesign"
             android:configChanges="uiMode"
             android:exported="true"

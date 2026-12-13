@@ -7,10 +7,8 @@
     <string name="community_avatar_change">Change profile photo</string>
     <string name="community_avatar_remove">Remove profile photo</string>
     <string name="community_avatar_public">Everyone can see this photo in the catalog, on your profile and next to your comments.</string>
-    <string name="community_avatar_remove_hint">Your public photo will be removed. Your publications and comments will remain.</string>
     <string name="community_avatar_unavailable">Profile photos require a catalog server update.</string>
     <string name="community_avatar_name_first">Choose a public nickname first.</string>
-    <string name="community_avatar_saved">Profile photo updated</string>
     <string name="community_sign_out_hint">You will need to sign in again to publish, comment or see your notifications.</string>
     <string name="community_backend_update">This feature requires a catalog server update.</string>
     <string name="community_affected">Settings that will change</string>
@@ -41,4 +39,10 @@
     <string name="community_preview_live">Live alerts</string>
     <string name="community_preview_volume">Volume panel</string>
     <string name="community_publication_by_date">\@%1$s · %2$s</string>
+    <string name="community_profile_save">Save profile</string>
+    <string name="community_profile_saved">Profile saved</string>
+    <string name="community_avatar_pending">Ready to save</string>
+    <string name="community_avatar_pending_removal">Will be removed when you save</string>
+    <string name="community_avatar_reset">Undo avatar change</string>
+    <string name="community_comment_input">Add a comment…</string>
 </resources>

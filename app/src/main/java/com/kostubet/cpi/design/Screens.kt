@@ -11,6 +11,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -55,6 +56,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
@@ -143,9 +145,13 @@ internal fun RootPages(
     var query by rememberSaveable { mutableStateOf("") }
     var dialog by remember { mutableStateOf<DialogModel?>(null) }
 
+    val searchFocus = LocalFocusManager.current
     fun search(active: Boolean) {
         searching = active
-        if (!active) query = ""
+        if (!active) {
+            searchFocus.clearFocus()
+            query = ""
+        }
     }
 
     BackHandler(enabled = dialog == null && (searching || pagerState.currentPage != 0)) {
@@ -162,7 +168,7 @@ internal fun RootPages(
         },
     ) { bottomPadding ->
         val layer = if (bottomBackdrop != null) Modifier.layerBackdrop(bottomBackdrop) else Modifier
-        Box(Modifier.fillMaxSize().then(layer).imePadding()) {
+        Box(Modifier.fillMaxSize().then(layer)) {
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize(),
@@ -190,18 +196,20 @@ internal fun RootPages(
                             onSearch = ::search,
                             searchModifier = Modifier.lockPagerOnPress(chromeTouch),
                         ) {
-                            Row(Modifier.lockPagerOnPress(chromeTouch)) {
+                            Row(Modifier.lockPagerOnPress(chromeTouch), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 RestartMenu(actions) { dialog = it }
                                 ModuleToolbarButton(COUIIcons.Contacts,
-                                    stringResource(R.string.community_social_public_profile), onProfile)
+                                    stringResource(R.string.community_social_public_profile), onClick = onProfile)
                             }
                         }
                     } else null,
                     actions = {
-                        if (pageId == "overview") RestartMenu(actions, Modifier.lockPagerOnPress(chromeTouch)) { dialog = it }
-                        if (!isFeatures) Box(Modifier.lockPagerOnPress(chromeTouch)) {
+                        if (!isFeatures) Row(
+                            Modifier.lockPagerOnPress(chromeTouch), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            if (pageId == "overview") RestartMenu(actions) { dialog = it }
                             ModuleToolbarButton(COUIIcons.Contacts,
-                                stringResource(R.string.community_social_public_profile), onProfile)
+                                stringResource(R.string.community_social_public_profile), onClick = onProfile)
                         }
                     },
                 ) { chrome ->
@@ -241,7 +249,7 @@ internal fun RootPages(
                             chrome,
                             padding,
                             rememberLazyListState(),
-                            modifier = Modifier.topAppBarSearchResults(searchState),
+                            modifier = Modifier.topAppBarSearchResults(searchState).imePadding(),
                         ) {
                             if (groups.isEmpty()) item("no-results") {
                                 Box(Modifier.fillMaxWidth().padding(pageGutter(refreshed))) {

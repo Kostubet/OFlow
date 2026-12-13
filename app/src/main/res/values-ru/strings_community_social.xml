@@ -2,7 +2,6 @@
 <resources>
     <string name="community_social_comments">Комментарии</string>
     <string name="community_social_no_comments">Пока нет комментариев</string>
-    <string name="community_social_comment">Написать комментарий</string>
     <string name="community_social_send">Отправить</string>
     <string name="community_social_reply">Ответить</string>
     <string name="community_social_reply_to">Ответ для @%1$s</string>
@@ -47,11 +46,9 @@
     <string name="community_social_sort">Сортировка комментариев</string>
     <string name="community_social_sort_recent">Сначала новые</string>
     <string name="community_social_sort_popular">Сначала популярные</string>
-    <string name="community_social_add_mention">Упомянуть пользователя</string>
     <string name="community_social_likes_title">Лайки</string>
     <string name="community_social_no_favorites">Пока нет избранных конфигов</string>
     <string name="community_social_bio">О себе</string>
-    <string name="community_social_save_bio">Сохранить описание</string>
     <plurals name="community_social_comment_count">
         <item quantity="one">%1$d комментарий</item>
         <item quantity="few">%1$d комментария</item>

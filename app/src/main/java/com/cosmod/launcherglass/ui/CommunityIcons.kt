@@ -64,3 +64,41 @@ private val bell by lazy {
 }
 
 internal val COUIIcons.CommunityBell get() = bell
+
+private val bookmark by lazy {
+    ImageVector.Builder("CommunityBookmark", 24.dp, 24.dp, 24f, 24f).apply {
+        path(stroke = SolidColor(Color.Black), strokeLineWidth = 1.8f,
+            strokeLineJoin = StrokeJoin.Round, strokeLineCap = StrokeCap.Round) {
+            moveTo(7f, 4f)
+            lineTo(17f, 4f)
+            quadTo(18.5f, 4f, 18.5f, 5.5f)
+            lineTo(18.5f, 20f)
+            lineTo(12f, 16f)
+            lineTo(5.5f, 20f)
+            lineTo(5.5f, 5.5f)
+            quadTo(5.5f, 4f, 7f, 4f)
+            close()
+        }
+    }.build()
+}
+
+private val pencil by lazy {
+    ImageVector.Builder("CommunityPencil", 24.dp, 24.dp, 24f, 24f).apply {
+        path(stroke = SolidColor(Color.Black), strokeLineWidth = 1.8f,
+            strokeLineJoin = StrokeJoin.Round, strokeLineCap = StrokeCap.Round) {
+            moveTo(4f, 20f)
+            lineTo(5.2f, 14.7f)
+            lineTo(15.7f, 4.2f)
+            quadTo(16.8f, 3.1f, 17.9f, 4.2f)
+            lineTo(19.8f, 6.1f)
+            quadTo(20.9f, 7.2f, 19.8f, 8.3f)
+            lineTo(9.3f, 18.8f)
+            close()
+            moveTo(14.2f, 5.7f)
+            lineTo(18.3f, 9.8f)
+        }
+    }.build()
+}
+
+internal val COUIIcons.CommunityBookmark get() = bookmark
+internal val COUIIcons.CommunityPencil get() = pencil

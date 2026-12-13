@@ -78,20 +78,22 @@ internal class CommunityApi(url: String, private val key: String) {
 
     fun profile(access: String): Profile = try {
         val text = rpc("cpi_get_own_profile", JSONObject(), access)
-        val row = text.takeUnless { it.trim() == "null" }?.let(::JSONObject)
-        Profile(row?.getString("nickname"), row?.avatarKey("avatar_key"), true, row?.avatarKey("id"),
-            row?.takeUnless { it.isNull("bio") }?.getString("bio"))
+        readOwnProfile(text)
     } catch (error: Failure) {
         if (error.code != "PGRST202") throw error
         Profile(name(access), null, false)
     }
 
-    fun setBio(access: String, bio: String): String? =
-        scalar(rpc("cpi_set_profile_bio", JSONObject().put("description", bio), access))
+    private fun readOwnProfile(text: String): Profile {
+        val row = text.takeUnless { it.trim() == "null" }?.let(::JSONObject)
+        return Profile(row?.getString("nickname"), row?.avatarKey("avatar_key"), true, row?.avatarKey("id"),
+            row?.takeUnless { it.isNull("bio") }?.getString("bio"))
+    }
 
-    fun setAvatar(access: String, jpegBase64: String?): String? =
-        scalar(rpc("cpi_set_profile_avatar", JSONObject().put("jpeg_base64", jpegBase64 ?: JSONObject.NULL), access))
-            ?.takeIf(AVATAR_KEY::matches)
+    fun saveProfile(access: String, nickname: String, bio: String, replaceAvatar: Boolean, jpeg: String?): Profile =
+        readOwnProfile(rpc("cpi_save_profile", JSONObject().put("profile_nickname", nickname)
+            .put("description", bio).put("replace_avatar", replaceAvatar)
+            .put("jpeg_base64", jpeg ?: JSONObject.NULL), access))
 
     fun avatar(pictureKey: String): String? {
         if (!AVATAR_KEY.matches(pictureKey)) return null

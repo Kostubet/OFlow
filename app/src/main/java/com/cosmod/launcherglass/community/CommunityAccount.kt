@@ -72,10 +72,8 @@ internal class CommunityAccount private constructor(context: Context) {
     fun profile(): CommunityApi.Profile = api.profile(access())
 
     @Synchronized
-    fun setBio(bio: String): String? = api.setBio(access(), bio)
-
-    @Synchronized
-    fun setAvatar(jpegBase64: String?) = api.setAvatar(access(), jpegBase64)
+    fun saveProfile(nickname: String, bio: String, replaceAvatar: Boolean, jpeg: String?) =
+        api.saveProfile(access(), nickname, bio, replaceAvatar, jpeg)
 
     fun avatar(pictureKey: String): String? = api.avatar(pictureKey)
 

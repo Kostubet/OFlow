@@ -4,6 +4,24 @@
 
 ## Русский
 
+### Сборка 532
+
+- Панель комментариев учитывает клавиатуру без системного смещения всего окна. Значки публикаций и избранного объединены в сегментный переключатель COUI.
+
+### Сборка 531
+
+- В профиле остались значки публикаций и избранного. Карточки публикаций стали шире.
+
+### Сборка 530
+
+- Исправлено положение панели комментариев при повторном открытии с клавиатурой.
+
+### Сборка 529
+
+- Профиль стал компактнее. Ник, описание и аватар сохраняются одной кнопкой.
+- Комментарии открываются в нижней панели COUI с размытием. После ввода @ предлагаются пользователи с взаимной подпиской.
+- Поиск, кнопка «Отмена» и кнопки каталога используют материал панели «Функции». Кнопки профиля и перезапуска разнесены.
+
 ### Сборка 528
 
 - Разработчик может назначать модераторов постов и комментариев, выдавать галочки и цветные теги. При удалении администрацией автор получает уведомление с причиной.
@@ -637,6 +655,24 @@
 - Основная конфигурация разработки — **OnePlus 13, ColorOS 17**. Набор системных эффектов зависит от версии System UI и лаунчера. Стекло обеих шторок рассчитано на ColorOS 17. Для его работы включите **System UI** в области LSPosed, а для стекла иконок выберите **Flux** в ColorOS. [Инструкция по установке](https://github.com/Kostubet/CPI-Kostubet-Edition/blob/main/INSTALL.md#русский)
 
 ## English
+
+### Build 532
+
+- The discussion sheet uses keyboard insets without system panning. Profile publication and favorites icons share a COUI segmented control.
+
+### Build 531
+
+- The profile uses icon-only publication and favorites tabs and wider publication cards.
+
+### Build 530
+
+- Fixed discussion sheet positioning when reopening with the keyboard visible.
+
+### Build 529
+
+- Profiles use a more compact layout and one Save button for the nickname, bio, and avatar.
+- The COUI discussion sheet uses blur and suggests mutual followers when you type @.
+- Search, Cancel, and catalog toolbar buttons use the same material as the Features tab. Profile and restart buttons have more spacing.
 
 ### Build 528
 

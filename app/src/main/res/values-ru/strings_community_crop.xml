@@ -4,5 +4,5 @@
     <string name="community_avatar_crop_gestures">Перетащите фото. Для масштаба сведите или разведите пальцы либо используйте ползунок.</string>
     <string name="community_avatar_crop_zoom">Масштаб</string>
     <string name="community_avatar_crop_error">Не удалось открыть фото. Выберите другое изображение.</string>
-    <string name="community_avatar_crop_upload">Загрузить аватар</string>
+    <string name="community_avatar_crop_select">Выбрать кадр</string>
 </resources>

@@ -8,9 +8,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -35,6 +38,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -48,11 +52,13 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.cosmod.launcherglass.R
 import com.cosmod.launcherglass.community.CommunityAccount
 import com.cosmod.launcherglass.community.CommunityApi
 import com.cosmod.launcherglass.community.CommunitySocialApi
+import com.kostubet.cpi.design.panelBlur
 import io.github.suqi8.coui.kmp.basic.BasicComponent
 import io.github.suqi8.coui.kmp.basic.Card
 import io.github.suqi8.coui.kmp.basic.CardListGroup
@@ -65,6 +71,7 @@ import io.github.suqi8.coui.kmp.basic.HorizontalDivider
 import io.github.suqi8.coui.kmp.basic.Text
 import io.github.suqi8.coui.kmp.basic.TextField
 import io.github.suqi8.coui.kmp.basic.TextFieldMode
+import io.github.suqi8.coui.kmp.blur.MaterialBlurDefaults
 import io.github.suqi8.coui.kmp.icon.COUIIcons
 import io.github.suqi8.coui.kmp.icon.extended.ChevronForward
 import io.github.suqi8.coui.kmp.icon.extended.Close
@@ -103,6 +110,12 @@ internal fun CommunityDiscussion(
     val context = LocalContext.current.applicationContext
     val request = rememberSocialRequest(configId)
     val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val closeDiscussion = {
+        focusManager.clearFocus()
+        keyboard?.hide()
+        onDismiss()
+    }
     val composerFocus = remember(configId) { FocusRequester() }
     val listState = rememberLazyListState()
     var threads by remember(configId) { mutableStateOf(emptyList<CommunitySocialApi.Comment>()) }
@@ -205,11 +218,12 @@ internal fun CommunityDiscussion(
     } ?: stringResource(R.string.community_social_comments)
     val recentLabel = stringResource(R.string.community_social_sort_recent)
     val popularLabel = stringResource(R.string.community_social_sort_popular)
+    val material = panelBlur(MaterialBlurDefaults::bottomSheet)
     OverlayBottomSheet(
         show = true,
         title = title,
         startAction = {
-            IconButton(onClick = onDismiss, material = false, backgroundColor = Color.Transparent) {
+            IconButton(onClick = closeDiscussion, material = false, backgroundColor = Color.Transparent) {
                 Icon(COUIIcons.Close, stringResource(R.string.ui_close), Modifier.size(22.dp))
             }
         },
@@ -238,11 +252,16 @@ internal fun CommunityDiscussion(
                 )
             }
         },
-        onDismissRequest = onDismiss,
-        showInMaxHeight = true,
+        onDismissRequest = closeDiscussion,
+        backgroundModifier = material?.backgroundModifier ?: Modifier,
+        backgroundColor = material?.backgroundColor ?: COUITheme.colorScheme.surface,
+        materialStroke = material != null,
+        showDragHandle = true,
+        enablePullUp = false,
         renderInRootScaffold = false,
     ) {
-        Column(Modifier.fillMaxSize().imePadding()) {
+        // The COUI sheet already moves above the keyboard and measures its remaining height.
+        Column(Modifier.fillMaxWidth().fillMaxHeight(0.64f).navigationBarsPadding()) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxWidth().weight(1f),
@@ -318,7 +337,7 @@ internal fun CommunityDiscussion(
             if (loaded) {
                 HorizontalDivider()
                 if (signedIn) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
                         replyTo?.let { target ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
@@ -338,10 +357,6 @@ internal fun CommunityDiscussion(
                             avatarKey = ownAvatar,
                             enabled = !request.busy,
                             modifier = Modifier.focusRequester(composerFocus),
-                            onMention = {
-                                mentionAtSelection(draft)?.let { draft = it }
-                                composerFocus.requestFocus()
-                            },
                             onSend = {
                                 val content = draft.text.trim()
                                 val target = replyTo
@@ -415,20 +430,18 @@ private fun CommentComposer(
     avatarKey: String?,
     enabled: Boolean,
     modifier: Modifier = Modifier,
-    onMention: () -> Unit,
     onSend: () -> Unit,
 ) {
     val context = LocalContext.current.applicationContext
     val match = currentMention(draft)
-    val mentionLabel = stringResource(R.string.community_social_add_mention)
-    var candidates by remember { mutableStateOf(emptyList<CommunitySocialApi.Author>()) }
-    val prefix = match?.groupValues?.get(1)
+    val prefix = match?.groupValues?.get(1)?.lowercase()
+    var candidates by remember(prefix) { mutableStateOf(emptyList<CommunitySocialApi.Author>()) }
     LaunchedEffect(prefix) {
         candidates = emptyList()
         if (prefix == null) return@LaunchedEffect
-        delay(300)
+        if (prefix.isNotEmpty()) delay(220)
         candidates = try {
-            withContext(Dispatchers.IO) { CommunitySocialApi.mentionProfiles(context, prefix) }
+            withContext(Dispatchers.IO) { CommunitySocialApi.commentMentions(context, prefix) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -436,37 +449,8 @@ private fun CommentComposer(
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            CommunityAuthorAvatar(avatarKey, Modifier.size(34.dp))
-            TextField(
-                value = draft,
-                onValueChange = { if (it.text.length <= CommunitySocialApi.COMMENT_LIMIT) onDraft(it) },
-                label = stringResource(R.string.community_social_comment),
-                modifier = modifier.weight(1f),
-                backgroundMode = TextFieldMode.Rectangle,
-                cornerRadius = 22.dp,
-                singleLine = false,
-                maxLines = 3,
-                enabled = enabled,
-            )
-            IconButton(
-                onClick = onMention, enabled = enabled, minWidth = 40.dp,
-                material = false, backgroundColor = Color.Transparent,
-            ) {
-                Text("@", Modifier.semantics { contentDescription = mentionLabel },
-                    style = COUITheme.textStyles.bodyL)
-            }
-            IconButton(
-                onClick = onSend, minWidth = 40.dp, enabled = enabled && draft.text.isNotBlank(),
-                material = false, backgroundColor = Color.Transparent,
-            ) {
-                Icon(COUIIcons.Send, stringResource(R.string.community_social_send), Modifier.size(22.dp),
-                    tint = if (enabled && draft.text.isNotBlank()) COUITheme.colorScheme.labelTheme
-                    else COUITheme.colorScheme.labelSecondary)
-            }
-        }
         if (match != null && candidates.isNotEmpty()) Card(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().heightIn(max = 112.dp).verticalScroll(rememberScrollState()),
             insideMargin = PaddingValues(0.dp),
         ) {
             CardListGroup {
@@ -488,6 +472,30 @@ private fun CommentComposer(
                         )
                     }
                 }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            CommunityAuthorAvatar(avatarKey, Modifier.size(28.dp))
+            TextField(
+                value = draft,
+                onValueChange = { if (it.text.length <= CommunitySocialApi.COMMENT_LIMIT) onDraft(it) },
+                label = stringResource(R.string.community_comment_input),
+                modifier = modifier.weight(1f),
+                backgroundMode = TextFieldMode.Rectangle,
+                insideMargin = DpSize(10.dp, 7.dp),
+                textStyle = COUITheme.textStyles.bodyM,
+                cornerRadius = 18.dp,
+                singleLine = false,
+                maxLines = 3,
+                enabled = enabled,
+            )
+            IconButton(
+                onClick = onSend, minWidth = 42.dp, minHeight = 42.dp, enabled = enabled && draft.text.isNotBlank(),
+                material = false, backgroundColor = Color.Transparent,
+            ) {
+                Icon(COUIIcons.Send, stringResource(R.string.community_social_send), Modifier.size(20.dp),
+                    tint = if (enabled && draft.text.isNotBlank()) COUITheme.colorScheme.labelTheme
+                    else COUITheme.colorScheme.labelSecondary)
             }
         }
     }
@@ -655,15 +663,6 @@ private fun rememberCommentTime(timestamp: String): String {
     }
 }
 
-private fun mentionAtSelection(draft: TextFieldValue): TextFieldValue? {
-    val start = draft.selection.min
-    val end = draft.selection.max
-    val marker = if (start > 0 && !draft.text[start - 1].isWhitespace()) " @" else "@"
-    val updated = draft.text.replaceRange(start, end, marker)
-    return updated.takeIf { it.length <= CommunitySocialApi.COMMENT_LIMIT }
-        ?.let { TextFieldValue(it, TextRange(start + marker.length)) }
-}
-
 @Composable
 private fun CommentStatus(label: Int) {
     Text(
@@ -673,7 +672,7 @@ private fun CommentStatus(label: Int) {
     )
 }
 
-private val DRAFT_MENTION = Regex("(?<![A-Za-z0-9_@])@([A-Za-z0-9_]{1,24})\\z")
+private val DRAFT_MENTION = Regex("(?<![A-Za-z0-9_@])@([A-Za-z0-9_]{0,24})\\z")
 private val POSTED_MENTION = Regex("(?<![A-Za-z0-9_@])@([A-Za-z0-9_]{3,24})(?![A-Za-z0-9_])")
 private val MENTION_TAIL = Regex("[A-Za-z0-9_]+")
 

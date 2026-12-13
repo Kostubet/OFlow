@@ -16,7 +16,6 @@
     <string name="community_github_failed">Не удалось войти через GitHub. Попробуй ещё раз.</string>
     <string name="community_name">Публичный ник</string>
     <string name="community_name_hint">От 3 до 24 символов. Подойдут латинские буквы, цифры и знак подчёркивания.</string>
-    <string name="community_save_name">Сохранить ник</string>
     <string name="community_saved">Ник сохранён</string>
     <string name="community_sign_out">Выйти из аккаунта</string>
     <string name="community_sign_in_required">Войди в аккаунт и выбери ник, чтобы публиковать конфиги.</string>

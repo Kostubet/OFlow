@@ -4,5 +4,5 @@
     <string name="community_avatar_crop_gestures">Drag to move the photo. Pinch or use the slider to zoom.</string>
     <string name="community_avatar_crop_zoom">Zoom</string>
     <string name="community_avatar_crop_error">Could not open this photo. Choose another image.</string>
-    <string name="community_avatar_crop_upload">Upload avatar</string>
+    <string name="community_avatar_crop_select">Use this crop</string>
 </resources>

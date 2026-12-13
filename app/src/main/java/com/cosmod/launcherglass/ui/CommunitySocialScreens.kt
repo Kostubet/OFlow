@@ -8,7 +8,11 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -46,20 +50,18 @@ import com.cosmod.launcherglass.community.CommunityApi
 import com.cosmod.launcherglass.community.CommunityNotifications
 import com.cosmod.launcherglass.community.CommunitySocialApi
 import com.kostubet.cpi.design.CouiPageScaffold
+import com.kostubet.cpi.design.CouiTopBarStyle
 import com.kostubet.cpi.design.couiPageScroll
 import com.kostubet.cpi.design.isWideWindow
 import io.github.suqi8.coui.kmp.basic.BasicComponent
 import io.github.suqi8.coui.kmp.basic.Card
 import io.github.suqi8.coui.kmp.basic.CardListGroup
 import io.github.suqi8.coui.kmp.basic.FloatingActionButton
-import io.github.suqi8.coui.kmp.basic.HorizontalDivider
 import io.github.suqi8.coui.kmp.basic.Icon
 import io.github.suqi8.coui.kmp.basic.IconButton
-import io.github.suqi8.coui.kmp.basic.TabRowItem
-import io.github.suqi8.coui.kmp.basic.TabRow
-import io.github.suqi8.coui.kmp.icon.extended.Edit
+import io.github.suqi8.coui.kmp.basic.SegmentButton
+import io.github.suqi8.coui.kmp.basic.SegmentButtonDefaults
 import io.github.suqi8.coui.kmp.icon.extended.File
-import io.github.suqi8.coui.kmp.icon.extended.GridView
 import io.github.suqi8.coui.kmp.icon.extended.Pin
 import io.github.suqi8.coui.kmp.icon.extended.Settings as SettingsIcon
 import io.github.suqi8.coui.kmp.icon.COUIIcons
@@ -138,7 +140,7 @@ internal fun CommunityProfileScreen(
     CouiPageScaffold(
         title = stringResource(R.string.community_social_profile),
         modifier = modifier,
-        onBack = onBack,
+        onBack = onBack, topBarStyle = CouiTopBarStyle.Small,
         topBarGlowEnabled = false, topBarBlurOnScroll = true,
         wide = isWideWindow(),
         actions = {
@@ -150,8 +152,8 @@ internal fun CommunityProfileScreen(
             }
         },
         floatingActionButton = {
-            if (me) FloatingActionButton(onClick = onEdit, material = true) {
-                Icon(COUIIcons.Edit, editLabel, Modifier.size(24.dp))
+            if (me) FloatingActionButton(onClick = onEdit, material = true, minWidth = 48.dp, minHeight = 48.dp) {
+                Icon(COUIIcons.CommunityPencil, editLabel, Modifier.size(21.dp))
             }
         },
     ) { pageScope ->
@@ -162,8 +164,8 @@ internal fun CommunityProfileScreen(
             val current = profile
             if (current != null) {
                 item(key = "public-profile") {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -173,14 +175,14 @@ internal fun CommunityProfileScreen(
                                         text = stringResource(R.string.community_handle, current.author.nickname),
                                         modifier = Modifier.weight(1f, fill = false),
                                         color = COUITheme.colorScheme.labelPrimary,
-                                        style = COUITheme.textStyles.bodyL.copy(fontSize = 25.sp, fontWeight = FontWeight.Bold),
-                                        maxLines = 3, overflow = TextOverflow.Ellipsis,
+                                        style = COUITheme.textStyles.bodyL.copy(fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
+                                        maxLines = 2, overflow = TextOverflow.Ellipsis,
                                     )
                                     CommunityProfileBadge(current.isDev, current.badgeKind, current.badgeKey)
                                 }
                                 current.prefix?.let { ProfilePrefixTag(it) }
                             }
-                            CommunityAuthorAvatar(current.author.avatarKey, Modifier.size(84.dp))
+                            CommunityAuthorAvatar(current.author.avatarKey, Modifier.size(66.dp))
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             ProfileStat(current.followingCount, stringResource(R.string.community_social_following_title),
@@ -214,14 +216,7 @@ internal fun CommunityProfileScreen(
                     }
                 }
                 item(key = "publications-heading") {
-                    if (me) TabRow(
-                        listOf(
-                            TabRowItem(text = stringResource(R.string.community_social_publications), icon = COUIIcons.GridView),
-                            TabRowItem(text = stringResource(R.string.community_filter_favorites), icon = COUIIcons.CommunityStar),
-                        ), selected, { selected = it }, Modifier.fillMaxWidth(),
-                    )
-                    else SocialHeading(R.string.community_social_publications, Modifier.padding(horizontal = 16.dp))
-                    HorizontalDivider()
+                    ProfileTabs(hasFavorites = me, selected = selected, onSelect = { selected = it })
                 }
                 if (selected == 0) {
                     if (publications.isEmpty()) {
@@ -273,7 +268,50 @@ internal fun CommunityProfileScreen(
                     }
                 }
             }
-            if (me) item(key = "edit-space") { Spacer(Modifier.height(72.dp)) }
+            if (me) item(key = "edit-space") { Spacer(Modifier.height(54.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun ProfileTabs(hasFavorites: Boolean, selected: Int, onSelect: (Int) -> Unit) {
+    val labels = listOf(
+        stringResource(R.string.community_social_publications),
+        stringResource(R.string.community_filter_favorites),
+    )
+    if (!hasFavorites) {
+        Icon(COUIIcons.File, labels.first(), Modifier.padding(horizontal = 20.dp, vertical = 6.dp).size(22.dp),
+            tint = COUITheme.colorScheme.labelSecondary)
+        return
+    }
+
+    val padding = 3.dp
+    Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+        SegmentButton(
+            items = labels,
+            selectedIndex = selected,
+            onSelectedIndexChange = onSelect,
+            modifier = Modifier.fillMaxWidth(),
+            responsiveWidthEnabled = false,
+            materialEffect = false,
+            height = 44.dp,
+            padding = padding,
+            colors = SegmentButtonDefaults.segmentButtonColors(
+                selectedTextColor = Color.Transparent,
+                unselectedTextColor = Color.Transparent,
+            ),
+        )
+        // The segment labels remain available to accessibility services. The row supplies their icons.
+        Row(Modifier.matchParentSize().padding(horizontal = padding), verticalAlignment = Alignment.CenterVertically) {
+            listOf(COUIIcons.File, COUIIcons.CommunityBookmark).forEachIndexed { index, icon ->
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Icon(icon, null, Modifier.size(22.dp), tint = if (index == selected) {
+                        COUITheme.colorScheme.labelPrimary
+                    } else {
+                        COUITheme.colorScheme.labelSecondary
+                    })
+                }
+            }
         }
     }
 }
@@ -283,8 +321,9 @@ private fun ProfileStat(value: Long, label: String, modifier: Modifier, onClick:
     val interaction = if (onClick == null) Modifier else Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick)
     Column(modifier.then(interaction).padding(horizontal = 3.dp, vertical = 4.dp)) {
         Text(value.toString(), color = COUITheme.colorScheme.labelPrimary,
-            style = COUITheme.textStyles.bodyL.copy(fontWeight = FontWeight.Bold, fontSize = 20.sp))
-        Text(label, color = COUITheme.colorScheme.labelSecondary, style = COUITheme.textStyles.bodyS)
+            style = COUITheme.textStyles.bodyL.copy(fontWeight = FontWeight.SemiBold, fontSize = 17.sp))
+        Text(label, color = COUITheme.colorScheme.labelSecondary, style = COUITheme.textStyles.bodyS,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -294,21 +333,25 @@ private data class ProfileConfig(
 
 @Composable
 private fun ProfileConfigRow(entries: List<ProfileConfig>, onOpenConfig: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for (entry in entries) {
-            Card(Modifier.weight(1f), insideMargin = PaddingValues(0.dp)) {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable { onOpenConfig(entry.id) }
-                    .padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Icon(if (entry.pinned) COUIIcons.Pin else COUIIcons.File, null, Modifier.size(24.dp),
-                        tint = COUITheme.colorScheme.labelTheme)
-                    Text(entry.title, style = COUITheme.textStyles.bodyL, color = COUITheme.colorScheme.labelPrimary,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Card(Modifier.weight(1f).fillMaxHeight(), insideMargin = PaddingValues(0.dp)) {
+                Column(Modifier.fillMaxSize().heightIn(min = 70.dp).clip(RoundedCornerShape(18.dp))
+                    .clickable { onOpenConfig(entry.id) }.padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(entry.title, modifier = Modifier.weight(1f), style = COUITheme.textStyles.bodyM,
+                            color = COUITheme.colorScheme.labelPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (entry.pinned) Icon(COUIIcons.Pin, null, Modifier.size(15.dp),
+                            tint = COUITheme.colorScheme.labelTheme)
+                    }
                     if (entry.description.isNotBlank()) Text(entry.description,
                         style = COUITheme.textStyles.bodyS, color = COUITheme.colorScheme.labelSecondary,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(rememberSocialDate(entry.createdAt), style = COUITheme.textStyles.bodyS,
-                        color = COUITheme.colorScheme.labelSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.weight(1f))
+                    Text(rememberSocialDate(entry.createdAt, dateOnly = true), style = COUITheme.textStyles.bodyS,
+                        color = COUITheme.colorScheme.labelSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -576,14 +619,15 @@ private fun socialError(error: Exception): Int = when {
 }
 
 @Composable
-internal fun rememberSocialDate(createdAt: String): String {
+internal fun rememberSocialDate(createdAt: String, dateOnly: Boolean = false): String {
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     val locale = configuration.locales[0]
-    return remember(createdAt, locale) {
+    return remember(createdAt, locale, dateOnly) {
         runCatching {
             val date = OffsetDateTime.parse(createdAt).atZoneSameInstant(ZoneId.systemDefault())
-            DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
-                .withLocale(locale).format(date)
+            val pattern = if (dateOnly) DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+            else DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+            pattern.withLocale(locale).format(date)
         }.getOrDefault(createdAt)
     }
 }

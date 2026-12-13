@@ -3,6 +3,7 @@ package com.cosmod.launcherglass.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,9 +37,9 @@ import com.cosmod.launcherglass.community.CommunitySocialApi
 import com.kostubet.cpi.design.CouiPageScaffold
 import com.kostubet.cpi.design.CouiTopBarStyle
 import com.kostubet.cpi.design.PageList
+import com.kostubet.cpi.design.ModuleSearchBar
+import com.kostubet.cpi.design.ModuleToolbarButton
 import com.kostubet.cpi.design.couiPageScroll
-import io.github.suqi8.coui.kmp.basic.Badge
-import io.github.suqi8.coui.kmp.basic.BadgeBox
 import io.github.suqi8.coui.kmp.basic.BasicComponent
 import io.github.suqi8.coui.kmp.basic.Card
 import io.github.suqi8.coui.kmp.basic.CardListGroup
@@ -46,7 +47,6 @@ import io.github.suqi8.coui.kmp.basic.FloatingActionButton
 import io.github.suqi8.coui.kmp.basic.Icon
 import io.github.suqi8.coui.kmp.basic.IconButton
 import io.github.suqi8.coui.kmp.basic.Text
-import io.github.suqi8.coui.kmp.basic.TopAppBarSearchBar
 import io.github.suqi8.coui.kmp.basic.rememberTopAppBarSearchState
 import io.github.suqi8.coui.kmp.basic.topAppBarSearchContent
 import io.github.suqi8.coui.kmp.basic.topAppBarSearchResults
@@ -110,22 +110,19 @@ internal fun CommunityCatalogPage(
         topBarStyle = CouiTopBarStyle.Refreshed, topBarGlowEnabled = false, topBarBlurOnScroll = true,
         topBarSearchState = searchState.takeIf { CommunityAccount.configured },
         topBarBottomContent = {
-            if (CommunityAccount.configured) TopAppBarSearchBar(
+            if (CommunityAccount.configured) ModuleSearchBar(
                 query = query, onQueryChange = { query = it.take(80) }, expanded = searching,
-                onExpandedChange = ::setSearch, cancelText = stringResource(android.R.string.cancel),
-                label = stringResource(R.string.community_search),
+                onExpandedChange = ::setSearch, searchState = searchState,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
             )
         },
         actions = {
             if (!searching && CommunityAccount.configured) {
-                IconButton(onClick = onInbox) {
-                    BadgeBox(badge = { Badge(count = unread, visible = unread > 0) }) {
-                        Icon(COUIIcons.CommunityBell, stringResource(R.string.community_social_notifications),
-                            Modifier.size(22.dp))
-                    }
-                }
-                IconButton(onClick = onAccount) {
-                    Icon(COUIIcons.Contacts, stringResource(R.string.community_account), Modifier.size(22.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ModuleToolbarButton(COUIIcons.CommunityBell, stringResource(R.string.community_social_notifications),
+                        badgeCount = unread, onClick = onInbox)
+                    ModuleToolbarButton(COUIIcons.Contacts, stringResource(R.string.community_account),
+                        onClick = onAccount)
                 }
             }
         },
@@ -136,7 +133,7 @@ internal fun CommunityCatalogPage(
             onAccount = onAccount,
             pagePadding = chrome.contentPadding,
             modifier = Modifier.fillMaxSize().then(
-                if (searching) Modifier.topAppBarSearchResults(searchState)
+                if (searching) Modifier.topAppBarSearchResults(searchState).imePadding()
                 else Modifier.topAppBarSearchContent(searchState),
             ),
             externalQuery = query, selectedFilter = filter, onFilterSelected = onFilterSelected,

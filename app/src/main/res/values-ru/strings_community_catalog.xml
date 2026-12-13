@@ -7,10 +7,8 @@
     <string name="community_avatar_change">Сменить аватарку</string>
     <string name="community_avatar_remove">Удалить аватарку</string>
     <string name="community_avatar_public">Эту аватарку увидят все в каталоге, в вашем профиле и рядом с вашими комментариями.</string>
-    <string name="community_avatar_remove_hint">Аватарка исчезнет из каталога. Публикации и комментарии сохранятся.</string>
     <string name="community_avatar_unavailable">Для аватарок требуется обновление сервера каталога.</string>
     <string name="community_avatar_name_first">Сначала задайте публичное имя.</string>
-    <string name="community_avatar_saved">Аватарка обновлена</string>
     <string name="community_sign_out_hint">Чтобы публиковать, комментировать и смотреть уведомления, нужно будет войти снова.</string>
     <string name="community_backend_update">Для этой функции требуется обновление сервера каталога.</string>
     <string name="community_affected">Что изменится</string>
@@ -41,4 +39,10 @@
     <string name="community_preview_live">Живые оповещения</string>
     <string name="community_preview_volume">Панель громкости</string>
     <string name="community_publication_by_date">\@%1$s · %2$s</string>
+    <string name="community_profile_save">Сохранить профиль</string>
+    <string name="community_profile_saved">Профиль сохранён</string>
+    <string name="community_avatar_pending">Аватар выбран</string>
+    <string name="community_avatar_pending_removal">Удалится после сохранения</string>
+    <string name="community_avatar_reset">Отменить изменение аватара</string>
+    <string name="community_comment_input">Добавить комментарий…</string>
 </resources>

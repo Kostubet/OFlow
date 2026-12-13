@@ -246,7 +246,7 @@ fun CouiPageTopBar(
     }
     val navigationIcon: @Composable () -> Unit = {
         if (onBack != null) {
-            ModuleToolbarButton(COUIIcons.Back, backLabel, onBack)
+            ModuleToolbarButton(COUIIcons.Back, backLabel, onClick = onBack)
         }
     }
     if (style == CouiTopBarStyle.Small || (wide && style == CouiTopBarStyle.Large)) {

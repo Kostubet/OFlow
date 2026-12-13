@@ -16,7 +16,6 @@
     <string name="community_github_failed">Could not sign in with GitHub. Try again.</string>
     <string name="community_name">Public nickname</string>
     <string name="community_name_hint">3–24 characters. Use Latin letters, digits or underscore.</string>
-    <string name="community_save_name">Save nickname</string>
     <string name="community_saved">Nickname saved</string>
     <string name="community_sign_out">Sign out</string>
     <string name="community_sign_in_required">Sign in and choose a nickname to publish.</string>
