@@ -1,19 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M28,55C28,40 39,29 54,29C64,29 72,34 76,42L67,48C65,43 60,39 54,39C45,39 39,46 39,55C39,60 41,64 45,67L38,75C32,70 28,63 28,55Z">
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillType="evenOdd"
+        android:pathData="M53.8,28.6 C68.6,27.7 79.6,37.5 79.6,51.9 C79.6,66.4 69.2,78.4 54.4,79.7 C39.9,81 28.4,71.5 28.4,57.4 C28.4,42.5 39.3,29.5 53.8,28.6 Z M55.4,39.7 C47.5,40.5 40.4,47.5 39.7,56.2 C39,64.7 44.6,69.9 52.3,69.1 C60.3,68.3 67.5,61 68.3,52.4 C69.1,43.9 63.6,38.9 55.4,39.7 Z">
         <aapt:attr name="android:fillColor">
-            <gradient android:startX="40" android:startY="31" android:endX="72" android:endY="76"
-                android:startColor="#FFF2DE" android:endColor="#FF91AE" />
+            <gradient android:startX="44" android:startY="31" android:endX="68" android:endY="77">
+                <item android:offset="0" android:color="@color/oflow_icon_ribbon_light" />
+                <item android:offset="0.47" android:color="@color/oflow_icon_ribbon_mid" />
+                <item android:offset="1" android:color="@color/oflow_icon_ribbon_deep" />
+            </gradient>
         </aapt:attr>
     </path>
-    <path android:pathData="M36,70C44,71 50,64 55,58C62,49 69,46 80,47L80,55C72,54 67,59 62,65C55,74 47,79 36,79Z">
+    <path android:pathData="M39.7,56.2 C39,64.7 44.6,69.9 52.3,69.1 C60.3,68.3 67.5,61 68.3,52.4 C68.2,62.2 62.8,71.9 53.1,74 C44.6,76.8 36.2,72.1 36.3,64.1 C36.4,60.9 37.4,58 39.7,56.2 Z">
         <aapt:attr name="android:fillColor">
-            <gradient android:startX="37" android:startY="74" android:endX="80" android:endY="46"
-                android:startColor="#FFA2C6" android:centerColor="#FFE7E0" android:endColor="#FFF7D6" />
+            <gradient android:startX="46" android:startY="55" android:endX="51" android:endY="77">
+                <item android:offset="0" android:color="@color/oflow_icon_fold_edge" />
+                <item android:offset="0.59" android:color="@color/oflow_icon_fold_shadow" />
+                <item android:offset="1" android:color="@color/oflow_icon_fold_edge" />
+            </gradient>
         </aapt:attr>
     </path>
-    <path android:fillColor="#FF92B9" android:pathData="M54,81C61,79 66,75 70,70C74,65 77,63 81,62L81,69C77,76 66,82 54,81Z" />
 </vector>

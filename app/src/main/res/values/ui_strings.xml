@@ -340,7 +340,7 @@
     <string name="ui_dock_rounding">Dock rounding</string>
     <string name="ui_genie_droplet">Droplet corners</string>
     <string name="ui_genie_trajectory">iOS window trajectory</string>
-    <string name="ui_genie_trajectory_hint">The window shrinks near the centre, then follows a curved path to its icon. Follows the native animation speed.</string>
+    <string name="ui_genie_trajectory_hint">The window moves to the centre before opening and follows the same path in reverse when closing.</string>
     <string name="ui_genie_open_speed">Opening speed</string>
     <string name="ui_genie_close_speed">Closing speed</string>
     <string name="ui_tilt_effect">Genie effect</string>
@@ -519,6 +519,8 @@
     <string name="ui_feature_tab_style">Style</string>
     <string name="ui_ios_deformation_strength">Deformation strength</string>
     <string name="ui_ios_tilt_strength">Tilt strength</string>
+    <string name="ui_ios_tilt_speed">Tilt speed</string>
+    <string name="ui_ios_deformation_speed">Deformation speed</string>
     <string name="ui_folder_icons_blur">Glass on folder icons</string>
     <string name="ui_folder_centered">Centered folder animation</string>
     <string name="ui_folder_centered_hint">Expand the folder from its icon to the center and fold it back on close.</string>

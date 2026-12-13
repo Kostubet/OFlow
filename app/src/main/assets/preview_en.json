@@ -2232,12 +2232,6 @@
         "caption": "",
         "items": [
           {
-            "id": "banners-test-notification",
-            "kind": "button",
-            "label": "Test notification",
-            "supporting": "Send a test notification banner"
-          },
-          {
             "id": "banners-test-channel",
             "kind": "button",
             "label": "Notification channel settings",
@@ -4652,11 +4646,6 @@
             "label": "Effect strength",
             "value": 55,
             "end": "55%"
-          },
-          {
-            "id": "sidebar-2-3",
-            "kind": "arrowRow",
-            "label": "Restart Smart Sidebar"
           }
         ]
       },
@@ -4828,12 +4817,6 @@
             "checked": true
           },
           {
-            "id": "motion-2-2",
-            "kind": "switchRow",
-            "label": "Blur desktop during app transitions",
-            "checked": true
-          },
-          {
             "id": "motion-2-1",
             "kind": "switchRow",
             "label": "Genie effect",
@@ -4883,6 +4866,7 @@
             "id": "motion-ui_genie_trajectory",
             "kind": "switchRow",
             "label": "iOS window trajectory",
+            "supporting": "The window moves from its icon to the centre before opening. It follows the same path in reverse when closing.",
             "checked": true
           },
           {
@@ -4914,6 +4898,13 @@
             "end": "100%"
           },
           {
+            "id": "motion-ui_ios_deformation_speed",
+            "kind": "sliderRow",
+            "label": "Deformation speed",
+            "value": 33,
+            "end": "100%"
+          },
+          {
             "id": "motion-ui_ios_deformation_strength",
             "kind": "sliderRow",
             "label": "Deformation strength",
@@ -4921,11 +4912,18 @@
             "end": "200%"
           },
           {
+            "id": "motion-ui_ios_tilt_speed",
+            "kind": "sliderRow",
+            "label": "Tilt speed",
+            "value": 33,
+            "end": "100%"
+          },
+          {
             "id": "motion-ui_ios_tilt_strength",
             "kind": "sliderRow",
             "label": "Tilt strength",
-            "value": 11,
-            "end": "11%"
+            "value": 40,
+            "end": "100%"
           },
           {
             "id": "motion-ui_ba31k_droplet_strength",

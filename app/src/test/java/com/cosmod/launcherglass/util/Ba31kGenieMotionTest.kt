@@ -141,13 +141,43 @@ class Ba31kGenieMotionTest {
             keys.migrateClassic(old+(keys.CLOSE to true)))
     }
 
-    @Test fun blurAndDropletFadeAtBothEnds() {
+    @Test fun dropletFadesAtBothEnds() {
         for (opening in listOf(false, true)) {
-            assertEquals(0.0, Ba31kGenieMotion.backdrop(0.0, opening), 0.0)
-            assertEquals(1.0, Ba31kGenieMotion.backdrop(.5, opening), 0.0)
-            assertEquals(0.0, Ba31kGenieMotion.backdrop(1.0, opening), 0.0)
             assertEquals(0f, Ba31kGenieMotion.droplet(0.0, opening, 1.0), 0f)
             assertEquals(0f, Ba31kGenieMotion.droplet(1.0, opening, 1.0), 0f)
+        }
+    }
+
+    @Test fun closingProgressDoesNotLoseTheSubThirdScreenWindowFrames() {
+        val anchor = Ba31kGenieMotion.iconHeightRatio(132f, 2400)
+        val motion = Ba31kGenieMotion()
+        fun frame(windowRatio: Float, time: Long): AppWindowDeformation? = motion.sample(
+            Ba31kGenieMotion.openFraction(windowRatio, anchor).toDouble(), .72, .12, -.8,
+            1.0, .336, .88, 1.0, false, time, tilt = 1.0)
+        assertNull(frame(1f, 1L))
+        val above = checkNotNull(frame(.302f, 26_000_001L))
+        val below = checkNotNull(frame(.298f, 34_000_001L))
+        assertTrue(abs(below.topWidth - below.bottomWidth) > .05f)
+        assertEquals(above.topWidth, below.topWidth, .02f)
+        assertNull(frame(anchor, 90_000_001L))
+    }
+
+    @Test fun tiltAndDeformationSpeedsMoveOnlyTheirOwnSpring() {
+        for (opening in listOf(false, true)) {
+            fun frame(strength: Double, tilt: Double, tiltSpeed: Double, deformationSpeed: Double): AppWindowDeformation {
+                val motion = Ba31kGenieMotion()
+                fun sample(progress: Double, time: Long) = motion.sample(progress, .72, .12, -.8,
+                    strength, .24, .88, 1.0, opening, time, tilt = tilt,
+                    tiltSpeed = tiltSpeed, deformationSpeed = deformationSpeed)
+                sample(if (opening) 0.0 else 1.0, 1L)
+                return checkNotNull(sample(.36, 17_000_001L))
+            }
+            val tilt = frame(0.0, 1.0, 1.0, 1.0)
+            val genie = frame(1.0, 0.0, 1.0, 1.0)
+            assertEquals(tilt, frame(0.0, 1.0, 1.0, 2.0))
+            assertEquals(genie, frame(1.0, 0.0, 2.0, 1.0))
+            assertTrue(abs(tilt.topWidth - frame(0.0, 1.0, 2.0, 1.0).topWidth) > .001f)
+            assertTrue(abs(genie.topWidth - frame(1.0, 0.0, 1.0, 2.0).topWidth) > .001f)
         }
     }
 }

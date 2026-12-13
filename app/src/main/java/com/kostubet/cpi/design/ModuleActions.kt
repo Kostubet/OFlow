@@ -206,74 +206,34 @@ internal class ModuleActions(
     @Volatile private var disposed = false
     @Volatile private var busy = false
 
-    fun dialogForRestart(label: String): DialogModel = when (label) {
-        "Перезапустить лаунчер", "Restart launcher" -> DialogModel(
-            title = activity.getString(R.string.ui_restart_launcher),
-            summary = activity.getString(R.string.ui_restart_launcher_confirm),
-            kind = ConfirmKind.RESTART_LAUNCHER,
-            positiveLabel = activity.getString(R.string.ui_restart_systemui_action),
-        )
-        "Перезапустить SystemUI", "Restart SystemUI" -> DialogModel(
-            title = activity.getString(R.string.ui_restart_systemui),
-            summary = activity.getString(R.string.ui_restart_systemui_confirm),
-            kind = ConfirmKind.RESTART_SYSTEM_UI,
-            positiveLabel = activity.getString(R.string.ui_restart_systemui_action),
-        )
-        "Перезапустить камеру", "Restart camera" -> cameraRestartDialog()
-        else -> DialogModel(
-            title = activity.getString(R.string.ui_soft_restart),
-            summary = activity.getString(R.string.ui_soft_restart_confirm),
-            kind = ConfirmKind.SOFT_REBOOT,
+    fun restartDialog(kind: ConfirmKind): DialogModel {
+        val (title, confirmation) = when (kind) {
+            ConfirmKind.RESTART_LAUNCHER -> R.string.ui_restart_launcher to R.string.ui_restart_launcher_confirm
+            ConfirmKind.RESTART_SYSTEM_UI -> R.string.ui_restart_systemui to R.string.ui_restart_systemui_confirm
+            ConfirmKind.RESTART_CAMERA -> R.string.ui_restart_camera to R.string.ui_restart_camera_confirm
+            ConfirmKind.RESTART_SIDEBAR -> R.string.soft_glass_sidebar_restart to R.string.soft_glass_sidebar_restart_confirm
+            ConfirmKind.SOFT_REBOOT -> R.string.ui_soft_restart to R.string.ui_soft_restart_confirm
+            else -> error("Expected a restart action")
+        }
+        return DialogModel(
+            title = activity.getString(title),
+            summary = activity.getString(confirmation),
+            kind = kind,
             positiveLabel = activity.getString(R.string.ui_restart_systemui_action),
         )
     }
 
-    fun cameraRestartDialog() = DialogModel(
-        title = activity.getString(R.string.ui_restart_camera),
-        summary = activity.getString(R.string.ui_restart_camera_confirm),
-        kind = ConfirmKind.RESTART_CAMERA,
-        positiveLabel = activity.getString(R.string.ui_restart_systemui_action),
-    )
+    fun sendTestBanner() = onRequestTestBannerNotification()
 
     fun handleRowAction(row: Setting, showDialog: (DialogModel) -> Unit) {
         when (row.id) {
-            "restarts-ui_restart_launcher" -> showDialog(
-                DialogModel(
-                    title = activity.getString(R.string.ui_restart_launcher),
-                    summary = activity.getString(R.string.ui_restart_launcher_confirm),
-                    kind = ConfirmKind.RESTART_LAUNCHER,
-                    positiveLabel = activity.getString(R.string.ui_restart_systemui_action),
-                ),
-            )
+            "restarts-ui_restart_launcher" -> showDialog(restartDialog(ConfirmKind.RESTART_LAUNCHER))
             "restarts-ui_restart_systemui",
             "flex-grid-flexible_grid_apply",
-            -> showDialog(
-                DialogModel(
-                    title = activity.getString(R.string.ui_restart_systemui),
-                    summary = activity.getString(R.string.ui_restart_systemui_confirm),
-                    kind = ConfirmKind.RESTART_SYSTEM_UI,
-                    positiveLabel = activity.getString(R.string.ui_restart_systemui_action),
-                ),
-            )
-            "restarts-soft_glass_sidebar_restart",
-            "sidebar-2-3",
-            -> showDialog(
-                DialogModel(
-                    title = activity.getString(R.string.soft_glass_sidebar_restart),
-                    summary = activity.getString(R.string.soft_glass_sidebar_restart_confirm),
-                    kind = ConfirmKind.RESTART_SIDEBAR,
-                    positiveLabel = activity.getString(R.string.ui_restart_systemui_action),
-                ),
-            )
-            "restarts-camera" -> showDialog(cameraRestartDialog())
-            "restarts-ui_soft_restart" -> showDialog(
-                DialogModel(
-                    title = activity.getString(R.string.ui_soft_restart),
-                    summary = activity.getString(R.string.ui_soft_restart_confirm),
-                    kind = ConfirmKind.SOFT_REBOOT,
-                    positiveLabel = activity.getString(R.string.ui_restart_systemui_action),
-                ),
-            )
+            -> showDialog(restartDialog(ConfirmKind.RESTART_SYSTEM_UI))
+            "restarts-soft_glass_sidebar_restart" -> showDialog(restartDialog(ConfirmKind.RESTART_SIDEBAR))
+            "restarts-camera" -> showDialog(restartDialog(ConfirmKind.RESTART_CAMERA))
+            "restarts-ui_soft_restart" -> showDialog(restartDialog(ConfirmKind.SOFT_REBOOT))
             "flex-grid-flexible_grid_reset" -> showDialog(
                 DialogModel(
                     title = activity.getString(R.string.flexible_grid_reset),
@@ -314,7 +274,6 @@ internal class ModuleActions(
                     positiveLabel = if (settings.isEn) "Reset" else "Сбросить",
                 ),
             )
-            "banners-test-notification" -> onRequestTestBannerNotification()
             "banners-test-channel" -> {
                 runCatching { BannerTestNotification.openSettings(activity) }
                     .onFailure { toast(if (settings.isEn) "Unable to open channel settings" else "Не удалось открыть настройки канала") }
@@ -594,27 +553,9 @@ internal class ModuleActions(
     }
 
     private fun resetMotion() {
+        settings.flushPendingCommits()
         prefs.edit().apply {
-            listOf(
-                Ba31kAnimationSettings.ENABLED,
-                Ba31kAnimationSettings.APP_BLUR,
-                Ba31kAnimationSettings.GENIE,
-                Ba31kAnimationSettings.CLOSE,
-                Ba31kAnimationSettings.OPEN,
-                Ba31kAnimationSettings.DROPLET,
-                Ba31kAnimationSettings.TRAJECTORY,
-                Ba31kAnimationSettings.STIFFNESS,
-                Ba31kAnimationSettings.DAMPING,
-                Ba31kAnimationSettings.DURATION,
-                Ba31kAnimationSettings.INITIAL_VELOCITY,
-                Ba31kAnimationSettings.SPEED,
-                Ba31kAnimationSettings.BOUNCE,
-                Ba31kAnimationSettings.GENIE_STRENGTH,
-                Ba31kAnimationSettings.TILT,
-                Ba31kAnimationSettings.DROPLET_STRENGTH,
-                Ba31kAnimationSettings.CLOSE_SPEED,
-                Ba31kAnimationSettings.OPEN_SPEED,
-            ).forEach(::remove)
+            (Ba31kAnimationSettings.booleans.keys + Ba31kAnimationSettings.integers.keys).forEach(::remove)
         }.apply()
         notifyHooks()
         settings.reloadFromPrefs()

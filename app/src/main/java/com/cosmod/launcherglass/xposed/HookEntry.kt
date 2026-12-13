@@ -200,7 +200,6 @@ class HookEntry : IXposedHookLoadPackage {
                                 if (!param.hasThrowable()) {
                                     (param.thisObject as? Activity)?.let { launcher ->
                                         PrefsHelper.retryOnResume(launcher.applicationContext)
-                                        Ba31kAppTransitions.launcherResumed(launcher.classLoader)
                                     }
                                 }
                             }

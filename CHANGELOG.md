@@ -4,6 +4,13 @@
 
 ## Русский
 
+### Сборка 524
+
+- Исправлена проверка поворота экрана в iOS-переходах. На лаунчере 17.5.5 она могла пропускать деформацию при закрытии и вызывать рывок при открытии. Размытие осталось под управлением ColorOS.
+- Траектория проводит окно от иконки к центру перед основным раскрытием и возвращает его по тому же пути. Скорость наклона и скорость деформации регулируются отдельно.
+- На страницах настроек добавлен перезапуск, а тестовое уведомление отправляется плавающей кнопкой на всех вкладках баннеров.
+- Обновлена адаптивная иконка OFlow. Добавлена отдельная тёмная палитра.
+
 ### Сборка 523
 
 - Скругление теперь меняет внешний контур стекла живых оповещений. Углы баннеров сохраняют радиус при раскрытии.
@@ -609,6 +616,13 @@
 - Основная конфигурация разработки — **OnePlus 13, ColorOS 17**. Набор системных эффектов зависит от версии System UI и лаунчера. Стекло обеих шторок рассчитано на ColorOS 17. Для его работы включите **System UI** в области LSPosed, а для стекла иконок выберите **Flux** в ColorOS. [Инструкция по установке](https://github.com/Kostubet/CPI-Kostubet-Edition/blob/main/INSTALL.md#русский)
 
 ## English
+
+### Build 524
+
+- Corrected rotation detection for iOS transitions. On launcher 17.5.5 the old check could skip the closing deformation or make the opening animation jump. ColorOS handles transition blur.
+- The window moves from its icon to the centre before opening and follows the same path in reverse when closing. Tilt and deformation speeds can be adjusted independently.
+- Settings pages have a restart button. A floating button sends a test notification from any banner settings tab.
+- Updated the OFlow adaptive icon and added a dark palette.
 
 ### Build 523
 

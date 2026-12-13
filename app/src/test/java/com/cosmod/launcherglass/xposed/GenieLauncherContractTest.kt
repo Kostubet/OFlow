@@ -4,6 +4,8 @@ import android.graphics.Matrix
 import android.graphics.RectF
 import android.view.SurfaceControl
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GenieLauncherContractTest {
@@ -19,8 +21,15 @@ class GenieLauncherContractTest {
     @Suppress("UNUSED_PARAMETER")
     class RemappedHelper {
         class Params
+        class RotationParams(private val rotation: Boolean) {
+            fun b(): Boolean = rotation
+        }
         class Target
         class Record
+
+        companion object {
+            @JvmStatic fun aspectRatioCheck(params: Params): Boolean = true
+        }
 
         fun renamed(params: Params, targets: Array<Target>, mode: Int, transaction: RenamedTransaction,
                     record: Record, app: RectF, rotate: Boolean, icon: RectF, target: Target) {}
@@ -85,5 +94,20 @@ class GenieLauncherContractTest {
     @Test(expected = IllegalStateException::class)
     fun rejectsAnUnrelatedTransactionInsteadOfHookingArbitraryMethods() {
         GenieLauncherContract.surface(String::class.java)
+    }
+
+    @Test
+    fun namedRotationUsesTheNativeFlag() {
+        val window = GenieLauncherContract.window(RemappedHelper::class.java)
+            .copy(params = RemappedHelper.RotationParams::class.java)
+        val rotating = GenieLauncherContract.rotation(window)
+        assertFalse(rotating(RemappedHelper.RotationParams(false)))
+        assertTrue(rotating(RemappedHelper.RotationParams(true)))
+    }
+
+    @Test(expected = NoSuchMethodException::class)
+    fun unrelatedStaticBooleanDoesNotReplaceTheRotationAccessor() {
+        val window = GenieLauncherContract.window(RemappedHelper::class.java)
+        GenieLauncherContract.rotation(window)
     }
 }

@@ -100,7 +100,7 @@ internal fun FeatureCatalogContent(
     if (isFeatures && settings.featureStyle != FeatureStyle.List) {
         FeatureCatalogList(chrome, padding, catalog.featureGroups, settings, modifier, open)
     } else {
-        PageList(chrome, padding, listState, modifier, fallback)
+        PageList(chrome, padding, listState, modifier, content = fallback)
     }
 }
 

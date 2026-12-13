@@ -146,7 +146,7 @@ internal object Ba31kColorOs16 {
                     val config = Ba31kAppTransitions.config
                     if (p.hasThrowable() || config == null && warped.isEmpty()) return
                     runCatching {
-                        val settings = config.takeIf { !nativeProjection || it?.backdrop == true || (it?.droplet ?: 0.0) > 0.0 }
+                        val settings = config.takeIf { !nativeProjection || (it?.droplet ?: 0.0) > 0.0 }
                         if (nativeProjection && settings == null) return
                         val owner = p.args[1]
                         val input = p.args[3]
@@ -177,7 +177,6 @@ internal object Ba31kColorOs16 {
                         }
                         if (!ready || settings == null) return
                         val fraction = openFraction(scale)
-                        if (settings.backdrop) Ba31kTransitionBackdrop.publish(fraction, opening, System.nanoTime())
                         val amount = Ba31kGenieMotion.droplet(fraction, opening, settings.droplet)
                         if (amount <= 0f) return
                         val native = (radiusValue.invoke(input) as Number).toFloat()

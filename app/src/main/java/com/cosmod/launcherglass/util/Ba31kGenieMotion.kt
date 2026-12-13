@@ -15,6 +15,7 @@ import kotlin.math.sqrt
 internal class Ba31kGenieMotion {
     private val bounds = Spring()
     private val rows = Array(3) { Spring() }
+    private val tiltSpring = Spring()
     private var lastTime = Long.MIN_VALUE
     private var nominalDirection = 0.0
     private var destination = 0.0
@@ -23,7 +24,8 @@ internal class Ba31kGenieMotion {
     @Synchronized
     fun sample(openFraction: Double, iconLeft: Double, iconWidth: Double, iconRow: Double,
         strength: Double, response: Double, damping: Double, initialVelocity: Double,
-        opening: Boolean, now: Long, tilt: Double = 0.0, stiffness: Double = 1.0): AppWindowDeformation? {
+        opening: Boolean, now: Long, tilt: Double = 0.0, stiffness: Double = 1.0,
+        tiltSpeed: Double = 1.0, deformationSpeed: Double = 1.0): AppWindowDeformation? {
         if (!openFraction.isFinite() || !iconLeft.isFinite() || !iconWidth.isFinite() ||
             !iconRow.isFinite() || !strength.isFinite() || !tilt.isFinite() || (strength <= 0 && tilt <= 0)) return null
         val minimized = 1 - openFraction.coerceIn(0.0, 1.0)
@@ -47,7 +49,9 @@ internal class Ba31kGenieMotion {
         }
         // The crop determines elapsed animation time. The user controls shape the
         // row springs without changing the reference used to read that time.
-        val rowResponse = response / sqrt(stiffness)
+        val springResponse = response / sqrt(stiffness)
+        val rowResponse = springResponse / deformationSpeed
+        val tiltResponse = springResponse / tiltSpeed
         if (fresh) {
             val start = if (abs(minimized - destination) < .002) destination else 1 - destination
             bounds.reset(start)
@@ -55,22 +59,24 @@ internal class Ba31kGenieMotion {
                 spring.reset(start)
                 spring.velocity = (destination - start) * (initialVelocity - 1) / rowResponse
             }
+            tiltSpring.reset(start)
+            tiltSpring.velocity = (destination - start) * (initialVelocity - 1) / tiltResponse
         }
 
         val dt = if (fresh) 1.0 / 120 else elapsed.coerceAtMost(.05)
         val direction = if (destination == 0.0) -1.0 else 1.0
         val cropTrails = (minimized - bounds.position) * direction < -.018 &&
             bounds.velocity * direction >= -.001 && abs(minimized - destination) >= .001
-        val step = followCrop(minimized, direction, response, dt, fresh)
+        val step = followCrop(minimized, direction, response, dt)
         bounds.advance(destination, response, REFERENCE_DAMPING, step)
         if (cropTrails) bounds.position = minimized
         val y = iconRow.coerceIn(-1.0, 1.0)
         val bias = if (y < 0) .75 * y else y
-        rows.forEachIndexed { index, spring ->
-            val row = index * .5
-            val weight = if (bias >= 0) sqrt(row) else 1 - sqrt(1 - row)
-            val ratio = 1 + .5 * direction * bias * (1 - 2 * weight)
-            spring.advance(destination, rowResponse * ratio, damping, step)
+        if (strength > 0) rows.forEachIndexed { index, spring ->
+            spring.advance(destination, rowResponse * rowRatio(index * .5, direction, bias), damping, step)
+        }
+        if (tilt > 0) {
+            tiltSpring.advance(destination, tiltResponse * rowRatio(.5, direction, bias), damping, step)
         }
 
         val openFractionNow = 1 - minimized
@@ -78,7 +84,7 @@ internal class Ba31kGenieMotion {
         if (handoff == 0.0) return null
         val gain = strength * (1.10 - .46 * ease((openFractionNow - .34) / .55)) * handoff
         val center = rows[1].position
-        val tiltPhase = (minimized + .35 * (center - minimized)).coerceIn(0.0, 1.0)
+        val tiltPhase = (minimized + .35 * (tiltSpring.position - minimized)).coerceIn(0.0, 1.0)
         val tiltEnvelope = tilt * handoff * (4 * tiltPhase * (1 - tiltPhase))
         val iconCenter = (2 * iconLeft + iconWidth - 1).coerceIn(-1.0, 1.0)
         val horizontalTilt = -iconCenter * y * .080 * tiltEnvelope
@@ -102,13 +108,19 @@ internal class Ba31kGenieMotion {
             (.5 + topShift).toFloat(), (.5 + bottomShift).toFloat())
     }
 
-    private fun followCrop(measured: Double, direction: Double, response: Double,
-        dt: Double, fresh: Boolean): Double {
+    private fun rowRatio(row: Double, direction: Double, bias: Double): Double {
+        val weight = if (bias >= 0) sqrt(row) else 1 - sqrt(1 - row)
+        return 1 + .5 * direction * bias * (1 - 2 * weight)
+    }
+
+    private fun followCrop(measured: Double, direction: Double, response: Double, dt: Double): Double {
         if (abs(measured - destination) < .001 || bounds.velocity * direction < -.001) return dt
         val distance = (measured - bounds.position) * direction
         if (distance <= 0) return if (distance > -.018) 0.0 else dt
         var low = 0.0
-        var high = if (fresh) 3 * response else maxOf(.10, 4 * dt)
+        // The OEM can skip several crop sizes on a late frame. Solve over one
+        // response so the shape stays synchronized with the size we will draw.
+        var high = maxOf(response, .10, 4 * dt)
         if ((bounds.evaluate(destination, response, REFERENCE_DAMPING, high) - measured) * direction < 0) return dt
         repeat(14) {
             val at = (low + high) * .5
@@ -121,6 +133,12 @@ internal class Ba31kGenieMotion {
     companion object {
         private const val REFERENCE_DAMPING = .88
 
+        fun iconHeightRatio(iconHeight: Float?, screenHeight: Int): Float =
+            iconHeight?.let { it / screenHeight }?.takeIf { it in .015f.. .30f } ?: .065f
+
+        fun openFraction(windowRatio: Float, iconRatio: Float): Float =
+            ((windowRatio - iconRatio) / (1f - iconRatio)).coerceIn(0f, 1f)
+
         fun ease(value: Double): Double {
             val t = value.coerceIn(0.0, 1.0)
             return t * t * (3 - 2 * t)
@@ -132,12 +150,6 @@ internal class Ba31kGenieMotion {
             return (strength * ease(phase / .06) * (1 - ease((phase - hold) / .40))).toFloat()
         }
 
-        fun backdrop(openFraction: Double, opening: Boolean): Double {
-            val progress = if (opening) openFraction else 1 - openFraction
-            val appear = if (opening) .16 else .22
-            val disappear = if (opening) .10 else .20
-            return ease(progress / appear) * ease((1 - progress) / disappear)
-        }
     }
 
     internal class Spring(var position: Double = 0.0, var velocity: Double = 0.0) {

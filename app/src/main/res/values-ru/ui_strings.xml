@@ -340,7 +340,7 @@
     <string name="ui_dock_rounding">Скругление дока</string>
     <string name="ui_genie_droplet">Скругление «каплей»</string>
     <string name="ui_genie_trajectory">Траектория окна iOS</string>
-    <string name="ui_genie_trajectory_hint">Окно сжимается ближе к центру, затем по дуге приближается к иконке. Скорость связана со штатной анимацией.</string>
+    <string name="ui_genie_trajectory_hint">Окно сначала летит к центру и затем раскрывается. При закрытии оно проходит тот же путь в обратном порядке.</string>
     <string name="ui_genie_open_speed">Скорость открытия</string>
     <string name="ui_genie_close_speed">Скорость закрытия</string>
     <string name="ui_tilt_effect">Эффект «джина»</string>
@@ -521,6 +521,8 @@
     <string name="ui_feature_tab_style">Стиль</string>
     <string name="ui_ios_deformation_strength">Сила деформации</string>
     <string name="ui_ios_tilt_strength">Сила наклона</string>
+    <string name="ui_ios_tilt_speed">Скорость наклона</string>
+    <string name="ui_ios_deformation_speed">Скорость деформации</string>
     <string name="ui_folder_icons_blur">Стекло иконок внутри папок</string>
     <string name="ui_haptic_studio">Haptic Studio</string>
     <string name="ui_haptic_studio_keywords">вибрация тактильный отклик паттерн рингтон</string>

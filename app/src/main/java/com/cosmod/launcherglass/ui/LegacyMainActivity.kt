@@ -4201,11 +4201,12 @@ class LegacyMainActivity : AppCompatActivity() {
         group(R.string.ui_ba31k_effects) {
             toggle(R.string.ui_ba31k_genie,settings.GENIE,appMotion)
             amount(R.string.ui_ios_deformation_strength,settings.GENIE_STRENGTH){appMotion() && bool(settings.GENIE)}
+            amount(R.string.ui_ios_deformation_speed,settings.DEFORMATION_SPEED){appMotion() && bool(settings.GENIE)}
             amount(R.string.ui_ios_tilt_strength,settings.TILT,appMotion)
+            amount(R.string.ui_ios_tilt_speed,settings.TILT_SPEED,appMotion)
             toggle(R.string.ui_genie_trajectory,settings.TRAJECTORY,appMotion)
             toggle(R.string.ui_genie_droplet,settings.DROPLET,appMotion)
             amount(R.string.ui_ba31k_droplet_strength,settings.DROPLET_STRENGTH){appMotion() && bool(settings.DROPLET)}
-            toggle(R.string.ui_ba31k_app_blur,settings.APP_BLUR,appMotion)
             amount(R.string.ui_ba31k_speed,settings.SPEED)
         }
         group(R.string.ui_ba31k_spring) {

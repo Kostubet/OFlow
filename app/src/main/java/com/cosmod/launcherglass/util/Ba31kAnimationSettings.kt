@@ -9,6 +9,8 @@ internal object Ba31kAnimationSettings {
     const val OPEN_SPEED = "ba31k_open_speed"
     const val CLOSE_SPEED = "ba31k_close_speed"
     const val TILT = "ba31k_tilt_strength"
+    const val TILT_SPEED = "ba31k_tilt_speed"
+    const val DEFORMATION_SPEED = "ba31k_deformation_speed"
     const val TRAJECTORY = "app_genie_trajectory"
     const val GENIE_STRENGTH = "ba31k_genie_strength"
     const val DROPLET_STRENGTH = "ba31k_droplet_strength"
@@ -18,6 +20,7 @@ internal object Ba31kAnimationSettings {
     const val DAMPING = "ba31k_damping"
     const val INITIAL_VELOCITY = "ba31k_initial_velocity"
     const val DURATION = "ba31k_duration"
+    // Kept in the import/export schema. The launcher owns transition blur.
     const val APP_BLUR = "ba31k_app_blur"
 
     val booleans = mapOf(
@@ -26,6 +29,7 @@ internal object Ba31kAnimationSettings {
     )
     val integers = mapOf(
         OPEN_SPEED to 100, CLOSE_SPEED to 100, GENIE_STRENGTH to 100, TILT to 100,
+        TILT_SPEED to 100, DEFORMATION_SPEED to 100,
         DROPLET_STRENGTH to 100, BOUNCE to 100, SPEED to 100,
         STIFFNESS to 100, DAMPING to 88, INITIAL_VELOCITY to 100, DURATION to 100,
     )
@@ -48,7 +52,7 @@ internal object Ba31kAnimationSettings {
     }
 
     fun minimum(key: String) = when (key) {
-        OPEN_SPEED, CLOSE_SPEED, STIFFNESS, DURATION -> 50
+        OPEN_SPEED, CLOSE_SPEED, STIFFNESS, DURATION, TILT_SPEED, DEFORMATION_SPEED -> 50
         DAMPING -> 65
         SPEED -> 25
         else -> 0

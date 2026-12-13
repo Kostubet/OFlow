@@ -2232,12 +2232,6 @@
         "caption": "",
         "items": [
           {
-            "id": "banners-test-notification",
-            "kind": "button",
-            "label": "Тестовое уведомление",
-            "supporting": "Отправить пробный баннер уведомления"
-          },
-          {
             "id": "banners-test-channel",
             "kind": "button",
             "label": "Настройки канала уведомлений",
@@ -4652,11 +4646,6 @@
             "label": "Сила эффекта",
             "value": 55,
             "end": "55%"
-          },
-          {
-            "id": "sidebar-2-3",
-            "kind": "arrowRow",
-            "label": "Перезапустить умную боковую панель"
           }
         ]
       },
@@ -4828,12 +4817,6 @@
             "checked": true
           },
           {
-            "id": "motion-2-2",
-            "kind": "switchRow",
-            "label": "Размытие рабочего стола при переходах",
-            "checked": true
-          },
-          {
             "id": "motion-2-1",
             "kind": "switchRow",
             "label": "Эффект джина",
@@ -4883,6 +4866,7 @@
             "id": "motion-ui_genie_trajectory",
             "kind": "switchRow",
             "label": "Траектория окна iOS",
+            "supporting": "При открытии окно сначала летит от значка к центру. При закрытии оно проходит тот же путь в обратном порядке.",
             "checked": true
           },
           {
@@ -4914,6 +4898,13 @@
             "end": "100%"
           },
           {
+            "id": "motion-ui_ios_deformation_speed",
+            "kind": "sliderRow",
+            "label": "Скорость деформации",
+            "value": 33,
+            "end": "100%"
+          },
+          {
             "id": "motion-ui_ios_deformation_strength",
             "kind": "sliderRow",
             "label": "Сила деформации",
@@ -4921,11 +4912,18 @@
             "end": "200%"
           },
           {
+            "id": "motion-ui_ios_tilt_speed",
+            "kind": "sliderRow",
+            "label": "Скорость наклона",
+            "value": 33,
+            "end": "100%"
+          },
+          {
             "id": "motion-ui_ios_tilt_strength",
             "kind": "sliderRow",
             "label": "Сила наклона",
-            "value": 11,
-            "end": "11%"
+            "value": 40,
+            "end": "100%"
           },
           {
             "id": "motion-ui_ba31k_droplet_strength",

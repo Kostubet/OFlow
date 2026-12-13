@@ -56,7 +56,7 @@ object NativeSurfaceLive {
     val originalDrawingSource:View? get()=nativeDrawingSource.get()
     private fun streamEnabled() = PerformancePolicy.transitionGlass && !PerformancePolicy.economy &&
         PrefsHelper.shortcutGlassEnabled && PrefsHelper.blurMode == SettingsProvider.BLUR_MODE_LIVE &&
-        !AppGenieTransition.usesProjectedIcon()
+        !AppGenieTransition.usesNativeTransitionBlur()
     private fun canStream() = streamEnabled() && SystemClock.uptimeMillis() >= LiveBlurEngine.rapidTransitionsUntil
     private var wasStreamEnabled = false
     val recordingMaterial get()=recording.get()!=null

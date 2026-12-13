@@ -11,8 +11,8 @@ import java.util.concurrent.atomic.AtomicLong
 internal object Ba31kAppTransitions {
     data class Config(val opening: Boolean, val closing: Boolean, val strength: Double, val tilt: Double,
         val droplet: Double, val openSpeed: Double, val closeSpeed: Double, val bounce: Double,
-        val stiffness: Double, val damping: Double, val initialVelocity: Double, val backdrop: Boolean,
-        val trajectory: Boolean) {
+        val stiffness: Double, val damping: Double, val initialVelocity: Double,
+        val trajectory: Boolean, val tiltSpeed: Double, val deformationSpeed: Double) {
         val projectsWindow get() = strength > 0.0 || tilt > 0.0
         fun speed(opening: Boolean) = if (opening) openSpeed else closeSpeed
     }
@@ -22,22 +22,6 @@ internal object Ba31kAppTransitions {
     private val springs = WeakHashMap<Any, Ba31kGenieMotion>()
     private val openFrames = AtomicLong()
     private val closeFrames = AtomicLong()
-    private var attemptedBackdrop = false
-    private var launcherLoader: ClassLoader? = null
-
-    @Synchronized
-    fun launcherResumed(loader: ClassLoader) {
-        launcherLoader = loader
-        attachBackdrop()
-    }
-
-    @Synchronized
-    private fun attachBackdrop() {
-        val loader = launcherLoader ?: return
-        if (config?.backdrop != true || attemptedBackdrop) return
-        attemptedBackdrop = true
-        Ba31kTransitionBackdrop.install(loader)
-    }
 
     fun recordFrame(opening: Boolean) {
         val count = if (opening) openFrames else closeFrames
@@ -60,13 +44,12 @@ internal object Ba31kAppTransitions {
             (ratio(Settings.CLOSE_SPEED) * ratio(Settings.SPEED) / ratio(Settings.DURATION)).coerceIn(.35, 2.0),
             ratio(Settings.BOUNCE),
             ratio(Settings.STIFFNESS), ratio(Settings.DAMPING), ratio(Settings.INITIAL_VELOCITY),
-            flag(Settings.APP_BLUR), flag(Settings.TRAJECTORY),
+            flag(Settings.TRAJECTORY), ratio(Settings.TILT_SPEED), ratio(Settings.DEFORMATION_SPEED),
         ) else null
         synchronized(springs) {
             if (next != config) springs.clear()
             config = next
         }
-        attachBackdrop()
     }
 
     fun deformation(owner: Any, values: Config, fraction: Double, iconLeft: Double,
@@ -76,7 +59,8 @@ internal object Ba31kAppTransitions {
         }.sample(fraction, iconLeft, iconWidth, iconRow, values.strength,
             (if (opening) .240 else .336) / values.speed(opening),
             values.damping + if (swipe) .10 else 0.0, values.initialVelocity, opening, now,
-            tilt = values.tilt, stiffness = values.stiffness)
+            tilt = values.tilt, stiffness = values.stiffness,
+            tiltSpeed = values.tiltSpeed, deformationSpeed = values.deformationSpeed)
 
     /** Time-scale the existing channels together. Their native stiffness ratios shape the crop. */
     fun tuneSpring(args: Array<Any?>, values: Config, opening: Boolean, swipe: Boolean) {

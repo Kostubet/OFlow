@@ -686,7 +686,6 @@ internal object ModuleSettingBindings {
 
         // Motion (Ba31k iOS animations)
         bool("motion-2-0", Ba31kAnimationSettings.ENABLED, alsoEnableOnTrue = listOf(FeatureSections.key("MOTION")))
-        bool("motion-2-2", Ba31kAnimationSettings.APP_BLUR)
         bool("motion-2-1", Ba31kAnimationSettings.GENIE)
         bool("motion-app_tilt_close", Ba31kAnimationSettings.CLOSE)
         bool("motion-app_tilt_open", Ba31kAnimationSettings.OPEN)
@@ -699,6 +698,12 @@ internal object ModuleSettingBindings {
         slider("motion-ui_ba31k_speed", Ba31kAnimationSettings.SPEED, Ba31kAnimationSettings.minimum(Ba31kAnimationSettings.SPEED), Ba31kAnimationSettings.maximum(Ba31kAnimationSettings.SPEED), "%")
         slider("motion-ui_ba31k_bounce", Ba31kAnimationSettings.BOUNCE, Ba31kAnimationSettings.minimum(Ba31kAnimationSettings.BOUNCE), Ba31kAnimationSettings.maximum(Ba31kAnimationSettings.BOUNCE), "%")
         slider("motion-ui_ios_deformation_strength", Ba31kAnimationSettings.GENIE_STRENGTH, Ba31kAnimationSettings.minimum(Ba31kAnimationSettings.GENIE_STRENGTH), Ba31kAnimationSettings.maximum(Ba31kAnimationSettings.GENIE_STRENGTH), "%")
+        for ((row, key) in listOf(
+            "motion-ui_ios_deformation_speed" to Ba31kAnimationSettings.DEFORMATION_SPEED,
+            "motion-ui_ios_tilt_speed" to Ba31kAnimationSettings.TILT_SPEED,
+        )) {
+            slider(row, key, Ba31kAnimationSettings.minimum(key), Ba31kAnimationSettings.maximum(key), "%")
+        }
         slider("motion-ui_ios_tilt_strength", Ba31kAnimationSettings.TILT, Ba31kAnimationSettings.minimum(Ba31kAnimationSettings.TILT), Ba31kAnimationSettings.maximum(Ba31kAnimationSettings.TILT), "%")
         slider("motion-ui_ba31k_droplet_strength", Ba31kAnimationSettings.DROPLET_STRENGTH, Ba31kAnimationSettings.minimum(Ba31kAnimationSettings.DROPLET_STRENGTH), Ba31kAnimationSettings.maximum(Ba31kAnimationSettings.DROPLET_STRENGTH), "%")
         slider("motion-ui_genie_close_speed", Ba31kAnimationSettings.CLOSE_SPEED, Ba31kAnimationSettings.minimum(Ba31kAnimationSettings.CLOSE_SPEED), Ba31kAnimationSettings.maximum(Ba31kAnimationSettings.CLOSE_SPEED), "%")

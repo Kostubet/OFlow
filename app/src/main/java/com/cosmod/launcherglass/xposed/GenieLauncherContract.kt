@@ -75,6 +75,24 @@ internal object GenieLauncherContract {
         val surface: Surface,
     )
 
+    fun rotation(window: Window): (Any) -> Boolean {
+        val helper = window.transform.declaringClass
+        val params = window.params
+        if (helper.name == "i69" && params.name == "h69" && window.target.name == "w99" &&
+            window.surface.transaction.name == "xka") {
+            // 17.5.5 inlines TransformParams.b(). The similarly shaped static
+            // helper i69.i() checks the window aspect ratio, not rotation.
+            val rotated = params.getDeclaredField("J").apply { isAccessible = true }
+            check(rotated.type == Boolean::class.javaPrimitiveType && !Modifier.isStatic(rotated.modifiers))
+            check(params.getDeclaredField("K").type.name ==
+                "com.oplus.animation.core.util.RotationAnimUtil\$RotationDirection")
+            return rotated::getBoolean
+        }
+        val accessor = params.getDeclaredMethod("b").apply { isAccessible = true }
+        check(accessor.returnType == Boolean::class.javaPrimitiveType && !Modifier.isStatic(accessor.modifiers))
+        return { input -> accessor.invoke(input) == true }
+    }
+
     data class Icon(val owner: Class<*>, val update: Method)
 
     fun icon(owner: Class<*>, params: Class<*>, surface: Surface): Icon? {

@@ -74,6 +74,7 @@ import io.github.suqi8.coui.kmp.basic.CardListGroup
 import io.github.suqi8.coui.kmp.basic.DropdownDefaults
 import io.github.suqi8.coui.kmp.basic.DropdownEntry
 import io.github.suqi8.coui.kmp.basic.DropdownItem
+import io.github.suqi8.coui.kmp.basic.FloatingActionButton
 import io.github.suqi8.coui.kmp.basic.Icon
 import io.github.suqi8.coui.kmp.basic.IconButton
 import io.github.suqi8.coui.kmp.basic.Scaffold
@@ -190,11 +191,11 @@ internal fun RootPages(
                             onSearch = ::search,
                             searchModifier = Modifier.lockPagerOnPress(chromeTouch),
                         ) {
-                            RestartMenu(actions, settings.isEn, Modifier.lockPagerOnPress(chromeTouch)) { dialog = it }
+                            RestartMenu(actions, Modifier.lockPagerOnPress(chromeTouch)) { dialog = it }
                         }
                     } else null,
                     actions = {
-                        if (index == 0) RestartMenu(actions, settings.isEn, Modifier.lockPagerOnPress(chromeTouch)) { dialog = it }
+                        if (!isFeatures) RestartMenu(actions, Modifier.lockPagerOnPress(chromeTouch)) { dialog = it }
                     },
                 ) { chrome ->
                     val padding = remember(chrome.contentPadding, bottomPadding) {
@@ -254,6 +255,8 @@ internal fun RootPages(
     }
 }
 
+private val bannerSettingsPages = setOf("banners", "banners-colors", "banners-style")
+
 @Composable
 internal fun DetailPage(
     catalog: Catalog,
@@ -273,6 +276,7 @@ internal fun DetailPage(
     var pending by remember { mutableStateOf<DialogModel?>(null) }
     var pendingDoc by remember { mutableStateOf<SettingsTransfer.Document?>(null) }
     var tintTarget by remember { mutableStateOf<TintTarget?>(null) }
+    val showBannerTest = page.id in bannerSettingsPages
     val onRowAction: (Setting) -> Unit = { row ->
         actions.handleRowAction(row) { pending = it }
     }
@@ -282,15 +286,33 @@ internal fun DetailPage(
         topBarStyle = iconDetailBarStyle(tabs, if (refreshed) CouiTopBarStyle.Refreshed else CouiTopBarStyle.Large),
         wide = isWideWindow(),
         actions = {
-            when (page.id) {
-                "community" -> ModuleToolbarButton(
+            if (page.id == "community") {
+                ModuleToolbarButton(
                     icon = COUIIcons.Contacts,
                     label = stringResource(R.string.community_account),
                 ) { open("account") }
-                "camera" -> ModuleToolbarButton(
+            }
+            if (page.id == "camera") {
+                ModuleToolbarButton(
                     icon = ModuleGlyphs.restart,
                     label = stringResource(R.string.ui_restart_camera),
-                ) { pending = actions.cameraRestartDialog() }
+                ) { pending = actions.restartDialog(ConfirmKind.RESTART_CAMERA) }
+            } else {
+                RestartMenu(actions) { pending = it }
+            }
+        },
+        floatingActionButton = {
+            if (showBannerTest) {
+                FloatingActionButton(
+                    onClick = actions::sendTestBanner,
+                    material = LocalCouiBlurEnabled.current,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_catalog_bell),
+                        contentDescription = stringResource(R.string.banner_test),
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
             }
         },
         topBarBottomContent = {
@@ -358,14 +380,17 @@ internal fun DetailPage(
                     key = { tabs[it].to ?: it.toString() },
                 ) { i ->
                     val selected = tabs[i].to?.let(catalog::get) ?: page
-                    PageList(chrome, chrome.contentPadding, rememberLazyListState()) {
+                    PageList(
+                        chrome, chrome.contentPadding, rememberLazyListState(),
+                        tailSpace = if (showBannerTest) 82.dp else 18.dp,
+                    ) {
                         groups(prepareIconStyleSections(selected.id, this, catalog.groups(selected.id, layout), settings, catalog), settings, status, open, onRowAction, { tintTarget = it })
                     }
                 }
             }
         }
         TintPickerDialog(tintTarget, settings) { tintTarget = null }
-        ModuleDialog(pending, onConfirm = actions::executeConfirmed) { pending = it }
+        ModuleDialog(pending, isEn = settings.isEn, onConfirm = actions::executeConfirmed) { pending = it }
         pendingDoc?.let { doc ->
             val blur = panelBlur(MaterialBlurDefaults::dialog)
             val applyTitle = stringResource(R.string.ui_config_apply)
@@ -508,6 +533,7 @@ internal fun PageList(
     padding: PaddingValues,
     state: LazyListState,
     modifier: Modifier = Modifier,
+    tailSpace: Dp = 18.dp,
     content: LazyListScope.() -> Unit,
 ) {
     Box(modifier.fillMaxSize()) {
@@ -519,7 +545,7 @@ internal fun PageList(
             flingBehavior = rememberCOUIFlingBehavior(),
         ) {
             content()
-            item("tail") { Spacer(Modifier.height(18.dp)) }
+            item("tail") { Spacer(Modifier.height(tailSpace)) }
         }
         VerticalScrollBar(
             adapter = rememberScrollBarAdapter(state),
@@ -904,23 +930,34 @@ private fun Identity(refreshed: Boolean, isEn: Boolean = false) {
     }
 }
 
+private val RestartActions = listOf(
+    ConfirmKind.RESTART_LAUNCHER,
+    ConfirmKind.RESTART_SYSTEM_UI,
+    ConfirmKind.RESTART_CAMERA,
+    ConfirmKind.RESTART_SIDEBAR,
+    ConfirmKind.SOFT_REBOOT,
+)
+
 @Composable
-private fun RestartMenu(actions: ModuleActions, isEn: Boolean, modifier: Modifier = Modifier, confirm: (DialogModel) -> Unit) {
-    val launcher = if (isEn) "Restart launcher" else "Перезапустить лаунчер"
-    val systemUi = if (isEn) "Restart SystemUI" else "Перезапустить SystemUI"
-    val camera = if (isEn) "Restart camera" else "Перезапустить камеру"
-    val reboot = if (isEn) "Soft reboot" else "Мягкая перезагрузка"
+private fun RestartMenu(
+    actions: ModuleActions,
+    modifier: Modifier = Modifier,
+    confirm: (DialogModel) -> Unit,
+) {
+    val label = stringResource(R.string.ui_restart_menu)
     var expanded by remember { mutableStateOf(false) }
-    val entry = remember(launcher, systemUi, camera, reboot, actions) {
-        DropdownEntry(listOf(launcher, systemUi, camera, reboot).map { label ->
-            DropdownItem(text = label, onClick = {
+    val onConfirm by rememberUpdatedState(confirm)
+    val entry = remember(actions) {
+        DropdownEntry(RestartActions.map { kind ->
+            val dialog = actions.restartDialog(kind)
+            DropdownItem(text = dialog.title, onClick = {
                 expanded = false
-                confirm(actions.dialogForRestart(label))
+                onConfirm(dialog)
             })
         })
     }
     Box(modifier) {
-        ModuleToolbarButton(ModuleGlyphs.restart, if (isEn) "Restart options" else "Варианты перезапуска") { expanded = !expanded }
+        ModuleToolbarButton(ModuleGlyphs.restart, label) { expanded = !expanded }
         OverlayDropdownPopup(
             entry = entry,
             show = expanded,

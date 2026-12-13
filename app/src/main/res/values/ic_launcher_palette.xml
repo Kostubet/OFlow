@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="oflow_icon_plate_light">#3C82EE</color>
+    <color name="oflow_icon_plate_mid">#2456C8</color>
+    <color name="oflow_icon_plate_deep">#10204F</color>
+    <color name="oflow_icon_glow_core">#B541D7FF</color>
+    <color name="oflow_icon_glow_halo">#2A479FFF</color>
+    <color name="oflow_icon_glow_edge">#00479FFF</color>
+    <color name="oflow_icon_ribbon_light">#FFFFFF</color>
+    <color name="oflow_icon_ribbon_mid">#E9F9FF</color>
+    <color name="oflow_icon_ribbon_deep">#9BBFFF</color>
+    <color name="oflow_icon_fold_edge">#007A9CEE</color>
+    <color name="oflow_icon_fold_shadow">#8C7098EA</color>
+</resources>

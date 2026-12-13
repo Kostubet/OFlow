@@ -112,6 +112,21 @@ class ModuleBindingsCoverageTest {
     }
 
     @Test
+    fun transitionSpeedControlsHaveSeparateSettingsAndKeepTheirFullRange() {
+        val tilt = ModuleSettingBindings.get("motion-ui_ios_tilt_speed") as PrefBinding.SliderInt
+        val deformation = ModuleSettingBindings.get("motion-ui_ios_deformation_speed") as PrefBinding.SliderInt
+        assertEquals("ba31k_tilt_speed", tilt.prefKey)
+        assertEquals("ba31k_deformation_speed", deformation.prefKey)
+        for (binding in listOf(tilt, deformation)) {
+            assertEquals(50, binding.toPref(0f))
+            assertEquals(100, binding.toPref(binding.fromPref(100)))
+            assertEquals(200, binding.toPref(100f))
+            assertEquals(100, SettingsDefaults.integer(binding.prefKey))
+        }
+        assertNull(ModuleSettingBindings.get("motion-2-2"))
+    }
+
+    @Test
     fun criticalKeyAndDropdownMappingsAreAccurate() {
         assertEquals(FeatureSections.key("LOCKSCREEN"), ModuleSettingBindings.get("lock-3-0")?.prefKey)
         assertEquals(FeatureSections.key("VOLUME"), ModuleSettingBindings.get("volume-3-0")?.prefKey)
