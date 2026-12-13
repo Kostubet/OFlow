@@ -51,7 +51,7 @@ android {
         versionCode = 533
         buildConfigField("String", "CPI_COMMUNITY_URL", "\"$communityUrl\"")
         buildConfigField("String", "CPI_COMMUNITY_KEY", "\"$communityKey\"")
-        versionName = "0.3.14"
+        versionName = "0.4.0"
     }
 
     signingConfigs {

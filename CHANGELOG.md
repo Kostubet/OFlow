@@ -1,4 +1,4 @@
-# OFlow 0.3.14
+# OFlow 0.4.0
 
 [Русский](#русский) · [English](#english)
 
