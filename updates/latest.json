@@ -1,12 +1,13 @@
 {
   "format": 1,
-  "tag": "v0.3.3",
-  "version": "0.3.3",
-  "build": 466,
+  "tag": "v0.3.5",
+  "version": "0.3.5",
+  "build": 477,
   "apk": {
-    "name": "CPI-Kostubet-Edition-0.3.3-build466.apk",
-    "url": "https://github.com/Kostubet/OFlow/releases/download/v0.3.3/CPI-Kostubet-Edition-0.3.3-build466.apk",
-    "size": 34172435,
-    "sha256": "e2977fa923c1de22d3b5bacae855835e0170bb32b7da47a8cbb3bb2104251614"
-  }
+    "name": "CPI-Kostubet-Edition-0.3.5-build477.apk",
+    "url": "https://github.com/Kostubet/OFlow/releases/download/v0.3.5/CPI-Kostubet-Edition-0.3.5-build477.apk",
+    "size": 34275899,
+    "sha256": "22613b346fc1c7a4b2b343a08bf1207b766ece2fb71c36a0ceb95552b6607eed"
+  },
+  "notes": "### Русский\n\n- Убраны прямоугольные артефакты вокруг иконок в «Все» и «Категории», вокруг карточек категорий и ряда предложений.\n- Иконки используют штатный фон меню. Четыре материала карточек используют общий источник, а скрытый рабочий стол при открытом меню перестаёт обновлять своё стекло.\n\n### English\n\n- Removed rectangular artifacts around icons in All and Categories, around category cards, and around the suggested-apps row.\n- Icons blend over the native drawer background. All four card materials share one backdrop, and workspace glass updates pause while the drawer is open.\n\n[Полный список изменений / Full changelog](https://github.com/Kostubet/OFlow/blob/v0.3.5/CHANGELOG.md)"
 }
