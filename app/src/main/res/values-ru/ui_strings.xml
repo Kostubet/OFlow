@@ -69,8 +69,8 @@
     <string name="ui_settings">Настройки</string>
     <string name="ui_lsposed_enabled">LSPosed активен</string>
     <string name="ui_lsposed_disabled">LSPosed неактивен</string>
-    <string name="ui_cherrypick_enabled">CPI активен</string>
-    <string name="ui_cherrypick_disabled">CPI неактивен</string>
+    <string name="ui_cherrypick_enabled">OFlow активен</string>
+    <string name="ui_cherrypick_disabled">OFlow неактивен</string>
     <string name="ui_scope_missing">Отсутствуют галки к лаунчеру</string>
     <string name="ui_scope_unknown">Не удалось проверить галки</string>
     <string name="ui_reset_hold">Сбросить значения по умолчанию: удерживать 1,5 секунды</string>
@@ -103,7 +103,7 @@
     <string name="ui_module_description">Набор инструментов для настройки стекла и системных эффектов ColorOS</string>
     <string name="ui_log_error">Ошибка чтения логов: %1$s</string>
     <string name="ui_flux_only_title">Неподдерживаемый стиль иконок</string>
-    <string name="ui_flux_only_warning">Сейчас выбран другой стиль иконок. CPI Kostubet Edition на данный момент поддерживает только иконки Flux. Для корректного отображения и анимаций выберите Flux в системных настройках иконок.</string>
+    <string name="ui_flux_only_warning">Сейчас выбран другой стиль иконок. OFlow на данный момент поддерживает только иконки Flux. Для корректного отображения и анимаций выберите Flux в системных настройках иконок.</string>
     <string name="ui_credits_title">С помощью</string>
     <string name="ui_link_error">Не удалось открыть ссылку</string>
     <string name="ui_blur_style">Тип стекла</string>
@@ -159,7 +159,7 @@
     <string name="ui_config_import_preview">Предпросмотр окна импорта</string>
     <string name="ui_config_save_file">Сохранить JSON</string>
     <string name="ui_config_pick_file">Выбрать файл конфига</string>
-    <string name="ui_config_legacy_title">Конфиг CPI</string>
+    <string name="ui_config_legacy_title">Конфиг OFlow</string>
     <string name="ui_config_apply">Применить</string>
     <string name="ui_config_local_preview">Внешний вид на этом устройстве</string>
     <string name="ui_config_loading">Загрузка с этого устройства…</string>
@@ -173,7 +173,7 @@
     <string name="ui_boot_restart">Перезапускать лаунчер после перезагрузки</string>
     <string name="ui_boot_restart_hint">Один раз за загрузку — после первой разблокировки в течение 15 минут после перезагрузки, когда модуль включён. Обычная разблокировка лаунчер не перезапускает; если система задержит событие загрузки дольше этого окна, перезапуск пропускается.</string>
     <string name="ui_boot_restart_toast">Показывать сообщение о перезапуске</string>
-    <string name="ui_boot_restart_message">Перезапускаем лаунчер после разблокировки для работы CPI Kostubet Edition.</string>
+    <string name="ui_boot_restart_message">Перезапускаем лаунчер после разблокировки для работы OFlow.</string>
     <string name="ui_boot_restart_failed">Не удалось перезапустить лаунчер после загрузки.</string>
     <string name="ui_haze_title">Свет Liquid Glass</string>
     <string name="ui_haze_strength">Общая сила эффекта</string>
@@ -215,7 +215,7 @@
     <string name="banner_test">Отправить тестовое уведомление</string>
     <string name="banner_test_channel_settings">Настройки тестового канала</string>
     <string name="banner_test_hint">Если баннер не появляется, включите «Вспл. увед.» для тестового канала в системных настройках.</string>
-    <string name="banner_test_channel">Тест уведомлений CPI</string>
+    <string name="banner_test_channel">Тест уведомлений OFlow</string>
     <string name="banner_test_text">Проверка жидкого стекла и анимации баннера</string>
     <string name="banner_test_permission">Разрешите уведомления для показа тестового баннера.</string>
     <string name="island_opacity">Затемнение</string>
@@ -388,7 +388,7 @@
     <string name="ui_dark_contour_overlap">Блик поверх контура</string>
     <string name="lock_glass_title">Экран блокировки</string>
     <string name="lock_glass_keywords">экран блокировки PIN пароль пин часы виджеты фонарик камера ярлыки уведомления стекло Frosted Liquid Glass</string>
-    <string name="lock_glass_hint">Включите доступ CPI к System UI в LSPosed. Настройки стекла для каждого элемента независимы.</string>
+    <string name="lock_glass_hint">Включите доступ OFlow к System UI в LSPosed. Настройки стекла для каждого элемента независимы.</string>
     <string name="lock_glass_pin">Кнопки ввода PIN</string>
     <string name="lock_glass_clock">Цифры часов</string>
     <string name="lock_glass_notifications">Уведомления на экране блокировки</string>
@@ -478,7 +478,7 @@
     <string name="ui_dock_backdrop_saturation">Насыщенность фона</string>
     <string name="ui_dock_backdrop_darkness">Затемнение фона</string>
     <string name="ui_framework_warning_title">Совместимость фреймворка</string>
-    <string name="ui_framework_warning_text">Обнаружен Vector. CPI рассчитан на оригинальный LSPosed. Vector поддерживает не все функции CPI и может работать некорректно.</string>
+    <string name="ui_framework_warning_text">Обнаружен Vector. OFlow рассчитан на оригинальный LSPosed. Vector поддерживает не все функции OFlow и может работать некорректно.</string>
     <string name="ui_framework_download">Скачать LSPosed</string>
     <string name="ui_catalog_launcher">System Launcher</string>
     <string name="ui_catalog_systemui">System UI</string>

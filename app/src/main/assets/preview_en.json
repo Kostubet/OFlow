@@ -348,7 +348,7 @@
             "kind": "arrowRow",
             "label": "GitHub repository",
             "icon": "Code",
-            "supporting": "Kostubet/CPI-Kostubet-Edition"
+            "supporting": "Kostubet/OFlow"
           },
           {
             "id": "about-6-2",
@@ -667,7 +667,7 @@
         "caption": "Contributors",
         "items": [
           {
-            "id": "contributors-CPI Kostubet Edition",
+            "id": "contributors-OFlow",
             "kind": "basicRow",
             "label": "OFlow",
             "supporting": "Kostubet Topics"
@@ -704,7 +704,7 @@
           {
             "id": "links-2-0",
             "kind": "basicRow",
-            "label": "Kostubet/CPI-Kostubet-Edition"
+            "label": "Kostubet/OFlow"
           },
           {
             "id": "links-2-1",
@@ -720,7 +720,7 @@
             "id": "links-Сайт проекта",
             "kind": "basicRow",
             "label": "Project website",
-            "supporting": "github.com/Kostubet/CPI-Kostubet-Edition"
+            "supporting": "github.com/Kostubet/OFlow"
           }
         ]
       }
@@ -790,7 +790,7 @@
             "id": "account-2-0",
             "kind": "card",
             "label": "OFlow Account",
-            "supporting": "Sign in with GitHub to create or open your CPI account. Only your chosen CPI nickname appears in the catalog."
+            "supporting": "Sign in with GitHub to create or open your OFlow account. Only your chosen OFlow nickname appears in the catalog."
           }
         ]
       },

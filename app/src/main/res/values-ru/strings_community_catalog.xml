@@ -45,4 +45,11 @@
     <string name="community_avatar_pending_removal">Удалится после сохранения</string>
     <string name="community_avatar_reset">Отменить изменение аватара</string>
     <string name="community_comment_input">Добавить комментарий…</string>
+    <string name="community_notification_channel_description">Подписки, комментарии, ответы, упоминания и сообщения администрации</string>
+    <plurals name="community_android_unread_count">
+        <item quantity="one">%d новое уведомление</item>
+        <item quantity="few">%d новых уведомления</item>
+        <item quantity="many">%d новых уведомлений</item>
+        <item quantity="other">%d нового уведомления</item>
+    </plurals>
 </resources>

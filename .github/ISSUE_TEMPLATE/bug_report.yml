@@ -1,11 +1,11 @@
 name: Bug report / Ошибка
-description: Report an issue with CPI Kostubet Edition
+description: Report an issue with OFlow
 body:
   - type: input
     id: environment
     attributes:
       label: Device and versions / Устройство и версии
-      description: Model, firmware, launcher, CPI version and build number
+      description: Model, firmware, launcher, OFlow version and build number
     validations:
       required: true
   - type: textarea

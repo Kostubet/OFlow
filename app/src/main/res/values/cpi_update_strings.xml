@@ -1,21 +1,21 @@
 <resources>
     <string name="cpi_updates_rate_limit">GitHub temporarily limited update requests. Try again later or use another network.</string>
     <string name="cpi_updates_title">Updates</string>
-    <string name="cpi_updates_available">CPI update available</string>
+    <string name="cpi_updates_available">OFlow update available</string>
     <string name="cpi_updates_current">Installed · %1$s (build %2$d)</string>
     <string name="cpi_updates_version">Available · %1$s (build %2$d)</string>
     <string name="cpi_updates_check">Check for updates</string>
     <string name="cpi_updates_checking">Checking GitHub…</string>
     <string name="cpi_updates_notifications">New release notifications</string>
     <string name="cpi_updates_notification_settings">Notification settings</string>
-    <string name="cpi_updates_notifications_blocked">Allow CPI notifications and enable the Updates channel in Android settings.</string>
+    <string name="cpi_updates_notifications_blocked">Allow OFlow notifications and enable the Updates channel in Android settings.</string>
     <string name="cpi_updates_current_latest">You have the latest available build</string>
     <string name="cpi_updates_check_error">Could not check for updates</string>
     <string name="cpi_updates_install">Install</string>
     <string name="cpi_updates_download">Downloading · %1$d%%</string>
     <string name="cpi_updates_installing">Installing update…</string>
     <string name="cpi_updates_install_error">Could not download, verify, or install the update</string>
-    <string name="cpi_updates_confirm">Confirm the CPI update</string>
+    <string name="cpi_updates_confirm">Confirm the OFlow update</string>
     <string name="cpi_updates_notes_title">What’s new</string>
     <string name="cpi_updates_notes_version">Version %1$s · Build %2$d</string>
 </resources>

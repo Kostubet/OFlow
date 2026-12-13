@@ -8,12 +8,12 @@ import java.io.IOException
 
 class CpiReleasesTest {
     private val digest = "ab".repeat(32)
-    private fun feed(build: Int = 425, tag: String = "v0.3.1") = JSONObject().apply {
+    private fun feed(build: Int = 425, tag: String = "v0.3.1", prefix: String = "OFlow") = JSONObject().apply {
         put("format", 1); put("tag", tag); put("version", "0.3.1"); put("build", build)
-        val name = "CPI-Kostubet-Edition-0.3.1-build$build.apk"
+        val name = "$prefix-0.3.1-build$build.apk"
         put("apk", JSONObject().apply {
             put("name", name); put("size", 33000000)
-            put("url", "https://github.com/Kostubet/CPI-Kostubet-Edition/releases/download/$tag/$name")
+            put("url", "https://github.com/Kostubet/OFlow/releases/download/$tag/$name")
             put("sha256", digest)
         })
     }
@@ -33,6 +33,10 @@ class CpiReleasesTest {
         assertEquals(425, CpiReleases.manifest(feed())?.build)
         assertEquals(426, CpiReleases.manifest(feed(426, "v0.3.1-build426"))?.build)
         assertEquals(426, CpiReleases.select(JSONArray().put(release()).put(release(426, "v0.3.1-build426")))?.build)
+    }
+
+    @Test fun acceptsPreviousApkNamesUnderCurrentRepository() {
+        assertEquals(425, CpiReleases.manifest(feed(prefix = "CPI-Kostubet-Edition"))?.build)
     }
 
     @Test fun notesAreOptionalAndSelectedWithTheRelease() {

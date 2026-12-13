@@ -54,7 +54,7 @@ jobs:
       - name: Upload APK and build metadata
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: cpi-preview
+          name: oflow-preview
           path: |
             app/build/outputs/apk/release/app-release.apk
             app/build/outputs/apk/release/output-metadata.json
@@ -82,7 +82,7 @@ jobs:
           packages: 'build-tools;34.0.0'
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: cpi-preview
+          name: oflow-preview
           path: apk
       - name: Validate release tag
         env:
@@ -109,19 +109,19 @@ jobs:
           : "${CPI_CERT_SHA256:?Configure CPI_SIGNING_CERT_SHA256}"
           signer="$ANDROID_HOME/build-tools/34.0.0/apksigner"
           umask 077
-          key="$(mktemp "$RUNNER_TEMP/cpi-keystore.XXXXXX")"
+          key="$(mktemp "$RUNNER_TEMP/oflow-keystore.XXXXXX")"
           trap 'rm -f "$key"' EXIT
           printf '%s' "$CPI_KEYSTORE" | base64 --decode > "$key"
 
           mkdir -p dist
-          apk="CPI-Kostubet-Edition-${TAG#v}.apk"
+          apk="OFlow-${TAG#v}.apk"
           "$signer" sign --ks "$key" --ks-key-alias "$CPI_KEY_ALIAS" \
             --ks-pass env:CPI_STORE_PASSWORD --key-pass env:CPI_KEY_PASSWORD \
             --out "dist/$apk" apk/app-release.apk
           certificate="$("$signer" verify --print-certs "dist/$apk" |
             awk -F ': ' '/certificate SHA-256 digest/ { print tolower($2); exit }')"
           if [[ "$certificate" != "${CPI_CERT_SHA256,,}" ]]; then
-            echo "::error::APK signing certificate differs from the configured CPI certificate"
+            echo "::error::APK signing certificate differs from the configured OFlow certificate"
             exit 1
           fi
           (cd dist && sha256sum "$apk" > "$apk.sha256")
@@ -138,7 +138,7 @@ jobs:
           fi
           if [[ "$draft" != true ]]; then
             gh release create "$TAG" --verify-tag --draft --prerelease --generate-notes \
-              --title "CPI Kostubet Edition ${TAG#v}"
+              --title "OFlow ${TAG#v}"
           fi
           gh release upload "$TAG" dist/*.apk dist/*.sha256 --clobber
           gh release edit "$TAG" --draft=false

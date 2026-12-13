@@ -2,7 +2,7 @@
 
 ## Архитектура и структура
 
-CPI-KBE — Android-приложение и модуль LSPosed для ColorOS. Исходники модуля `:app` лежат в `app/src/main/java/com/cosmod/launcherglass/`.
+OFlow — Android-приложение и модуль LSPosed для ColorOS. Исходники модуля `:app` лежат в `app/src/main/java/com/cosmod/launcherglass/`.
 
 - `ui/` содержит настройки, предпросмотры и `SettingsProvider`, через который настройки передаются в системные процессы. Заводские значения в `app/src/main/assets/factory-settings.json`.
 - `xposed/HookEntry.kt` зарегистрирован в `assets/xposed_init` и подключает хуки лаунчера, SystemUI и других поддерживаемых процессов. Стекло и захват фона реализованы в `xposed/` и `util/`.

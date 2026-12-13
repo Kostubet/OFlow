@@ -13,10 +13,13 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.Keep
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.cosmod.launcherglass.R
 import com.cosmod.launcherglass.community.CommunityAccount
 import com.cosmod.launcherglass.community.CommunityOAuth
+import com.cosmod.launcherglass.community.CommunityNotifications
 import com.kostubet.cpi.design.OFlowRoot
 import com.kostubet.cpi.design.OFlowSession
 import kotlinx.coroutines.Dispatchers
@@ -113,6 +116,11 @@ class MainActivity : ComponentActivity() {
             )
         }
         session.attachSnow(this)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                CommunityNotifications.monitorForeground(this@MainActivity)
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -122,7 +130,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleCommunityInbox(intent: Intent) {
-        if (intent.action == com.cosmod.launcherglass.community.CommunityNotifications.OPEN && ::session.isInitialized) {
+        if (intent.action == CommunityNotifications.OPEN && ::session.isInitialized) {
             intent.action = null
             session.communityInboxRequest++
         }
@@ -139,6 +147,10 @@ class MainActivity : ComponentActivity() {
             if (::session.isInitialized) {
                 session.onCommunitySignInResult(result)
             }
+            if (result == CommunityOAuth.Result.SIGNED_IN) {
+                CommunityNotifications.schedule(this@MainActivity)
+                CommunityNotifications.refresh(this@MainActivity)
+            }
         }
     }
 
@@ -147,7 +159,7 @@ class MainActivity : ComponentActivity() {
         if (::session.isInitialized) {
             session.onResume()
         }
-        com.cosmod.launcherglass.community.CommunityNotifications.schedule(this)
+        CommunityNotifications.schedule(this)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

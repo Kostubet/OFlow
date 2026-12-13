@@ -14,13 +14,13 @@ import java.net.URI
 import java.security.MessageDigest
 
 internal object CpiReleases {
-    private const val REPO = "Kostubet/CPI-Kostubet-Edition"
+    private const val REPO = "Kostubet/OFlow"
     private const val API = "https://api.github.com/repos/$REPO/releases?per_page=30"
     internal const val FEED = "https://raw.githubusercontent.com/$REPO/main/updates/latest.json"
     internal const val MIRROR = "https://cdn.jsdelivr.net/gh/$REPO@main/updates/latest.json"
     private const val MAX_APK = 128L * 1024 * 1024
     private val tagPattern = Regex("""v(\d+\.\d+\.\d+)(?:-build(\d+))?""")
-    private val filePattern = Regex("""CPI-Kostubet-Edition-(\d+\.\d+\.\d+)-build(\d+)\.apk""")
+    private val filePattern = Regex("""(?:OFlow|CPI-Kostubet-Edition)-(\d+\.\d+\.\d+)-build(\d+)\.apk""")
     private val digestPattern = Regex("[0-9a-fA-F]{64}")
 
     data class Release(val version: String, val build: Int, val size: Long, val url: String,
@@ -36,12 +36,12 @@ internal object CpiReleases {
     }
 
     private fun notes(entry: JSONObject, key: String): String? =
-        (entry.opt(key) as? String)?.trim()?.takeIf(String::isNotEmpty)?.take(6000)
+        (entry.opt(key) as? String)?.trim()?.takeIf(String::isNotEmpty)?.take(10000)
 
     class HttpFailure(val status: Int) : IOException("Update server HTTP $status")
 
     fun latest(fresh: Boolean = false): Release? = discover { url, limit ->
-        val requested = if (fresh) url + (if ('?' in url) "&" else "?") + "cpi_check=" + System.currentTimeMillis() else url
+        val requested = if (fresh) url + (if ('?' in url) "&" else "?") + "oflow_check=" + System.currentTimeMillis() else url
         bytes(requested, limit, fresh)
     }
 
@@ -105,7 +105,7 @@ internal object CpiReleases {
         require(release.build > BuildConfig.VERSION_CODE)
         val expected = release.digest ?: bytes(checkNotNull(release.checksumUrl), 512).toString(Charsets.UTF_8)
             .trim().split(Regex("\\s+"), limit = 2).first().also { require(digestPattern.matches(it)) }
-        val file = File.createTempFile("cpi-update-", ".apk", context.cacheDir)
+        val file = File.createTempFile("oflow-update-", ".apk", context.cacheDir)
         try {
             val sha = MessageDigest.getInstance("SHA-256")
             request(release.url) { response ->
@@ -177,7 +177,7 @@ internal object CpiReleases {
             connection.instanceFollowRedirects = false
             connection.connectTimeout = 10_000
             connection.readTimeout = 20_000
-            connection.setRequestProperty("User-Agent", "CPI-Kostubet-Edition/${BuildConfig.VERSION_NAME}")
+            connection.setRequestProperty("User-Agent", "OFlow/${BuildConfig.VERSION_NAME}")
             if (fresh) connection.setRequestProperty("Cache-Control", "no-cache")
             if (target.host == "api.github.com") connection.setRequestProperty("Accept", "application/vnd.github+json")
             try {

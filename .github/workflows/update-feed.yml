@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: cpi-update-feed
+  group: oflow-update-feed
   cancel-in-progress: false
 
 jobs:

@@ -1,8 +1,14 @@
-# OFlow 0.3.13
+# OFlow 0.3.14
 
 [Русский](#русский) · [English](#english)
 
 ## Русский
+
+### Сборка 533
+
+- OFlow проверяет новые уведомления при открытии и пока приложение активно. В фоне проверку планирует Android.
+- У каталога канал со всплывающими баннерами для новых установок. В системном уведомлении видны аватар, событие и конфиг. Несколько непрочитанных собираются в сводку.
+- Нажатие на уведомление открывает входящие OFlow. Шестерёнка во входящих открывает настройки канала.
 
 ### Сборка 532
 
@@ -302,34 +308,34 @@
 
 ### Сборка 466 — релиз 0.3.3
 
-- Добавлен каталог конфигов CPI с поиском, предпросмотром по типу стекла и применением настроек. Для публикации и реакций используется аккаунт CPI со входом через GitHub.
+- Добавлен каталог конфигов OFlow с поиском, предпросмотром по типу стекла и применением настроек. Для публикации и реакций используется аккаунт OFlow со входом через GitHub.
 - В каталоге появились лайки и избранное с публичными счётчиками, а администратор может закреплять публикации.
 - «Оформление» рабочего стола переключает стили плавнее. Карточку можно опустить, чтобы увидеть иконки. Исправлены перепутанные подписи и значки после обновления.
 - Снижена нагрузка стекла при открытии центра управления, шторки уведомлений и клавиатуры PIN, а также при сворачивании уведомлений в капсулу.
-- Экран обновлений переведён на COUI 17. CPI проверяет новые релизы при запуске и в фоне.
+- Экран обновлений переведён на COUI 17. OFlow проверяет новые релизы при запуске и в фоне.
 
 ### Сборка 465
 
 - Кнопка публикации в каталоге использует круглый «+» со свечением COUI. Форма публикации использует диалог COUI с действиями в нижней панели.
-- Исправлены перепутанные подписи и значки в «Оформлении» рабочего стола, когда лаунчер продолжает работать после обновления CPI.
+- Исправлены перепутанные подписи и значки в «Оформлении» рабочего стола, когда лаунчер продолжает работать после обновления OFlow.
 
 ### Сборка 464
 
-- Аккаунт CPI перенесён в «О модуле». В каталоге появился отдельный поиск COUI и кнопка публикации внизу справа.
+- Аккаунт OFlow перенесён в «О модуле». В каталоге появился отдельный поиск COUI и кнопка публикации внизу справа.
 - В диалоге COUI образец показывается над метаданными. Поверхности сгруппированы по типу стекла, а для загрузки используется круговой индикатор COUI.
 - Добавлены лайки, избранное с публичными счётчиками и закрепление конфигов главным администратором каталога.
 
 ### Сборка 462
 
-- Для входа в аккаунт CPI используется GitHub. Публикации подписываются выбранным в CPI ником.
+- Для входа в аккаунт OFlow используется GitHub. Публикации подписываются выбранным в OFlow ником.
 
 ### Сборка 461
 
-- Подключена база общего каталога конфигов CPI. Для публичной регистрации требуется настроить доставку кодов по почте.
+- Подключена база общего каталога конфигов OFlow. Для публичной регистрации требуется настроить доставку кодов по почте.
 
 ### Сборка 460
 
-- Добавлен каталог конфигов с поиском, предпросмотром и применением настроек. Для публикации нужен аккаунт CPI с подтверждённой почтой и публичным ником.
+- Добавлен каталог конфигов с поиском, предпросмотром и применением настроек. Для публикации нужен аккаунт OFlow с подтверждённой почтой и публичным ником.
 - Добавлена серверная часть каталога. Общий каталог доступен после подключения сервера к сборке.
 
 ### Сборка 459
@@ -374,7 +380,7 @@
 - При быстрых переключениях стилей «Оформление» сохраняет плавную смену стекла на иконках и виджетах с меньшим числом захватов экрана.
 - Короткий свайп вниз опускает карточку «Оформление», чтобы открыть обзор рабочего стола. Свайп вверх возвращает её на место, длинный свайп вниз закрывает.
 - Ползунки цвета и панель «Светлые / Тёмные / Авто» плавно увеличиваются с лёгким отскоком.
-- Экран обновлений оформлен на COUI 17. CPI проверяет релизы при открытии приложения и в фоне, а при блокировке уведомлений показывает ссылку на системные настройки.
+- Экран обновлений оформлен на COUI 17. OFlow проверяет релизы при открытии приложения и в фоне, а при блокировке уведомлений показывает ссылку на системные настройки.
 
 ### Сборка 450 — релиз 0.3.2
 
@@ -410,7 +416,7 @@
 - Кнопка «Оформление» берёт высоту и размер текста у штатных кнопок редактора ColorOS.
 - Стекло виджетов на ColorOS 16 использует границы карточки и системное сглаживание углов.
 - Анимация возврата домой обрабатывает кадры без обрезки окна. Если настройки не загрузились при запуске, лаунчер повторяет чтение при разблокировке и возвращении на экран.
-- Защита от сбоя `CardTracker` на ColorOS 16 включается до загрузки настроек CPI.
+- Защита от сбоя `CardTracker` на ColorOS 16 включается до загрузки настроек OFlow.
 
 ### Сборка 442
 
@@ -435,7 +441,7 @@
 
 ### Сборка 439
 
-- В «Оформлении» CPI переключает классические значки и светлый вариант Flux на «Градиент → Тёмный». Уже настроенный тёмный или автоматический режим Flux сохраняется.
+- В «Оформлении» OFlow переключает классические значки и светлый вариант Flux на «Градиент → Тёмный». Уже настроенный тёмный или автоматический режим Flux сохраняется.
 - Увеличение иконок и папок плавно доходит до границы ячейки. Подписи продолжают исчезать при пересоздании текстового слоя лаунчером.
 
 ### Сборка 438
@@ -463,7 +469,7 @@
 - В «Оформлении» стиль «По умолчанию» включает классические иконки ColorOS. Карточка стала шире, угловые кнопки используют стеклянный материал COUI, а образцы берутся из оригинальной иконки «Погоды».
 - В однотонном режиме добавлены кнопки монохрома, цветов обоев и пипетки. Пипетка показывает точку забора и выбранный оттенок, а тап по цветовой шкале плавно перемещает бегунок.
 - Карточка растягивается при лёгком движении вверх и возвращается пружиной. Она закрывается при уходе с рабочего стола. Иконки и папки увеличиваются от центра, а подписи плавно гаснут.
-- Светлое прозрачное стекло сохраняет больше света. Заголовки и кнопки CPI учитывают высоту статус-бара.
+- Светлое прозрачное стекло сохраняет больше света. Заголовки и кнопки OFlow учитывают высоту статус-бара.
 
 ### Сборка 434
 
@@ -498,7 +504,7 @@
 
 ### Сборка 429
 
-- Экраны CPI, Haptic Studio и обновлений используют общий Scaffold COUI. Обновлены поиск с кнопкой отмены, группировка строк и оформление карточек.
+- Экраны OFlow, Haptic Studio и обновлений используют общий Scaffold COUI. Обновлены поиск с кнопкой отмены, группировка строк и оформление карточек.
 - «Оформление» использует нативную панель COUI с размытием, четырьмя образцами в одну строку и градиентной шкалой насыщенности выбранного оттенка.
 - В зимнем эффекте баннера 11 салютов синхронизированы с 11 нотами. Вибрация сильнее, с запасным режимом для моторов без регулировки амплитуды.
 
@@ -509,7 +515,7 @@
 ### Сборка 427 — оформление рабочего стола
 
 - В режиме редактирования ColorOS 17 между «Группа» и «Готово» добавлено «Оформление». Панель COUI показывает штатные иконки, тёмный, прозрачный и однотонный варианты. Для стекла доступны светлый, тёмный и автоматический варианты, для однотонного режима — цвет и насыщенность.
-- Профили используют действующие движки стекла и перекраски CPI. Ручные значения сохраняются и снова применяются через «Иконки» или «Виджеты».
+- Профили используют действующие движки стекла и перекраски OFlow. Ручные значения сохраняются и снова применяются через «Иконки» или «Виджеты».
 
 ### Сборка 426 — исправление обновлений
 
@@ -580,13 +586,13 @@
 
 ### Сборка 414
 
-- Поиск и нижняя панель используют системное размытие ColorOS, когда композитор его предоставляет. Запасная заливка соответствует теме CPI.
+- Поиск и нижняя панель используют системное размытие ColorOS, когда композитор его предоставляет. Запасная заливка соответствует теме OFlow.
 - Сужение поиска пересчитывает только капсулу, а фоны карточек сохраняют форму COUI без отдельных композиций.
 - Внутренние вкладки используют SegmentButton из COUI 2.0 с перетаскиванием бегунка.
 
 ### Сборка 413
 
-- Интерфейс настроек CPI переведён на COUI 2.0. Обновлены панели навигации, поиск, карточки, переключатели, ползунки, меню выбора и диалоги, включая импорт, экспорт и «Ваши настройки».
+- Интерфейс настроек OFlow переведён на COUI 2.0. Обновлены панели навигации, поиск, карточки, переключатели, ползунки, меню выбора и диалоги, включая импорт, экспорт и «Ваши настройки».
 - Раздел «О модуле», выбор приложений для предпросмотра и управление воспроизведением в Haptic Studio используют компоненты COUI 2.0.
 
 ### Сборка 412
@@ -615,7 +621,7 @@
 
 ### Сборка 404
 
-Сборка **404**. Изменения относительно последней публичной сборки **0.2.78 build 329**. APK обновляет установленный CPI с тем же сертификатом и сохраняет настройки.
+Сборка **404**. Изменения относительно последней публичной сборки **0.2.78 build 329**. APK обновляет установленный OFlow с тем же сертификатом и сохраняет настройки.
 
 ### Стекло и рабочий стол
 
@@ -652,9 +658,15 @@
 - Живое стекло обновляется с частотой дисплея до **120 к/с**. Для экранов 165 Гц есть отдельный режим равномерной подачи кадров. При энергосбережении и перегреве тяжёлые запросы замедляются. При свайпе координаты фона следуют за кадром лаунчера.
 - Шторка захватывает область вокруг видимых элементов. Докбар и индикатор страниц делят один обработанный фон при совпадающих настройках. После отключения эффектов освобождаются буферы. Добавлены резервное оформление при сбоях и пауза между повторными запросами фона.
 - В локальном замере программного размытия кадра 720×1440 временные аллокации снизились с **12–18 МиБ до ~4 МиБ** при совпадении результата пиксель в пиксель. Это замер алгоритма на ПК.
-- Основная конфигурация разработки — **OnePlus 13, ColorOS 17**. Набор системных эффектов зависит от версии System UI и лаунчера. Стекло обеих шторок рассчитано на ColorOS 17. Для его работы включите **System UI** в области LSPosed, а для стекла иконок выберите **Flux** в ColorOS. [Инструкция по установке](https://github.com/Kostubet/CPI-Kostubet-Edition/blob/main/INSTALL.md#русский)
+- Основная конфигурация разработки — **OnePlus 13, ColorOS 17**. Набор системных эффектов зависит от версии System UI и лаунчера. Стекло обеих шторок рассчитано на ColorOS 17. Для его работы включите **System UI** в области LSPosed, а для стекла иконок выберите **Flux** в ColorOS. [Инструкция по установке](https://github.com/Kostubet/OFlow/blob/main/INSTALL.md#русский)
 
 ## English
+
+### Build 533
+
+- OFlow checks for notifications on open and while active. Android schedules background checks.
+- New installs use a catalog channel with heads-up alerts, avatars, event and config details, and a summary for multiple unread events.
+- Tapping an alert opens the OFlow inbox. The inbox gear opens Android channel settings.
 
 ### Build 532
 
@@ -954,34 +966,34 @@
 
 ### Build 466 — release 0.3.3
 
-- Added the CPI config catalog with search, previews by glass style, and one-tap application. Publishing and reactions use a CPI account with GitHub sign-in.
+- Added the OFlow config catalog with search, previews by glass style, and one-tap application. Publishing and reactions use a OFlow account with GitHub sign-in.
 - Added likes and favorites with public counts, plus the ability for the catalog admin to pin configs.
 - Home screen Appearance switches styles more smoothly. The panel can be lowered to reveal more icons. Fixed mismatched labels and icons after updating.
 - Reduced the cost of glass when opening Control Center, the notification shade, or the PIN keypad, and when collapsing lock-screen notifications into the capsule.
-- Moved the Updates screen to COUI 17. CPI checks for releases at launch and in the background.
+- Moved the Updates screen to COUI 17. OFlow checks for releases at launch and in the background.
 
 ### Build 465
 
 - The catalog uses a round COUI “+” button with a native glow. The publication form uses a COUI dialog with footer actions.
-- Fixed mismatched desktop Appearance labels and icons when the launcher stays open across a CPI update.
+- Fixed mismatched desktop Appearance labels and icons when the launcher stays open across a OFlow update.
 
 ### Build 464
 
-- Moved the CPI account to About. The catalog has a dedicated COUI search bar and a bottom-right publish button.
+- Moved the OFlow account to About. The catalog has a dedicated COUI search bar and a bottom-right publish button.
 - The COUI dialog shows the preview above config details, groups surfaces by glass material, and uses the COUI circular loading indicator.
 - Added likes, favorites with public counts, and catalog pinning for the owner.
 
 ### Build 462
 
-- CPI accounts use GitHub sign-in. Configs are published under the nickname chosen in CPI.
+- OFlow accounts use GitHub sign-in. Configs are published under the nickname chosen in OFlow.
 
 ### Build 461
 
-- Connected the shared CPI config catalog database. Public registration requires email code delivery to be configured.
+- Connected the shared OFlow config catalog database. Public registration requires email code delivery to be configured.
 
 ### Build 460
 
-- Added a config catalog with search, previews, and settings import. Publishing requires a CPI account with a verified email and a public nickname.
+- Added a config catalog with search, previews, and settings import. Publishing requires a OFlow account with a verified email and a public nickname.
 - Added the catalog backend. Shared access requires a configured server.
 
 ### Build 459
@@ -1026,7 +1038,7 @@
 - Rapid style changes in Appearance reuse the active transition frame to cut screen captures while icons and widgets fade between styles.
 - A short downward swipe lowers the Appearance sheet to reveal more of the home screen. Swipe up to raise it again or swipe farther down to close it.
 - The color sliders and Light / Dark / Auto controls grow into place with a gentle bounce.
-- The Updates screen uses COUI 17. CPI checks for releases when you open it and in the background, and links to Android's settings when update notifications are blocked.
+- The Updates screen uses COUI 17. OFlow checks for releases when you open it and in the background, and links to Android's settings when update notifications are blocked.
 
 ### Build 450 — version 0.3.2
 
@@ -1062,7 +1074,7 @@
 - The Appearance button inherits the height and text size of the native ColorOS edit controls.
 - Widget glass on ColorOS 16 uses the card bounds and native corner smoothing.
 - Home transitions handle frames without a window crop. The launcher retries reading settings on unlock and resume if they were unavailable at startup.
-- The ColorOS 16 `CardTracker` guard is active before CPI settings load.
+- The ColorOS 16 `CardTracker` guard is active before OFlow settings load.
 
 ### Build 442
 
@@ -1087,7 +1099,7 @@
 
 ### Build 439
 
-- CPI Appearance switches Classic and bright Flux icons to Gradient → Dark. Existing dark and automatic Gradient modes are preserved.
+- OFlow Appearance switches Classic and bright Flux icons to Gradient → Dark. Existing dark and automatic Gradient modes are preserved.
 - Icons and folders scale smoothly to their grid limit, and launcher label fades survive text layer rebinds.
 
 ### Build 438
@@ -1115,7 +1127,7 @@
 - Default Appearance selects ColorOS Classic icons. The wider panel uses native COUI glass buttons and samples based on the original Weather icon.
 - Tinted mode adds monochrome, wallpaper colors and an eyedropper that marks the sampled point and color. Tapping the color track moves its thumb smoothly.
 - The panel stretches on a small upward pull and springs back. It closes when leaving the home screen. Icons and folders grow from their centers, and labels fade out.
-- Light clear glass admits more light. CPI headings and controls account for the status-bar inset.
+- Light clear glass admits more light. OFlow headings and controls account for the status-bar inset.
 
 ### Build 434
 
@@ -1150,7 +1162,7 @@
 
 ### Build 429
 
-- CPI, Haptic Studio and Updates use a shared COUI Scaffold, with updated search cancellation, grouped rows and cards.
+- OFlow, Haptic Studio and Updates use a shared COUI Scaffold, with updated search cancellation, grouped rows and cards.
 - Desktop Appearance uses the native COUI sheet and blur, with four samples in one row and a gradient for the selected hue's saturation.
 - The winter banner launches 11 fireworks on the melody's 11 notes. Haptics are stronger with a fallback for motors without amplitude control.
 
@@ -1161,7 +1173,7 @@
 ### Build 427 — desktop appearance
 
 - ColorOS 17 home screen edit mode gains an Appearance button between Group and Done. The COUI sheet offers default, dark, clear, and tinted previews, plus light, dark, and automatic variants and tinted hue and saturation controls.
-- Profiles use CPI's existing glass and tint engines. Manual values are retained and can be restored from Icons or Widgets.
+- Profiles use OFlow's existing glass and tint engines. Manual values are retained and can be restored from Icons or Widgets.
 
 ### Build 426 — update discovery fix
 
@@ -1232,13 +1244,13 @@
 
 ### Build 414
 
-- The search field and bottom bar use ColorOS compositor blur where available, with CPI's theme colors as a fallback.
+- The search field and bottom bar use ColorOS compositor blur where available, with OFlow's theme colors as a fallback.
 - Resizing the search field lays out just the capsule. Cards keep the COUI shape without separate background compositions.
 - Section tabs use COUI 2.0 SegmentButton with a draggable selection indicator.
 
 ### Build 413
 
-- Migrated the CPI settings interface to COUI 2.0. Updated navigation bars, search, cards, switches, sliders, selection menus and dialogs, including import, export and saved settings.
+- Migrated the OFlow settings interface to COUI 2.0. Updated navigation bars, search, cards, switches, sliders, selection menus and dialogs, including import, export and saved settings.
 - The About screen, preview app picker and Haptic Studio playback controls use COUI 2.0 components.
 
 ### Build 412
@@ -1267,7 +1279,7 @@
 
 ### Build 404
 
-Build **404**. Changes since the latest public **0.2.78 build 329**. The APK updates an existing CPI installation signed with the same certificate and preserves its settings.
+Build **404**. Changes since the latest public **0.2.78 build 329**. The APK updates an existing OFlow installation signed with the same certificate and preserves its settings.
 
 ### Glass and home screen
 
@@ -1281,7 +1293,7 @@ Build **404**. Changes since the latest public **0.2.78 build 329**. The APK upd
 ### System UI and lock screen
 
 - **ColorOS 17 Control Center** and **Notification Center** have independent materials and live previews. Supported tiles, media controls, slider tracks, notification cards and actions can inherit or override panel styles. Unsupported surfaces retain stock styling.
-- The Control Center background has independent blur, transparency, brightness and dimming. CPI uses the native ColorOS blur path where available. Material presets are available for both shades.
+- The Control Center background has independent blur, transparency, brightness and dimming. OFlow uses the native ColorOS blur path where available. Material presets are available for both shades.
 - Heads-up banners have independent glass, shadow, highlight, background and entry/exit speed controls, with a test button at the top of the page. Live Alerts use glass for their expanded cards.
 - The volume panel has its own material, brightness, height and highlight controls. Banners and volume keep separate backdrop frames when open together.
 - Updated glass for lock-screen clock digits, PIN buttons, widgets, shortcuts, notification stacks and the notification-count capsule. Added notification corner and clock outline controls. Glass follows wake and unlock transitions, and full-screen AOD blur applies to the wallpaper. Unlock animation controls are available separately.
@@ -1304,4 +1316,4 @@ Build **404**. Changes since the latest public **0.2.78 build 329**. The APK upd
 - Live glass follows the display up to **120 FPS**. An optional cadence mode is available for 165 Hz screens. Battery Saver and severe thermal conditions throttle capture. Wallpaper sampling follows the launcher’s screen position during a swipe.
 - Shade captures are cropped around visible surfaces. The dock and page indicator share processed frames when their settings match. Buffers are released when effects turn off, with stock rendering and retry backoff on capture failure.
 - In a local JVM benchmark on a 720×1440 image, temporary allocations for software blur dropped from **12–18 MiB to ~4 MiB** with pixel-identical output. This is a desktop measurement of the algorithm.
-- The main development configuration is **OnePlus 13 on ColorOS 17**. Available effects depend on the launcher and System UI builds. Glass for both shades targets ColorOS 17. Add **System UI** to the LSPosed scope and enable the **Flux** icon style for icon glass. [Installation guide](https://github.com/Kostubet/CPI-Kostubet-Edition/blob/main/INSTALL.md#english)
+- The main development configuration is **OnePlus 13 on ColorOS 17**. Available effects depend on the launcher and System UI builds. Glass for both shades targets ColorOS 17. Add **System UI** to the LSPosed scope and enable the **Flux** icon style for icon glass. [Installation guide](https://github.com/Kostubet/OFlow/blob/main/INSTALL.md#english)

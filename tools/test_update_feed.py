@@ -5,8 +5,8 @@ from unittest.mock import patch
 import update_feed
 
 
-def release(build=425, tag="v0.3.1"):
-    name = f"CPI-Kostubet-Edition-0.3.1-build{build}.apk"
+def release(build=425, tag="v0.3.1", prefix="OFlow"):
+    name = f"{prefix}-0.3.1-build{build}.apk"
     return {"tag_name": tag, "draft": False, "assets": [{"name": name, "size": 33000000,
             "browser_download_url": f"https://github.com/{update_feed.REPO}/releases/download/{tag}/{name}",
             "digest": "sha256:" + "ab" * 32}]}
@@ -16,11 +16,15 @@ class UpdateFeedTest(unittest.TestCase):
     def test_latest_build_wins_not_last_edited_release(self):
         self.assertEqual(update_feed.select([release(426, "v0.3.1-build426"), release()])["build"], 426)
 
+    def test_accepts_previous_apk_names_under_current_repository(self):
+        previous = release(prefix="CPI-Kostubet-Edition")
+        self.assertEqual(update_feed.select([previous])["apk"]["name"], previous["assets"][0]["name"])
+
     def test_ignores_drafts_bad_checksums_versions_and_foreign_urls(self):
         invalid = []
         for key, value in (("digest", "sha256:bad"), ("size", 0),
                            ("browser_download_url", "https://example.com/update.apk"),
-                           ("name", "CPI-Kostubet-Edition-0.3.0-build426.apk")):
+                           ("name", "OFlow-0.3.0-build426.apk")):
             candidate = release(426, "v0.3.1-build426")
             candidate["assets"][0][key] = value
             invalid.append(candidate)

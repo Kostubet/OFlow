@@ -311,7 +311,7 @@ internal class ModuleActions(
                 toast(activity.getString(R.string.camera_zoom_photo_reset_done))
             }
             "about-6-0", "links-2-1" -> openUrl("https://t.me/KostubetTopics")
-            "about-6-1", "links-2-0", "links-Сайт проекта" -> openUrl("https://github.com/Kostubet/CPI-Kostubet-Edition")
+            "about-6-1", "links-2-0", "links-Сайт проекта" -> openUrl("https://github.com/Kostubet/OFlow")
             "about-ui_support_project" -> openUrl("https://boosty.to/kostubet/single-payment/donation/845158/target?share=target_link")
             else -> showDialog(
                 DialogModel(

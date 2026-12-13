@@ -3155,7 +3155,7 @@ class LegacyMainActivity : AppCompatActivity() {
 
     private fun configFilename(title:String):String {
         val base=title.replace(Regex("[^\\p{L}\\p{N} _-]"),"_").trim().take(60)
-        return "${base.ifBlank {"CPI-config"}}.json"
+        return "${base.ifBlank {"OFlow-config"}}.json"
     }
 
     private fun shareSettings(json:String,title:String){
@@ -3164,7 +3164,7 @@ class LegacyMainActivity : AppCompatActivity() {
                 val directory=java.io.File(cacheDir,"shared-settings").apply {mkdirs()}
                 val oldest=System.currentTimeMillis()-86_400_000L
                 directory.listFiles()?.filter {it.lastModified()<oldest}?.forEach {it.deleteRecursively()}
-                val shareDirectory=java.nio.file.Files.createTempDirectory(directory.toPath(),"CPI-").toFile()
+                val shareDirectory=java.nio.file.Files.createTempDirectory(directory.toPath(),"OFlow-").toFile()
                 val file=java.io.File(shareDirectory,configFilename(title))
                 file.writeText(json)
                 val uri=androidx.core.content.FileProvider.getUriForFile(this,"${BuildConfig.APPLICATION_ID}.logs",file)

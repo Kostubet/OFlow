@@ -1,10 +1,8 @@
 package com.cosmod.launcherglass.ui
 
 import android.Manifest
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -541,7 +539,7 @@ private fun CommunityAndroidNoticeAction() {
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         if (allowed) {
             CommunityNotifications.schedule(context)
-            scope.launch { runCatching { CommunityNotifications.deliver(context.applicationContext) } }
+            scope.launch { CommunityNotifications.refresh(context) }
         }
     }
     IconButton(
@@ -550,8 +548,7 @@ private fun CommunityAndroidNoticeAction() {
                 context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 permission.launch(Manifest.permission.POST_NOTIFICATIONS)
             } else {
-                context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+                context.startActivity(CommunityNotifications.settingsIntent(context))
             }
         },
         material = false,

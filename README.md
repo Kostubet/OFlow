@@ -1,14 +1,18 @@
-# CPI Kostubet Edition
+# OFlow
 
 **Frosted и Liquid Glass для ColorOS** · модуль LSPosed на Kotlin
 
-Зимнее оформление добавляет снег на страницы приложения. Зажатие баннера CPI запускает праздничную мелодию с салютом и вибрацией на каждой ноте. Оба эффекта отключаются отдельно в **О модуле → Настройки**. Прежние звук и вибрация возвращаются при отключении праздничной мелодии.
+Модуль всё ещё на ранней стадии разработки. Возможны сбои и различия между версиями ColorOS.
+
+The module is still in early development. Expect bugs and differences between ColorOS versions.
+
+Зимнее оформление добавляет снег на страницы приложения. Зажатие баннера OFlow запускает праздничную мелодию с салютом и вибрацией на каждой ноте. Оба эффекта отключаются отдельно в **О модуле → Настройки**. Прежние звук и вибрация возвращаются при отключении праздничной мелодии.
 
 [![Kostubet Topics in Telegram](https://img.shields.io/badge/Telegram-Kostubet%20Topics-229ED9?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/KostubetTopics)
 
-[Русский](#русский) · [English](#english) · [Releases](https://github.com/Kostubet/CPI-Kostubet-Edition/releases) · [Actions](https://github.com/Kostubet/CPI-Kostubet-Edition/actions)
+[Русский](#русский) · [English](#english) · [Releases](https://github.com/Kostubet/OFlow/releases) · [Actions](https://github.com/Kostubet/OFlow/actions)
 
-[Изменения в 0.3.0 / What's new in 0.3.0](CHANGELOG.md)
+[Изменения / What's new](CHANGELOG.md)
 
 ## Русский
 
@@ -30,16 +34,16 @@
 
 ### Установка и совместимость
 
-В разделе «Анимации iOS» можно включить движок переходов между приложениями и рабочим столом, настроить наклон и деформацию. На прошивках, где системный переход не поддерживается, CPI сохраняет штатную анимацию.
+В разделе «Анимации iOS» можно включить движок переходов между приложениями и рабочим столом, настроить наклон и деформацию. На прошивках, где системный переход не поддерживается, OFlow сохраняет штатную анимацию.
 
-1. Скачайте подписанный APK из [Releases](https://github.com/Kostubet/CPI-Kostubet-Edition/releases).
-2. Установите его и включите **CPI Kostubet Edition** в LSPosed. Совместимость отдельных функций с Vector ограничена.
+1. Скачайте подписанный APK из [Releases](https://github.com/Kostubet/OFlow/releases).
+2. Установите его и включите **OFlow** в LSPosed. Совместимость отдельных функций с Vector ограничена.
 3. Выберите системный лаунчер в области действия модуля. Для эффектов уведомлений, громкости и экрана блокировки выберите также **System UI**.
-4. В настройках значков ColorOS стиль Flux называется **«Градиент»**. При выборе стиля в «Оформлении» CPI переводит классический режим и «Градиент → Чёткий» в **«Градиент → Тёмный»**. После изменения области действия перезапустите соответствующий процесс.
+4. В настройках значков ColorOS стиль Flux называется **«Градиент»**. При выборе стиля в «Оформлении» OFlow переводит классический режим и «Градиент → Чёткий» в **«Градиент → Тёмный»**. После изменения области действия перезапустите соответствующий процесс.
 
 Основная конфигурация разработки — OnePlus 13, ColorOS 17 и системный лаунчер 17.3.12. Доступность отдельных эффектов зависит от версии прошивки и лаунчера. [Подробнее об установке](INSTALL.md#русский)
 
-Для плавного зума выберите штатную «Камеру» в области CPI в LSPosed и запустите её заново. В CPI откройте «Камера → iOS Smooth Video Zoom», включите сглаживание и выберите нужные виды управления. График реагирует на ручные настройки и меняет шкалу времени под выбранную траекторию. Запишите короткое приближение и отдаление внутри диапазона одного объектива на 1080p и 4K при 30 и 60 FPS. Сравните сохранённые ролики с выключенной функцией. Для проверки быстрого разворота смените направление зума в середине движения. Переходы между объективами выполняет штатная камера. Числа в диагностике доступны при включённом сборе метрик, если камера возвращает коэффициент в метаданных кадров.
+Для плавного зума выберите штатную «Камеру» в области OFlow в LSPosed и запустите её заново. В OFlow откройте «Камера → iOS Smooth Video Zoom», включите сглаживание и выберите нужные виды управления. График реагирует на ручные настройки и меняет шкалу времени под выбранную траекторию. Запишите короткое приближение и отдаление внутри диапазона одного объектива на 1080p и 4K при 30 и 60 FPS. Сравните сохранённые ролики с выключенной функцией. Для проверки быстрого разворота смените направление зума в середине движения. Переходы между объективами выполняет штатная камера. Числа в диагностике доступны при включённом сборе метрик, если камера возвращает коэффициент в метаданных кадров.
 
 В «Функции → Стекло центра управления и уведомлений» выберите панель, включите стекло и настройте материал. Оба эффекта по умолчанию выключены и требуют области **System UI**. У каждого поддерживаемого элемента можно переопределить радиус размытия и непрозрачность либо вернуть системное оформление.
 
@@ -47,11 +51,11 @@
 
 У стекла «Мягкий свет» независимые профили для центра управления, центра уведомлений, уведомлений и развёрнутых активностей на экране блокировки и умной боковой панели. Для первых трёх выберите область **System UI**, для боковой панели — **Умная боковая панель** (`com.coloros.smartsidebar`). После первого включения перезапустите соответствующее системное приложение. Кнопка перезапуска боковой панели находится вверху её раздела. Для плиток и уведомлений в шторке «Мягкий свет» — единственный стиль. В остальных разделах его можно выбрать в меню «Тип стекла» и настроить ширину зоны преломления отдельно.
 
-Откройте **О модуле → Обновления**, чтобы проверить опубликованные сборки, включить уведомления и установить подписанный APK прямо из CPI. Android может запросить разрешение на установку или показать окно подтверждения.
+Откройте **О модуле → Обновления**, чтобы проверить опубликованные сборки, включить уведомления и установить подписанный APK прямо из OFlow. Android может запросить разрешение на установку или показать окно подтверждения.
 
-Начиная со сборки 426, проверка использует публичный файл версии и резервное зеркало; API GitHub остаётся запасным источником. Файл обновляется автоматически после публикации релиза. Если старая сборка не находит обновление из-за лимита API, установите новый APK вручную один раз. Фоновые проверки выполняются примерно раз в 8 часов с учётом ограничений Android; кнопка проверки запрашивает данные сразу.
+Начиная со сборки 426, проверка использует публичный файл версии и резервное зеркало; API GitHub остаётся запасным источником. Файл обновляется автоматически после публикации релиза. Если старая сборка не видит OFlow после переезда репозитория, скачайте подписанный APK из Releases и установите его поверх текущей версии. Фоновые проверки выполняются примерно раз в 8 часов с учётом ограничений Android; кнопка проверки запрашивает данные сразу.
 
-На совместимом лаунчере ColorOS 17 войдите в режим редактирования рабочего стола и нажмите **Оформление**. Режим «По умолчанию» возвращает штатный вид иконок и виджетов. Чтобы снова применить прежние настройки CPI, выберите **Использовать ручные настройки** в разделе «Иконки» или «Виджеты».
+На совместимом лаунчере ColorOS 17 войдите в режим редактирования рабочего стола и нажмите **Оформление**. Режим «По умолчанию» возвращает штатный вид иконок и виджетов. Чтобы снова применить прежние настройки OFlow, выберите **Использовать ручные настройки** в разделе «Иконки» или «Виджеты».
 
 В каждом разделе стекла настройки «Размытие» и «Прозрачность размытия» находятся сразу после выбора материала. Прозрачность определяет, сколько исходного фона видно через размытый слой. У нового движка остаются настройки оптики. Живой фон обновляется автоматически с целью до 120 к/с. Фактическая частота зависит от дисплея и того, как быстро система отдаёт новые кадры.
 
@@ -59,7 +63,7 @@
 
 ### Каталог конфигов
 
-Откройте **Функции → Каталог конфигов**. Ищите по названию, описанию или нику автора. Нажмите на конфиг, чтобы открыть предпросмотр на своих обоях. Поверхности в предпросмотре сгруппированы по типу стекла. Для публикации войдите через GitHub в **О модуле → Аккаунт CPI**, выберите публичный ник и нажмите «+» внизу каталога. Свои конфиги можно удалить из каталога через «Мои публикации». Лайки и избранное привязаны к аккаунту CPI. Их счётчики видны всем.
+Откройте **Функции → Каталог конфигов**. Ищите по названию, описанию или нику автора. Нажмите на конфиг, чтобы открыть предпросмотр на своих обоях. Поверхности в предпросмотре сгруппированы по типу стекла. Для публикации войдите через GitHub в **О модуле → Аккаунт OFlow**, выберите публичный ник и нажмите «+» внизу каталога. Свои конфиги можно удалить из каталога через «Мои публикации». Лайки и избранное привязаны к аккаунту OFlow. Их счётчики видны всем.
 
 Для включения каталога в сборке подключите [сервер каталога](supabase/README.md).
 
@@ -73,7 +77,7 @@
 
 На Windows используйте `gradlew.bat`. Gradle записывает APK в `app/build/outputs/apk/release/app-release.apk`.
 
-GitHub Actions запускает сборку, lint и unit-тесты при изменениях `main` и в pull request. В отчёте запуска доступны APK `cpi-preview` и результаты проверок `android-checks`. APK из CI подписан тестовым ключом для пробной установки. Подписанные обновления находятся в Releases.
+GitHub Actions запускает сборку, lint и unit-тесты при изменениях `main` и в pull request. В отчёте запуска доступны APK `oflow-preview` и результаты проверок `android-checks`. APK из CI подписан тестовым ключом для пробной установки. Подписанные обновления находятся в Releases.
 
 Для новой публикации обновите `versionName` и `versionCode`, отправьте коммит и поставьте соответствующий тег. После проверок Actions подпишет APK и опубликует предварительный релиз с файлом SHA-256.
 
@@ -82,18 +86,18 @@ git tag v0.2.78-build328
 git push origin v0.2.78-build328
 ~~~
 
-Для подписи используются секреты GitHub Actions `CPI_SIGNING_KEYSTORE`, `CPI_SIGNING_STORE_PASSWORD` и `CPI_SIGNING_KEY_PASSWORD`. Переменные `CPI_SIGNING_KEY_ALIAS` и `CPI_SIGNING_CERT_SHA256` задают псевдоним и отпечаток сертификата. Для обновления установленного CPI нужен прежний сертификат.
+Для подписи используются секреты GitHub Actions `CPI_SIGNING_KEYSTORE`, `CPI_SIGNING_STORE_PASSWORD` и `CPI_SIGNING_KEY_PASSWORD`. Переменные `CPI_SIGNING_KEY_ALIAS` и `CPI_SIGNING_CERT_SHA256` задают псевдоним и отпечаток сертификата. Для обновления установленного OFlow нужен прежний сертификат.
 
 ### Исходники и поддержка
 
 - [Архитектура рендера](ARCHITECTURE.md) и [настройки материалов](CUSTOM_GLASS.md).
 - [Как предложить изменения](CONTRIBUTING.md#русский).
-- [Сообщить об ошибке](https://github.com/Kostubet/CPI-Kostubet-Edition/issues/new/choose) или обсудить её в [Kostubet Topics](https://t.me/KostubetTopics).
+- [Сообщить об ошибке](https://github.com/Kostubet/OFlow/issues/new/choose) или обсудить её в [Kostubet Topics](https://t.me/KostubetTopics).
 - [Лицензия GPL v3](COPYING), [благодарности и сторонний код](THIRD_PARTY_NOTICES.md), [поддержать разработку](https://pay.cloudtips.ru/p/e6230fb4).
 
 ## English
 
-Winter decoration adds snowfall throughout the app. Holding the CPI banner plays a festive melody with a firework and haptic tap on every note. Both effects have separate switches in **About → Settings**. Disabling the festive melody restores the original audio and vibration.
+Winter decoration adds snowfall throughout the app. Holding the OFlow banner plays a festive melody with a firework and haptic tap on every note. Both effects have separate switches in **About → Settings**. Disabling the festive melody restores the original audio and vibration.
 
 An LSPosed module written in Kotlin that brings Frosted and Liquid Glass design to launcher icons. A beautiful icon backdrop engine with nice customisation. A fork of [CherryPick Icons](https://github.com/immorgue/CherryPick-Icons).
 
@@ -111,23 +115,23 @@ An LSPosed module written in Kotlin that brings Frosted and Liquid Glass design 
 
 ### Installation
 
-The iOS Animations page lets you enable the transition engine for opening apps and returning home and adjust tilt and deformation. CPI uses the stock animation on firmware where the system transition is unsupported.
+The iOS Animations page lets you enable the transition engine for opening apps and returning home and adjust tilt and deformation. OFlow uses the stock animation on firmware where the system transition is unsupported.
 
-Install the signed APK from [Releases](https://github.com/Kostubet/CPI-Kostubet-Edition/releases). Enable the module in LSPosed and select the system launcher. Some features have limited compatibility with Vector. Select **System UI** for system overlays and the lock screen. ColorOS calls its Flux icon style **Gradient**. Choosing a CPI Appearance style changes Classic and Gradient → Bright to **Gradient → Dark**. The main development device is the OnePlus 13 on ColorOS 17 with launcher 17.3.12. Feature availability depends on the firmware. [Full installation guide](INSTALL.md#english)
+Install the signed APK from [Releases](https://github.com/Kostubet/OFlow/releases). Enable the module in LSPosed and select the system launcher. Some features have limited compatibility with Vector. Select **System UI** for system overlays and the lock screen. ColorOS calls its Flux icon style **Gradient**. Choosing a OFlow Appearance style changes Classic and Gradient → Bright to **Gradient → Dark**. The main development device is the OnePlus 13 on ColorOS 17 with launcher 17.3.12. Feature availability depends on the firmware. [Full installation guide](INSTALL.md#english)
 
-To test smooth zoom, add stock Camera to the LSPosed scope and reopen it. In CPI, open **Camera → iOS Smooth Video Zoom**, turn it on, and select the controls to smooth. The graph updates with manual adjustments and scales its time axis to the trajectory. Compare saved recordings at 1080p and 4K, at 30 and 60 FPS, while zooming within one lens range and changing direction mid-zoom. Lens switches use the stock camera path.
+To test smooth zoom, add stock Camera to the LSPosed scope and reopen it. In OFlow, open **Camera → iOS Smooth Video Zoom**, turn it on, and select the controls to smooth. The graph updates with manual adjustments and scales its time axis to the trajectory. Compare saved recordings at 1080p and 4K, at 30 and 60 FPS, while zooming within one lens range and changing direction mid-zoom. Lens switches use the stock camera path.
 
 Soft-light glass has independent profiles for control center, notification shade, lock-screen notifications and expanded live activities, and Smart Sidebar. Select **System UI** in LSPosed for the first three, or **Smart Sidebar** (`com.coloros.smartsidebar`) for the sidebar. Restart the affected system app after enabling the effect for the first time. The Smart Sidebar settings have a restart button. Soft Light is the only card material for Control Center and Notification Center. In other glass sections, choose it under Glass type to adjust the refraction width.
 
-Open **About → Updates** to check releases, receive update notifications, and install a signed build from CPI. Android may ask for installation permission or confirmation.
+Open **About → Updates** to check releases, receive update notifications, and install a signed build from OFlow. Android may ask for installation permission or confirmation.
 
 Starting with build 426, checks use a public release manifest and a fallback mirror, with the GitHub API as a backup. Release publication refreshes the manifest automatically. If an older build cannot discover updates because of the API quota, install the new APK manually once. Background checks run roughly every eight hours subject to Android scheduling; the check button requests fresh data immediately.
 
-On a compatible ColorOS 17 launcher, enter home screen edit mode and tap **Appearance**. Default restores the stock icon and widget appearance. Select **Use manual settings** in Icons or Widgets to reapply your saved CPI settings.
+On a compatible ColorOS 17 launcher, enter home screen edit mode and tap **Appearance**. Default restores the stock icon and widget appearance. Select **Use manual settings** in Icons or Widgets to reapply your saved OFlow settings.
 
 ### Config catalog
 
-Open **Features → Config catalog**. Search by title, description, or the author’s nickname. Open a result to preview it with your wallpaper. Preview surfaces are grouped by glass material. To publish, sign in with GitHub under **About → CPI account**, choose a public nickname, and tap “+” at the bottom of the catalog. You can remove your configs under “My publications.” Like and favorite configs with your CPI account. Both counts are public.
+Open **Features → Config catalog**. Search by title, description, or the author’s nickname. Open a result to preview it with your wallpaper. Preview surfaces are grouped by glass material. To publish, sign in with GitHub under **About → OFlow account**, choose a public nickname, and tap “+” at the bottom of the catalog. You can remove your configs under “My publications.” Like and favorite configs with your OFlow account. Both counts are public.
 
 To enable the catalog in a build, connect the [catalog backend](supabase/README.md).
 
@@ -135,6 +139,6 @@ To enable the catalog in a build, connect the [catalog backend](supabase/README.
 
 The settings interface uses the official COUI 2.0.0 Android libraries from Maven Central. [COUI source](https://github.com/suqi8/coui/tree/v2.0.0)
 
-Use JDK 21 and Android SDK API 37. Run `./gradlew :app:assembleRelease :app:lintRelease :app:testDebugUnitTest` or use `gradlew.bat` on Windows. [GitHub Actions](https://github.com/Kostubet/CPI-Kostubet-Edition/actions) runs these checks and uploads a test APK. A tag of the form `v<versionName>-build<versionCode>` publishes a signed prerelease and SHA-256 checksum after the checks pass.
+Use JDK 21 and Android SDK API 37. Run `./gradlew :app:assembleRelease :app:lintRelease :app:testDebugUnitTest` or use `gradlew.bat` on Windows. [GitHub Actions](https://github.com/Kostubet/OFlow/actions) runs these checks and uploads a test APK. A tag of the form `v<versionName>-build<versionCode>` publishes a signed prerelease and SHA-256 checksum after the checks pass.
 
-[Contribute](CONTRIBUTING.md#english) · [Report a bug](https://github.com/Kostubet/CPI-Kostubet-Edition/issues/new/choose) · [Telegram forum](https://t.me/KostubetTopics) · [GPL v3](COPYING) · [Credits](THIRD_PARTY_NOTICES.md)
+[Contribute](CONTRIBUTING.md#english) · [Report a bug](https://github.com/Kostubet/OFlow/issues/new/choose) · [Telegram forum](https://t.me/KostubetTopics) · [GPL v3](COPYING) · [Credits](THIRD_PARTY_NOTICES.md)

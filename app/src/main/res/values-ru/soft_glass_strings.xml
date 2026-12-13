@@ -3,7 +3,7 @@
     <string name="soft_glass_panel_material">Стекло</string>
     <string name="soft_glass_lock">Стекло «Мягкий свет» для уведомлений</string>
     <string name="soft_glass_sidebar">Умная боковая панель</string>
-    <string name="soft_glass_sidebar_hint">Добавьте «Умную боковую панель» (com.coloros.smartsidebar) в область CPI в LSPosed. После первого включения эффекта перезапустите панель.</string>
+    <string name="soft_glass_sidebar_hint">Добавьте «Умную боковую панель» (com.coloros.smartsidebar) в область OFlow в LSPosed. После первого включения эффекта перезапустите панель.</string>
     <string name="soft_glass_hint">Использует системный материал ColorOS 17. После первого включения перезапустите нужное системное приложение.</string>
     <string name="soft_glass_strength">Сила эффекта</string>
     <string name="soft_glass_blur">Размытие стекла</string>
@@ -19,6 +19,6 @@
     <string name="soft_glass_sidebar_restart">Перезапустить умную боковую панель</string>
     <string name="soft_glass_sidebar_restart_confirm">Боковая панель закроется. Чтобы открыть её снова, проведи пальцем от края экрана.</string>
     <string name="soft_glass_sidebar_restarted">Перезапуск запрошен. Открой боковую панель снова.</string>
-    <string name="soft_glass_sidebar_restart_failed">Перезапустить боковую панель не удалось. Включи её в области CPI в LSPosed или выдай CPI root-доступ.</string>
+    <string name="soft_glass_sidebar_restart_failed">Перезапустить боковую панель не удалось. Включи её в области OFlow в LSPosed или выдай OFlow root-доступ.</string>
     <string name="soft_glass_material">Мягкий свет</string>
 </resources>

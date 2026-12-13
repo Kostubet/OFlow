@@ -69,8 +69,8 @@
     <string name="ui_settings">Settings</string>
     <string name="ui_lsposed_enabled">LSPosed active</string>
     <string name="ui_lsposed_disabled">LSPosed inactive</string>
-    <string name="ui_cherrypick_enabled">CPI активен</string>
-    <string name="ui_cherrypick_disabled">CPI неактивен</string>
+    <string name="ui_cherrypick_enabled">OFlow активен</string>
+    <string name="ui_cherrypick_disabled">OFlow неактивен</string>
     <string name="ui_scope_missing">Launcher is not selected in scope</string>
     <string name="ui_scope_unknown">Could not check launcher scope</string>
     <string name="ui_reset_hold">Reset to defaults: hold for 1.5 seconds</string>
@@ -103,7 +103,7 @@
     <string name="ui_module_description">A toolbox for launcher glass and system effects on ColorOS</string>
     <string name="ui_log_error">Could not read logs: %1$s</string>
     <string name="ui_flux_only_title">Unsupported icon style</string>
-    <string name="ui_flux_only_warning">A different icon style is selected. CPI Kostubet Edition currently supports only Flux icons. Select Flux in the system icon settings for correct appearance and animations.</string>
+    <string name="ui_flux_only_warning">A different icon style is selected. OFlow currently supports only Flux icons. Select Flux in the system icon settings for correct appearance and animations.</string>
     <string name="ui_credits_title">With help from</string>
     <string name="ui_link_error">Could not open link</string>
     <string name="ui_blur_style">Glass style</string>
@@ -159,7 +159,7 @@
     <string name="ui_config_import_preview">Preview import dialog</string>
     <string name="ui_config_save_file">Save JSON file</string>
     <string name="ui_config_pick_file">Choose a configuration file</string>
-    <string name="ui_config_legacy_title">CPI configuration</string>
+    <string name="ui_config_legacy_title">OFlow configuration</string>
     <string name="ui_config_apply">Apply</string>
     <string name="ui_config_local_preview">Appearance on this device</string>
     <string name="ui_config_loading">Loading from this device…</string>
@@ -173,7 +173,7 @@
     <string name="ui_boot_restart">Restart launcher after reboot</string>
     <string name="ui_boot_restart_hint">Once per boot, after the first unlock within 15 minutes of a reboot, while the module is enabled. Ordinary unlocks never restart the launcher; if the system delays the boot event past that window, the restart is skipped.</string>
     <string name="ui_boot_restart_toast">Show restart message</string>
-    <string name="ui_boot_restart_message">Restarting the launcher after unlock for CPI Kostubet Edition.</string>
+    <string name="ui_boot_restart_message">Restarting the launcher after unlock for OFlow.</string>
     <string name="ui_boot_restart_failed">Could not restart the launcher after startup.</string>
     <string name="ui_haze_title">Liquid Glass light</string>
     <string name="ui_haze_strength">Overall strength</string>
@@ -215,7 +215,7 @@
     <string name="banner_test">Send a test notification</string>
     <string name="banner_test_channel_settings">Test channel settings</string>
     <string name="banner_test_hint">If a banner does not appear, allow pop-up notifications for the test channel in system settings.</string>
-    <string name="banner_test_channel">CPI notification test</string>
+    <string name="banner_test_channel">OFlow notification test</string>
     <string name="banner_test_text">Liquid Glass and banner animation preview</string>
     <string name="banner_test_permission">Allow notifications to play the test banner.</string>
     <string name="island_opacity">Darkening</string>
@@ -388,7 +388,7 @@
     <string name="ui_dark_contour_overlap">Highlight over the contour</string>
     <string name="lock_glass_title">Lock screen</string>
     <string name="lock_glass_keywords">lock screen keyguard PIN passcode clock widgets flashlight camera shortcuts Frosted Liquid Glass notifications</string>
-    <string name="lock_glass_hint">Enable System UI for CPI in LSPosed. Each surface has its own glass settings.</string>
+    <string name="lock_glass_hint">Enable System UI for OFlow in LSPosed. Each surface has its own glass settings.</string>
     <string name="lock_glass_pin">PIN keypad</string>
     <string name="lock_glass_clock">Clock digits</string>
     <string name="lock_glass_notifications">Lock screen notifications</string>
@@ -478,7 +478,7 @@
     <string name="ui_dock_backdrop_saturation">Backdrop saturation</string>
     <string name="ui_dock_backdrop_darkness">Backdrop darkening</string>
     <string name="ui_framework_warning_title">Framework compatibility</string>
-    <string name="ui_framework_warning_text">Vector detected. CPI is designed for the original LSPosed. Vector does not support all CPI features and may behave incorrectly.</string>
+    <string name="ui_framework_warning_text">Vector detected. OFlow is designed for the original LSPosed. Vector does not support all OFlow features and may behave incorrectly.</string>
     <string name="ui_framework_download">Download LSPosed</string>
     <string name="ui_catalog_launcher">System Launcher</string>
     <string name="ui_catalog_systemui">System UI</string>

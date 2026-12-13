@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ColorOSLauncherGlass"
+rootProject.name = "OFlow"
 include(":app")

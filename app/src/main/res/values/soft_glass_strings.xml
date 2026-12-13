@@ -3,7 +3,7 @@
     <string name="soft_glass_panel_material">Glass</string>
     <string name="soft_glass_lock">Soft-light glass for lock screen notifications</string>
     <string name="soft_glass_sidebar">Smart Sidebar</string>
-    <string name="soft_glass_sidebar_hint">Add Smart Sidebar (com.coloros.smartsidebar) to the CPI scope in LSPosed. Restart the sidebar after first enabling the effect.</string>
+    <string name="soft_glass_sidebar_hint">Add Smart Sidebar (com.coloros.smartsidebar) to the OFlow scope in LSPosed. Restart the sidebar after first enabling the effect.</string>
     <string name="soft_glass_hint">Uses the ColorOS 17 system material. After enabling it for the first time, restart the affected system app.</string>
     <string name="soft_glass_strength">Effect strength</string>
     <string name="soft_glass_blur">Blur spread</string>
@@ -19,6 +19,6 @@
     <string name="soft_glass_sidebar_restart">Restart Smart Sidebar</string>
     <string name="soft_glass_sidebar_restart_confirm">The sidebar will close briefly. Swipe from the edge to open it again.</string>
     <string name="soft_glass_sidebar_restarted">Restart requested. Open Smart Sidebar again.</string>
-    <string name="soft_glass_sidebar_restart_failed">Could not restart Smart Sidebar. Enable its LSPosed scope or grant CPI root access.</string>
+    <string name="soft_glass_sidebar_restart_failed">Could not restart Smart Sidebar. Enable its LSPosed scope or grant OFlow root access.</string>
     <string name="soft_glass_material">Soft Light</string>
 </resources>

@@ -16,8 +16,8 @@
     <string name="camera_zoom_lens_crop_desc">Smoothly crops the new lens frame during zoom-out camera switches in Video mode</string>
     <string name="camera_zoom_default_gallery">Use default gallery</string>
     <string name="camera_zoom_default_gallery_desc">Open photos and videos from the camera thumbnail in the system default gallery app</string>
-    <string name="camera_zoom_verify_hint">Experimental. Capture zoom is available only after CPI verifies the zoom controller of the stock camera.</string>
-    <string name="camera_zoom_scope_hint">In LSPosed, add stock Camera to the scope of CPI. Then close and reopen Camera.</string>
+    <string name="camera_zoom_verify_hint">Experimental. Capture zoom is available only after OFlow verifies the zoom controller of the stock camera.</string>
+    <string name="camera_zoom_scope_hint">In LSPosed, add stock Camera to the scope of OFlow. Then close and reopen Camera.</string>
     <string name="camera_zoom_mode">Motion mode</string>
     <string name="camera_zoom_custom">Custom tuning</string>
     <string name="camera_zoom_speed_in">Zoom-in speed</string>

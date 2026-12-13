@@ -100,9 +100,9 @@ internal class CouiAboutPage(
                         }
                         item {
                             ArrowPreference(title = context.getString(R.string.ui_github_repository),
-                                summary = "Kostubet/CPI-Kostubet-Edition",
+                                summary = "Kostubet/OFlow",
                                 startAction = { Icon(painterResource(R.drawable.ic_cpi_code), null) },
-                                onClick = { onLink("https://github.com/Kostubet/CPI-Kostubet-Edition") })
+                                onClick = { onLink("https://github.com/Kostubet/OFlow") })
                         }
                     }
                 }

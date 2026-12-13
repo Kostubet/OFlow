@@ -1,21 +1,21 @@
 <resources>
     <string name="cpi_updates_rate_limit">GitHub временно ограничил запросы обновлений. Попробуйте позже или через другую сеть.</string>
     <string name="cpi_updates_title">Обновления</string>
-    <string name="cpi_updates_available">Доступно обновление CPI</string>
+    <string name="cpi_updates_available">Доступно обновление OFlow</string>
     <string name="cpi_updates_current">Установлено · %1$s (сборка %2$d)</string>
     <string name="cpi_updates_version">Доступно · %1$s (сборка %2$d)</string>
     <string name="cpi_updates_check">Проверить обновления</string>
     <string name="cpi_updates_checking">Проверяем GitHub…</string>
     <string name="cpi_updates_notifications">Уведомлять о новых сборках</string>
     <string name="cpi_updates_notification_settings">Настройки уведомлений</string>
-    <string name="cpi_updates_notifications_blocked">Разрешите уведомления CPI и включите канал «Обновления» в настройках Android.</string>
+    <string name="cpi_updates_notifications_blocked">Разрешите уведомления OFlow и включите канал «Обновления» в настройках Android.</string>
     <string name="cpi_updates_current_latest">Установлена последняя доступная сборка</string>
     <string name="cpi_updates_check_error">Не удалось проверить обновления</string>
     <string name="cpi_updates_install">Установить</string>
     <string name="cpi_updates_download">Загрузка · %1$d%%</string>
     <string name="cpi_updates_installing">Устанавливаем обновление…</string>
     <string name="cpi_updates_install_error">Не удалось скачать, проверить или установить обновление</string>
-    <string name="cpi_updates_confirm">Подтвердите обновление CPI</string>
+    <string name="cpi_updates_confirm">Подтвердите обновление OFlow</string>
     <string name="cpi_updates_notes_title">Что нового</string>
     <string name="cpi_updates_notes_version">Версия %1$s · Сборка %2$d</string>
 </resources>

@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
 
-/** Navigation and toolbar vectors from the CPI-KBE module's drawable resources. */
+/** Navigation and toolbar vectors from the OFlow module's drawable resources. */
 internal object ModuleGlyphs {
     val filledTabs = listOf(
         glyph("ic_cpi_home", "M12,2L2,10H4V21H10V15H14V21H20V10H22L12,2Z"),

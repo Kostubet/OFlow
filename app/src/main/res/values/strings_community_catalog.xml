@@ -45,4 +45,9 @@
     <string name="community_avatar_pending_removal">Will be removed when you save</string>
     <string name="community_avatar_reset">Undo avatar change</string>
     <string name="community_comment_input">Add a comment…</string>
+    <string name="community_notification_channel_description">Follows, comments, replies, mentions, and moderation notices</string>
+    <plurals name="community_android_unread_count">
+        <item quantity="one">%d new notification</item>
+        <item quantity="other">%d new notifications</item>
+    </plurals>
 </resources>

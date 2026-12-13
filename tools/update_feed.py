@@ -7,10 +7,10 @@ import re
 import urllib.error
 import urllib.request
 
-REPO = "Kostubet/CPI-Kostubet-Edition"
+REPO = "Kostubet/OFlow"
 PATH = "updates/latest.json"
 TAG = re.compile(r"v(\d+\.\d+\.\d+)(?:-build(\d+))?")
-APK = re.compile(r"CPI-Kostubet-Edition-(\d+\.\d+\.\d+)-build(\d+)\.apk")
+APK = re.compile(r"(?:OFlow|CPI-Kostubet-Edition)-(\d+\.\d+\.\d+)-build(\d+)\.apk")
 
 
 def select(releases):
@@ -41,9 +41,9 @@ def select(releases):
                         "apk": {"name": name, "url": url, "size": size, "sha256": digest[7:].lower()}}
                 notes = release.get("body")
                 if isinstance(notes, str) and notes.strip():
-                    best["notes"] = notes.strip()[:6000]
+                    best["notes"] = notes.strip()[:10000]
     if best is None:
-        raise ValueError("No published CPI APK with a valid SHA-256 digest")
+        raise ValueError("No published OFlow APK with a valid SHA-256 digest")
     return best
 
 
@@ -57,7 +57,7 @@ def api(path, payload=None):
         f"https://api.github.com/repos/{REPO}/{path}",
         data=None if payload is None else json.dumps(payload).encode(),
         headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
-                 "User-Agent": "CPI-update-feed", "Content-Type": "application/json"},
+                 "User-Agent": "OFlow-update-feed", "Content-Type": "application/json"},
         method="GET" if payload is None else "PUT")
     with urllib.request.urlopen(request, timeout=30) as response:
         return json.load(response)
