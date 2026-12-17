@@ -17,7 +17,13 @@ object SettingsDefaults {
         val hadSavedValues = prefs.all.isNotEmpty()
         if(!prefs.getBoolean("island_view_discovery_v2",false))prefs.edit()
             .putBoolean("island_glass_enabled",false).putBoolean("island_view_discovery_v2",true).apply()
-        val removed=listOf("refraction_before_blur","folder_refraction_before_blur","photo_widget_refraction_before_blur")
+        val removed = listOf(
+            "camera_zoom_enabled", "camera_zoom_pinch", "camera_zoom_slider", "camera_zoom_steps",
+            "camera_zoom_mode", "camera_zoom_curve", "camera_zoom_in", "camera_zoom_out", "camera_zoom_max",
+            "camera_zoom_smoothing", "camera_zoom_acceleration", "camera_zoom_braking", "camera_zoom_jerk",
+            "camera_zoom_inertia", "camera_zoom_response", "camera_zoom_sensitivity",
+            "camera_zoom_bezier_first", "camera_zoom_bezier_second",
+            "refraction_before_blur","folder_refraction_before_blur","photo_widget_refraction_before_blur")
         if(removed.any(prefs::contains))prefs.edit().apply {removed.forEach {remove(it)}}.apply()
         if(prefs.contains("blur_dither") || prefs.contains("blur_dither_strength"))prefs.edit().apply {
             if(!prefs.contains(SettingsProvider.KEY_COLOR_DEPTH_ENABLED))putBoolean(SettingsProvider.KEY_COLOR_DEPTH_ENABLED,prefs.getBoolean("blur_dither",false))
@@ -166,7 +172,7 @@ object SettingsDefaults {
         editor.remove("color_theme").putInt("color_profiles_revision", 1).apply()
     }
     private val booleans = OpticalSettings.booleans + FlexibleGridSettings.booleans + com.cosmod.launcherglass.camera.CameraZoomSettings.booleans + mapOf(
-        StatusBarBlurSettings.ENABLED to false,
+
         WinterEffects.SNOW to true,
         WinterEffects.MELODY to true,
         SettingsProvider.KEY_BOOT_RESTART to true,
@@ -174,7 +180,7 @@ object SettingsDefaults {
         SettingsProvider.KEY_DEVELOPER_MODE to false,
         SettingsProvider.KEY_GPU_EFFECTS to true,
         SettingsProvider.KEY_COLOR_DEPTH_ENABLED to false,
-        WallpaperGlowSettings.ENABLED to true,
+
         SettingsProvider.KEY_DISABLE_EDGE_OPTIMIZATION to true,
         SettingsProvider.KEY_OPTIMIZE_MINI_ICONS to true,
         // Experimental and untested on devices: explicit developer opt-in only.
@@ -195,7 +201,7 @@ object SettingsDefaults {
         SettingsProvider.KEY_DESIGN_ENABLED to true,
         SettingsProvider.KEY_VOLUME_ENABLED to true
     )
-    private val integers = OpticalSettings.integers + FlexibleGridSettings.integers + WallpaperGlowSettings.defaults + com.cosmod.launcherglass.camera.CameraZoomSettings.integers + StatusBarBlurSettings.integers + mapOf(
+    private val integers = OpticalSettings.integers + FlexibleGridSettings.integers + com.cosmod.launcherglass.camera.CameraZoomSettings.integers + mapOf(
         SettingsProvider.KEY_PHOTO_WIDGET_MATERIAL to 1,
         SettingsProvider.KEY_DOCK_BLUR to 14,
 
@@ -251,7 +257,7 @@ object SettingsDefaults {
     internal fun schema(): Map<String, Any> = ((booleans - SettingsProvider.KEY_BOOT_RESTART - SettingsProvider.KEY_BOOT_RESTART_TOAST - SettingsProvider.KEY_MD3_UI) + integers + mapOf(FolderSettingsKeys.OWN to false) +
         FolderSettingsKeys.booleans.associate { FolderSettingsKeys.key(it) to booleans.getValue(it) } +
         FolderSettingsKeys.integers.associate { FolderSettingsKeys.key(it) to integers.getValue(it) }) - retiredBlurKeys -
-        com.cosmod.launcherglass.camera.CameraZoomSettings.ENABLED - com.cosmod.launcherglass.camera.CameraZoomSettings.DIAGNOSTICS
+        com.cosmod.launcherglass.camera.CameraZoomSettings.DIAGNOSTICS
 
     fun portable(): Map<String, Any> = schema() + factory.orEmpty()
     internal fun hasFactoryValue(key: String) = factory?.containsKey(key) == true

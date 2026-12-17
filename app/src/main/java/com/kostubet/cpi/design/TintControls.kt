@@ -88,7 +88,7 @@ internal data class TintTarget(
                     PrefBinding.Bool(WidgetSettings.WALLPAPER_TINT))
                 key == "widget_logo_hue" -> TintTarget(row, binding, channel("saturation"),
                     channel("brightness"), PrefBinding.SliderInt("widget_logo_transparency", inverse = true))
-                key == "icon_logo_hue" -> TintTarget(row, binding, channel("saturation"), channel("brightness"))
+                key == "glyph_shadow_hue" || key == "icon_logo_hue" -> TintTarget(row, binding, channel("saturation"), channel("brightness"))
                 key == "banner_plate_hue" -> TintTarget(row, binding, channel("saturation"), channel("brightness"),
                     channel("opacity"), PrefBinding.Bool("surface_4_tint_wallpaper"))
                 key.startsWith("surface_") -> TintTarget(row, binding, channel("saturation"), channel("brightness"),

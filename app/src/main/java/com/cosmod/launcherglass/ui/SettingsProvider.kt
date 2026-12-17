@@ -88,15 +88,10 @@ class SettingsProvider : ContentProvider() {
                 bundle.putBoolean("applied", true)
             }
             METHOD_GET_ALL -> {
-                StatusBarBlurSettings.copy(prefs, bundle)
                 FlexibleGridSettings.copy(prefs, bundle)
                 bundle.putInt(KEY_NATIVE_FLUX_SUPPORT,prefs.getInt(KEY_NATIVE_FLUX_SUPPORT,0))
                 OpticalSettings.booleans.forEach {(k,v)->bundle.putBoolean(k,prefs.getBoolean(k,v))}
                 OpticalSettings.integers.forEach {(k,v)->bundle.putInt(k,prefs.getInt(k,v).coerceIn(OpticalSettings.minimum(k),OpticalSettings.maximum(k)))}
-                bundle.putBoolean(WallpaperGlowSettings.ENABLED,prefs.getBoolean(WallpaperGlowSettings.ENABLED,true))
-                WallpaperGlowSettings.defaults.forEach {(key,default)->
-                    bundle.putInt(key,prefs.getInt(key,default).coerceIn(0,WallpaperGlowSettings.maximum(key)))
-                }
                 bundle.putInt(KEY_PHOTO_WIDGET_MATERIAL,prefs.getInt(KEY_PHOTO_WIDGET_MATERIAL,1).coerceIn(0,1))
                 bundle.putInt(KEY_DOCK_BLUR,prefs.getInt(KEY_DOCK_BLUR,14).coerceIn(0,40))
 
@@ -185,10 +180,6 @@ class SettingsProvider : ContentProvider() {
                     val editor = prefs.edit()
                     OpticalSettings.booleans.forEach {(k,_)->if(b.containsKey(k))editor.putBoolean(k,b.getBoolean(k))}
                     OpticalSettings.integers.forEach {(k,_)->if(b.containsKey(k))editor.putInt(k,b.getInt(k).coerceIn(OpticalSettings.minimum(k),OpticalSettings.maximum(k)))}
-                    if(b.containsKey(WallpaperGlowSettings.ENABLED))editor.putBoolean(WallpaperGlowSettings.ENABLED,b.getBoolean(WallpaperGlowSettings.ENABLED))
-                    WallpaperGlowSettings.defaults.forEach {(key,_)->
-                        if(b.containsKey(key))editor.putInt(key,b.getInt(key).coerceIn(0,WallpaperGlowSettings.maximum(key)))
-                    }
                     if(b.containsKey(KEY_PHOTO_WIDGET_MATERIAL))editor.putInt(KEY_PHOTO_WIDGET_MATERIAL,b.getInt(KEY_PHOTO_WIDGET_MATERIAL).coerceIn(0,1))
                     if(b.containsKey(KEY_DOCK_BLUR))editor.putInt(KEY_DOCK_BLUR,b.getInt(KEY_DOCK_BLUR).coerceIn(0,40))
 

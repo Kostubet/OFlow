@@ -179,7 +179,7 @@ internal class ShadeGlassPreview(
         paint.color = if (active || !dark) 0xffe9ebf0.toInt() else 0xff282b36.toInt()
         c.drawRoundRect(bounds, radius, radius, paint)
         val regularTile = kind == Component.ROUND || kind == Component.LARGE || kind == Component.OTHER_TILE
-        val glass = if (regularTile) tileProfile else profile
+        val glass = (if (regularTile) tileProfile else profile)?.forComponent(kind)
         if (glass != null) drawGlass(c, frame, kind, l, t, r, b, radius, active, circle, glass)
         if ((regularTile || kind == Component.MEDIA) && tileTone != Color.TRANSPARENT) {
             paint.color = tileTone

@@ -197,7 +197,7 @@ internal class ModuleActions(
     private val settings: Settings,
     private val status: ModuleRuntimeStatus,
     private val onRequestImportConfig: () -> Unit,
-    private val onRequestExportConfig: (title: String, description: String) -> Unit,
+    private val onRequestExportConfig: (title: String, payload: String) -> Unit,
     private val onRequestTestBannerNotification: () -> Unit = {},
 ) {
     private val executor = Executors.newSingleThreadExecutor()
@@ -290,14 +290,15 @@ internal class ModuleActions(
             -> openHapticStudio()
             "diagnostics-2-0" -> exportDiagnostics()
             "import-config-Выбрать файл" -> onRequestImportConfig()
-            "export-config-Экспорт конфигурации" -> {
+            "export-config-Экспорт конфигурации", "export-config-share" -> {
                 val title = settings.read(Setting("export-config-Название конфига", "inputRow", ""), "")
                 val desc = settings.read(Setting("export-config-Описание", "inputRow", ""), "")
-                onRequestExportConfig(title.trim(), desc.trim())
+                if (row.id == "export-config-share") shareCurrent(title, desc)
+                else previewExport(title.trim(), desc.trim())
             }
             "presets-3-0" -> {
                 val name = settings.read(Setting("presets-2-0", "inputRow", ""), "").trim()
-                onRequestExportConfig(name.ifBlank { "OFlow" }, "")
+                previewExport(name.ifBlank { "OFlow" }, "")
             }
             "camera-camera_zoom_refresh" -> {
                 status.updateCameraStatus()
@@ -329,12 +330,12 @@ internal class ModuleActions(
             .onFailure { toast(if (settings.isEn) "Unable to open Haptic Studio" else "Не удалось открыть Haptic Studio") }
     }
 
-    fun loadLocalProfiles(): LinkedHashMap<String, String> {
+    fun loadLocalProfiles(scope: ProfileScope): LinkedHashMap<String, String> {
         val profiles = linkedMapOf<String, String>()
-        prefs.getString(LEGACY_PROFILE_KEY, null)?.let {
+        prefs.getString(scope.legacyKey, null)?.let {
             profiles[activity.getString(R.string.ui_saved_settings_legacy)] = it
         }
-        prefs.getString(PROFILES_KEY, null)?.let { json ->
+        prefs.getString(scope.storageKey, null)?.let { json ->
             runCatching {
                 val stored = JSONObject(json)
                 stored.keys().forEach { name -> profiles[name] = stored.getString(name) }
@@ -343,30 +344,33 @@ internal class ModuleActions(
         return profiles
     }
 
-    fun saveLocalProfile(name: String): Boolean {
+    fun saveLocalProfile(name: String, scope: ProfileScope): Boolean {
+        settings.flushPendingCommits()
         val trimmed = name.trim()
         if (trimmed.isEmpty()) {
             toast(activity.getString(R.string.ui_saved_settings_name))
             return false
         }
-        val profiles = loadLocalProfiles()
+        val profiles = loadLocalProfiles(scope)
         if (profiles.keys.any { it.equals(trimmed, ignoreCase = true) }) {
             toast(activity.getString(R.string.ui_saved_settings_duplicate))
             return false
         }
-        val payload = JSONObject(profiles as Map<*, *>).put(trimmed, SettingsTransfer.export(prefs))
-        prefs.edit().putString(PROFILES_KEY, payload.toString()).remove(LEGACY_PROFILE_KEY).apply()
+        val payload = JSONObject(profiles as Map<*, *>).put(trimmed, SettingsTransfer.export(prefs, scope.keys))
+        prefs.edit().putString(scope.storageKey, payload.toString()).remove(scope.legacyKey).apply()
         toast(activity.getString(R.string.ui_preset_saved))
         return true
     }
 
-    fun applyLocalProfile(name: String): Boolean {
-        val raw = loadLocalProfiles()[name] ?: return false
-        val values = runCatching { SettingsTransfer.parse(raw) }.getOrNull() ?: run {
+    fun applyLocalProfile(name: String, scope: ProfileScope): Boolean {
+        settings.flushPendingCommits()
+        val raw = loadLocalProfiles(scope)[name] ?: return false
+        val values = runCatching { SettingsTransfer.parseDocument(raw, acceptOutdated = true).values }.getOrNull() ?: run {
             toast(activity.getString(R.string.ui_preset_error))
             return false
         }
-        SettingsTransfer.write(prefs.edit(), values, SettingsDefaults.portable().keys).apply()
+        if (values.keys.none { it in scope.keys }) return false
+        SettingsTransfer.write(prefs.edit(), values, scope.keys).apply()
         notifyHooks()
         settings.reloadFromPrefs()
         status.refresh()
@@ -374,17 +378,27 @@ internal class ModuleActions(
         return true
     }
 
-    fun deleteLocalProfile(name: String): Boolean {
-        val profiles = loadLocalProfiles()
+    fun deleteLocalProfile(name: String, scope: ProfileScope): Boolean {
+        val profiles = loadLocalProfiles(scope)
         if (!profiles.containsKey(name)) return false
         profiles.remove(name)
         prefs.edit().apply {
-            if (profiles.isEmpty()) remove(PROFILES_KEY)
-            else putString(PROFILES_KEY, JSONObject(profiles as Map<*, *>).toString())
-            remove(LEGACY_PROFILE_KEY)
+            if (profiles.isEmpty()) remove(scope.storageKey)
+            else putString(scope.storageKey, JSONObject(profiles as Map<*, *>).toString())
+            remove(scope.legacyKey)
         }.apply()
         toast(activity.getString(R.string.ui_saved_settings_deleted))
         return true
+    }
+
+    fun resetSection(scope: ProfileScope) {
+        require(scope.name != "ALL")
+        settings.flushPendingCommits()
+        SettingsTransfer.write(prefs.edit(), emptyMap(), scope.keys).apply()
+        notifyHooks()
+        settings.reloadFromPrefs()
+        status.refresh()
+        toast(if (settings.isEn) "Section reset" else "Настройки раздела сброшены")
     }
 
     fun applyConfigDocument(doc: SettingsTransfer.Document) {
@@ -518,6 +532,7 @@ internal class ModuleActions(
     }
 
     private fun resetShadePanel(control: Boolean) {
+        settings.flushPendingCommits()
         val surface = if (control) SoftGlassSettings.Surface.CONTROL else SoftGlassSettings.Surface.SHADE
         val panel = if (control) ShadeGlassSettings.Panel.CONTROL else ShadeGlassSettings.Panel.NOTIFICATIONS
         prefs.edit().apply {
@@ -589,46 +604,100 @@ internal class ModuleActions(
         }
     }
 
+    data class FilePreview(val document: SettingsTransfer.Document, val exportJson: String? = null)
+    var filePreview by mutableStateOf<FilePreview?>(null)
+        private set
+
+    fun closePreview() {
+        filePreview = null
+    }
+
+    private fun previewExport(title: String, description: String) {
+        settings.flushPendingCommits()
+        val snapshot = SettingsTransfer.export(prefs)
+        executor.execute {
+            val result = runCatching {
+                val json = SettingsTransfer.withMetadata(snapshot, SettingsTransfer.Metadata(title, description))
+                FilePreview(SettingsTransfer.parseDocument(json), json)
+            }
+            showPreview(result)
+        }
+    }
+
     fun importConfigFromUri(uri: Uri) {
         settings.flushPendingCommits()
         executor.execute {
-            val result = runCatching {
+            showPreview(runCatching {
                 val doc = activity.contentResolver.openInputStream(uri)
                     ?.use(SettingsTransfer::readLocalDocument) ?: error("Cannot open config")
-                SettingsTransfer.apply(prefs, doc.values)
-                notifyHooks()
-                doc.metadata.title
-            }
-            mainHandler.post {
-                result.onSuccess { title ->
-                    settings.reloadFromPrefs()
-                    status.refresh()
-                    toast(
-                        if (title.isNotBlank()) {
-                            if (settings.isEn) "Imported: $title" else "Импортировано: $title"
-                        } else {
-                            if (settings.isEn) "Configuration imported" else "Конфигурация импортирована"
-                        },
-                    )
-                }.onFailure { error ->
-                    Toast.makeText(
-                        activity,
-                        activity.getString(R.string.ui_settings_transfer_error, error.message.orEmpty()),
-                        Toast.LENGTH_LONG,
-                    ).show()
-                }
+                FilePreview(doc)
+            })
+        }
+    }
+
+    private fun showPreview(result: Result<FilePreview>) {
+        mainHandler.post {
+            if (!disposed) result.onSuccess { filePreview = it }.onFailure {
+                toast(activity.getString(R.string.ui_settings_transfer_error, it.message.orEmpty()))
             }
         }
     }
 
-    fun exportConfigToUri(uri: Uri, title: String, description: String) {
+    fun acceptPreview(preview: FilePreview) {
+        if (filePreview !== preview) return
+        closePreview()
+        if (preview.exportJson != null) {
+            onRequestExportConfig(preview.document.metadata.title, preview.exportJson)
+        } else {
+            settings.flushPendingCommits()
+            applyConfigDocument(preview.document)
+        }
+    }
+
+    fun shareCurrent(title: String, description: String = "") {
+        settings.flushPendingCommits()
+        shareJson(SettingsTransfer.export(prefs), title.take(SettingsTransfer.TITLE_LIMIT), description.take(SettingsTransfer.DESCRIPTION_LIMIT))
+    }
+
+    fun sharePreview(preview: FilePreview) {
+        shareJson(preview.exportJson ?: return)
+    }
+
+    fun shareJson(payload: String, title: String? = null, description: String = "") {
         executor.execute {
             val result = runCatching {
-                val raw = SettingsTransfer.export(prefs)
-                val payload = SettingsTransfer.withMetadata(
-                    raw,
-                    SettingsTransfer.Metadata(title = title, description = description),
+                val directory = java.io.File(activity.cacheDir, "shared-settings").apply { mkdirs() }
+                val cutoff = System.currentTimeMillis() - 86_400_000L
+                directory.listFiles()?.filter { it.isFile && it.name.startsWith("OFlow-") && it.lastModified() < cutoff }
+                    ?.forEach { it.delete() }
+                val file = java.io.File.createTempFile("OFlow-", ".json", directory)
+                val json = if (title == null) payload else SettingsTransfer.withMetadata(
+                    payload, SettingsTransfer.Metadata(title.trim().ifBlank { "OFlow" }.take(SettingsTransfer.TITLE_LIMIT), description.trim())
                 )
+                SettingsTransfer.parseDocument(json, acceptOutdated = true)
+                file.writeText(json)
+                FileProvider.getUriForFile(activity, "${activity.packageName}.logs", file)
+            }
+            mainHandler.post {
+                if (disposed) return@post
+                runCatching {
+                    val uri = result.getOrThrow()
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "application/json"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        clipData = android.content.ClipData.newUri(activity.contentResolver, "OFlow", uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    activity.startActivity(Intent.createChooser(send, activity.getString(R.string.ui_share_settings)))
+                }.onFailure { toast(activity.getString(R.string.ui_settings_transfer_error, it.message.orEmpty())) }
+            }
+        }
+    }
+
+    fun exportConfigToUri(uri: Uri, payload: String) {
+        executor.execute {
+            val result = runCatching {
+                require(payload.isNotBlank())
                 activity.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(payload) }
                     ?: error("Write failed")
             }
@@ -655,8 +724,5 @@ internal class ModuleActions(
         Toast.makeText(activity, message, Toast.LENGTH_SHORT).show()
     }
 
-    private companion object {
-        const val PROFILES_KEY = "named_settings_ALL"
-        const val LEGACY_PROFILE_KEY = "saved_preset_ALL"
-    }
+
 }

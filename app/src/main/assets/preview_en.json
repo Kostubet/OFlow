@@ -275,7 +275,7 @@
           {
             "id": "features-11-1",
             "kind": "arrowRow",
-            "label": "Save current settings",
+            "label": "Saved settings",
             "icon": "Bookmark",
             "to": "presets"
           },
@@ -512,6 +512,46 @@
             "kind": "switchRow",
             "label": "Folder mini-icons: 30 FPS",
             "checked": true
+          }
+        ]
+      },
+      {
+        "caption": "Appearance and rendering",
+        "items": [
+          {
+            "id": "restore-coloros_feature_background",
+            "kind": "dropdownRow",
+            "label": "Features background",
+            "tabs": [
+              {
+                "label": "Off"
+              },
+              {
+                "label": "Classic"
+              },
+              {
+                "label": "Flowing"
+              }
+            ]
+          },
+          {
+            "id": "restore-blur_color_depth_stage",
+            "kind": "dropdownRow",
+            "label": "Colour depth stage",
+            "tabs": [
+              {
+                "label": "Before blur"
+              },
+              {
+                "label": "After blur"
+              },
+              {
+                "label": "After refraction"
+              },
+              {
+                "label": "Final output"
+              }
+            ]
           }
         ]
       }
@@ -808,7 +848,7 @@
   },
   {
     "id": "presets",
-    "title": "Your settings",
+    "title": "Saved settings",
     "sections": [
       {
         "caption": "",
@@ -857,17 +897,18 @@
             "checked": true
           },
           {
-            "id": "icons-3-2",
-            "kind": "switchRow",
-            "label": "Icon design",
-            "checked": true
-          },
-          {
             "id": "icons-3-1",
             "kind": "sliderRow",
             "label": "Icon and folder size",
             "supporting": "100% uses your ColorOS size. The grid and labels limit how large icons can get.",
             "value": 37.5,
+            "end": "100%"
+          },
+          {
+            "id": "icons-logo-size",
+            "kind": "sliderRow",
+            "label": "App logo size",
+            "value": 50,
             "end": "100%"
           }
         ]
@@ -880,20 +921,6 @@
             "kind": "switchRow",
             "label": "Blur icons in the app drawer",
             "checked": false
-          },
-          {
-            "id": "icons-ui_drawer_folders_title",
-            "kind": "arrowRow",
-            "label": "App category cards",
-            "to": "drawer-folders",
-            "icon": "Folder"
-          },
-          {
-            "id": "icons-ui_app_menu_title",
-            "kind": "arrowRow",
-            "label": "App context menu",
-            "to": "app-menu",
-            "icon": "Tune"
           }
         ]
       },
@@ -957,7 +984,7 @@
           {
             "id": "icons-4-0",
             "kind": "arrowRow",
-            "label": "Your settings",
+            "label": "Saved settings",
             "to": "presets"
           }
         ]
@@ -970,6 +997,55 @@
             "kind": "arrowRow",
             "label": "Restart options",
             "to": "restarts"
+          }
+        ]
+      },
+      {
+        "caption": "Icon design",
+        "items": [
+          {
+            "id": "icons-3-2",
+            "kind": "switchRow",
+            "label": "Icon design",
+            "checked": true
+          },
+          {
+            "id": "light-ui_logo_outline",
+            "kind": "switchRow",
+            "label": "Logo outline",
+            "checked": true
+          },
+          {
+            "id": "light-ui_logo_outline_opacity",
+            "kind": "sliderRow",
+            "label": "Outline opacity",
+            "value": 100,
+            "end": "100%"
+          },
+          {
+            "id": "light-ui_logo_outline_width",
+            "kind": "sliderRow",
+            "label": "Outline thickness",
+            "value": 16,
+            "end": "16%"
+          },
+          {
+            "id": "light-ui_logo_outline_brightness",
+            "kind": "sliderRow",
+            "label": "Outline brightness",
+            "value": 90,
+            "end": "90%"
+          },
+          {
+            "id": "icons-style-volume",
+            "kind": "switchRow",
+            "label": "Logo shading"
+          },
+          {
+            "id": "icons-style-ui_glass_glow",
+            "kind": "sliderRow",
+            "label": "Depth strength",
+            "value": 50
           }
         ]
       }
@@ -1010,6 +1086,16 @@
             "label": "Blur brightness",
             "value": 50,
             "end": "50%"
+          },
+          {
+            "id": "icons-colors-blur_tone_enabled",
+            "kind": "switchRow",
+            "label": "Blur color correction"
+          },
+          {
+            "id": "icons-colors-blur_vibrancy",
+            "kind": "sliderRow",
+            "label": "Blur vibrancy"
           }
         ]
       },
@@ -1089,6 +1175,59 @@
             "end": "50%"
           }
         ]
+      },
+      {
+        "caption": "App logo shadow",
+        "items": [
+          {
+            "id": "icons-colors-shadow",
+            "kind": "switchRow",
+            "label": "Logo shadow"
+          },
+          {
+            "id": "icons-colors-shadow-color",
+            "kind": "sliderRow",
+            "label": "Shadow color"
+          },
+          {
+            "id": "icons-colors-shadow-opacity",
+            "kind": "sliderRow",
+            "label": "Shadow opacity"
+          },
+          {
+            "id": "icons-colors-shadow-blur",
+            "kind": "sliderRow",
+            "label": "Blur radius"
+          },
+          {
+            "id": "icons-colors-shadow-x",
+            "kind": "sliderRow",
+            "label": "Horizontal offset"
+          },
+          {
+            "id": "icons-colors-shadow-y",
+            "kind": "sliderRow",
+            "label": "Vertical offset"
+          }
+        ]
+      },
+      {
+        "caption": "Plate style",
+        "items": [
+          {
+            "id": "restore-icon_appearance",
+            "kind": "dropdownRow",
+            "label": "Colour style",
+            "tabs": [
+              {
+                "label": "CLEAR"
+              },
+              {
+                "label": "COLOR"
+              }
+            ]
+          }
+        ]
       }
     ],
     "selectedTab": 1,
@@ -1161,23 +1300,9 @@
             "end": "50%"
           },
           {
-            "id": "icons-style-ui_glass_glow",
-            "kind": "sliderRow",
-            "label": "Bottom transparency",
-            "value": 50,
-            "end": "50%"
-          },
-          {
             "id": "icons-style-ui_liquid_distortion",
             "kind": "sliderRow",
             "label": "Refraction strength",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "icons-style-ui_glass_rim",
-            "kind": "sliderRow",
-            "label": "Glass edge",
             "value": 50,
             "end": "50%"
           },
@@ -1187,6 +1312,31 @@
             "label": "Refraction edge width",
             "value": 50,
             "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "New engine and soft light",
+        "items": [
+          {
+            "id": "icons-style-glass_engine_icons_power",
+            "kind": "sliderRow",
+            "label": "Lens power"
+          },
+          {
+            "id": "icons-style-glass_engine_icons_soft_width",
+            "kind": "sliderRow",
+            "label": "Soft light refraction width"
+          },
+          {
+            "id": "icons-style-glass_engine_icons_lens_height",
+            "kind": "sliderRow",
+            "label": "Lens height"
+          },
+          {
+            "id": "icons-style-glass_engine_icons_backdrop_brightness",
+            "kind": "sliderRow",
+            "label": "Backdrop brightness"
           }
         ]
       }
@@ -1240,6 +1390,115 @@
         ]
       },
       {
+        "caption": "Opening folders",
+        "items": [
+          {
+            "id": "folders-ui_folder_centered",
+            "kind": "switchRow",
+            "label": "Seamless folder animation",
+            "checked": false,
+            "supporting": "Expand the glass smoothly from the folder icon using the stock ColorOS animation for apps."
+          },
+          {
+            "id": "folders-workspace-blur",
+            "kind": "sliderRow",
+            "label": "Background blur behind folder"
+          },
+          {
+            "id": "folders-ui_open_folder_material",
+            "kind": "dropdownRow",
+            "label": "Open folder background",
+            "tabs": [
+              {
+                "label": "Match closed folders"
+              },
+              {
+                "label": "System"
+              },
+              {
+                "label": "Custom glass"
+              }
+            ],
+            "selected": 0
+          }
+        ]
+      },
+      {
+        "caption": "Open folder glass",
+        "items": [
+          {
+            "id": "folders-open-style",
+            "kind": "dropdownRow",
+            "label": "Open folder material",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Liquid Glass (New engine)"
+              },
+              {
+                "label": "Soft Light"
+              }
+            ],
+            "selected": 1
+          },
+          {
+            "id": "folders-open-blur",
+            "kind": "sliderRow",
+            "label": "Blur radius"
+          },
+          {
+            "id": "folders-open-blur-opacity",
+            "kind": "sliderRow",
+            "label": "Blur opacity"
+          },
+          {
+            "id": "folders-open-opacity",
+            "kind": "sliderRow",
+            "label": "Glass opacity"
+          },
+          {
+            "id": "folders-open-width",
+            "kind": "sliderRow",
+            "label": "Refraction width"
+          },
+          {
+            "id": "folders-open-distortion",
+            "kind": "sliderRow",
+            "label": "Refraction strength"
+          },
+          {
+            "id": "folders-open-dispersion",
+            "kind": "sliderRow",
+            "label": "Dispersion"
+          },
+          {
+            "id": "folders-glass_engine_open_folder_power",
+            "kind": "sliderRow",
+            "label": "Lens power"
+          },
+          {
+            "id": "folders-glass_engine_open_folder_lens_height",
+            "kind": "sliderRow",
+            "label": "Lens height"
+          },
+          {
+            "id": "folders-glass_engine_open_folder_backdrop_brightness",
+            "kind": "sliderRow",
+            "label": "Backdrop brightness"
+          },
+          {
+            "id": "folders-glass_engine_open_folder_soft_width",
+            "kind": "sliderRow",
+            "label": "Soft light refraction width"
+          }
+        ]
+      },
+      {
         "caption": "Section settings",
         "items": [
           {
@@ -1249,23 +1508,61 @@
             "checked": true
           },
           {
-            "id": "folders-ui_folder_centered",
-            "kind": "switchRow",
-            "label": "Centered folder animation",
-            "checked": false
-          },
-          {
             "id": "folders-ui_folder_rounding",
             "kind": "sliderRow",
             "label": "Closed folder rounding",
             "value": 0,
             "end": "-1%"
+          }
+        ]
+      },
+      {
+        "caption": "Large folder glass",
+        "items": [
+          {
+            "id": "folders-large_folder_glass_style",
+            "kind": "dropdownRow",
+            "label": "Large folder material",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Liquid Glass (New engine)"
+              },
+              {
+                "label": "Soft Light"
+              }
+            ],
+            "selected": 1
           },
           {
-            "id": "folders-ui_open_folder_material",
-            "kind": "basicRow",
-            "label": "Folder background",
-            "end": "—"
+            "id": "folders-large_folder_glass_opacity",
+            "kind": "sliderRow",
+            "label": "Opacity"
+          },
+          {
+            "id": "folders-large_folder_glass_width",
+            "kind": "sliderRow",
+            "label": "Refraction width"
+          },
+          {
+            "id": "folders-large_folder_glass_strength",
+            "kind": "sliderRow",
+            "label": "Refraction strength"
+          },
+          {
+            "id": "folders-glass_engine_large_folders_blur_radius",
+            "kind": "sliderRow",
+            "label": "Blur radius"
+          },
+          {
+            "id": "folders-glass_engine_large_folders_blur_opacity",
+            "kind": "sliderRow",
+            "label": "Blur opacity"
           }
         ]
       },
@@ -1275,7 +1572,7 @@
           {
             "id": "folders-4-0",
             "kind": "arrowRow",
-            "label": "Your settings",
+            "label": "Saved settings",
             "to": "presets"
           }
         ]
@@ -1328,6 +1625,16 @@
             "label": "Blur brightness",
             "value": 50,
             "end": "50%"
+          },
+          {
+            "id": "folders-colors-folder_blur_tone_enabled",
+            "kind": "switchRow",
+            "label": "Blur color correction"
+          },
+          {
+            "id": "folders-colors-folder_blur_vibrancy",
+            "kind": "sliderRow",
+            "label": "Blur vibrancy"
           }
         ]
       },
@@ -1449,9 +1756,8 @@
           {
             "id": "folders-style-ui_glass_glow",
             "kind": "sliderRow",
-            "label": "Bottom transparency",
-            "value": 50,
-            "end": "50%"
+            "label": "Lens height",
+            "value": 50
           },
           {
             "id": "folders-style-ui_liquid_distortion",
@@ -1461,18 +1767,56 @@
             "end": "50%"
           },
           {
-            "id": "folders-style-ui_glass_rim",
-            "kind": "sliderRow",
-            "label": "Glass edge",
-            "value": 50,
-            "end": "50%"
-          },
-          {
             "id": "folders-style-ui_liquid_width",
             "kind": "sliderRow",
             "label": "Refraction edge width",
             "value": 50,
             "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "New engine and soft light",
+        "items": [
+          {
+            "id": "folders-style-glass_engine_folders_power",
+            "kind": "sliderRow",
+            "label": "Lens power"
+          },
+          {
+            "id": "folders-style-glass_engine_folders_soft_width",
+            "kind": "sliderRow",
+            "label": "Soft light refraction width"
+          },
+          {
+            "id": "folders-style-glass_engine_folders_backdrop_brightness",
+            "kind": "sliderRow",
+            "label": "Backdrop brightness"
+          }
+        ]
+      },
+      {
+        "caption": "Large folder optics",
+        "items": [
+          {
+            "id": "folders-style-glass_engine_large_folders_power",
+            "kind": "sliderRow",
+            "label": "Lens power"
+          },
+          {
+            "id": "folders-style-glass_engine_large_folders_soft_width",
+            "kind": "sliderRow",
+            "label": "Soft light refraction width"
+          },
+          {
+            "id": "folders-style-glass_engine_large_folders_lens_height",
+            "kind": "sliderRow",
+            "label": "Lens height"
+          },
+          {
+            "id": "folders-style-glass_engine_large_folders_backdrop_brightness",
+            "kind": "sliderRow",
+            "label": "Backdrop brightness"
           }
         ]
       }
@@ -1586,7 +1930,7 @@
           {
             "id": "widgets-4-0",
             "kind": "arrowRow",
-            "label": "Your settings",
+            "label": "Saved settings",
             "to": "presets"
           }
         ]
@@ -1855,18 +2199,65 @@
             "end": "50%"
           },
           {
-            "id": "widgets-style-ui_glass_rim",
-            "kind": "sliderRow",
-            "label": "Glass edge",
-            "value": 50,
-            "end": "50%"
-          },
-          {
             "id": "widgets-style-ui_liquid_width",
             "kind": "sliderRow",
             "label": "Refraction edge width",
             "value": 50,
             "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Frame and gradient",
+        "items": [
+          {
+            "id": "widgets-style-photo_widget_style",
+            "kind": "dropdownRow",
+            "label": "Widget frame",
+            "tabs": [
+              {
+                "label": "Original"
+              },
+              {
+                "label": "Custom"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "widgets-style-photo_widget_shade",
+            "kind": "sliderRow",
+            "label": "Frame dimming"
+          },
+          {
+            "id": "widgets-style-photo_widget_fade_height",
+            "kind": "sliderRow",
+            "label": "Gradient height"
+          },
+          {
+            "id": "widgets-style-photo_widget_fade_smoothness",
+            "kind": "sliderRow",
+            "label": "Gradient smoothness"
+          }
+        ]
+      },
+      {
+        "caption": "New engine and soft light",
+        "items": [
+          {
+            "id": "widgets-style-glass_engine_widgets_power",
+            "kind": "sliderRow",
+            "label": "Lens power"
+          },
+          {
+            "id": "widgets-style-glass_engine_widgets_soft_width",
+            "kind": "sliderRow",
+            "label": "Soft light refraction width"
+          },
+          {
+            "id": "widgets-style-glass_engine_widgets_lens_height",
+            "kind": "sliderRow",
+            "label": "Lens height"
           }
         ]
       }
@@ -1962,10 +2353,19 @@
             "label": "Indicator style",
             "tabs": [
               {
-                "label": "System default"
+                "label": "System"
               },
               {
-                "label": "Glass"
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Liquid Glass (New engine)"
+              },
+              {
+                "label": "Soft Light"
               }
             ],
             "selected": 0
@@ -1975,6 +2375,41 @@
             "kind": "switchRow",
             "label": "Always show page indicator",
             "checked": true
+          },
+          {
+            "id": "dock-indicator_glass_blur",
+            "kind": "sliderRow",
+            "label": "Indicator blur"
+          },
+          {
+            "id": "dock-glass_engine_indicator_blur_opacity",
+            "kind": "sliderRow",
+            "label": "Blur opacity"
+          },
+          {
+            "id": "dock-indicator_glass_opacity",
+            "kind": "sliderRow",
+            "label": "Indicator opacity"
+          },
+          {
+            "id": "dock-indicator_glass_corner",
+            "kind": "sliderRow",
+            "label": "Indicator corners"
+          },
+          {
+            "id": "dock-indicator_glass_width",
+            "kind": "sliderRow",
+            "label": "Refraction width"
+          },
+          {
+            "id": "dock-indicator_glass_distortion",
+            "kind": "sliderRow",
+            "label": "Refraction strength"
+          },
+          {
+            "id": "dock-indicator_glass_dispersion",
+            "kind": "sliderRow",
+            "label": "Dispersion"
           }
         ]
       },
@@ -1984,7 +2419,7 @@
           {
             "id": "dock-4-0",
             "kind": "arrowRow",
-            "label": "Your settings",
+            "label": "Saved settings",
             "to": "presets"
           }
         ]
@@ -2089,6 +2524,36 @@
             "end": "100%"
           }
         ]
+      },
+      {
+        "caption": "Page indicator",
+        "items": [
+          {
+            "id": "dock-colors-surface_12_tint_enabled",
+            "kind": "switchRow",
+            "label": "Indicator tint"
+          },
+          {
+            "id": "dock-colors-surface_12_tint_wallpaper",
+            "kind": "switchRow",
+            "label": "Wallpaper colors"
+          },
+          {
+            "id": "dock-colors-surface_12_tint_opacity",
+            "kind": "sliderRow",
+            "label": "Tint opacity"
+          },
+          {
+            "id": "dock-colors-surface_12_tint_lightness",
+            "kind": "sliderRow",
+            "label": "Lightness"
+          },
+          {
+            "id": "dock-colors-surface_12_tint_hue",
+            "kind": "sliderRow",
+            "label": "Hue"
+          }
+        ]
       }
     ],
     "selectedTab": 1,
@@ -2170,9 +2635,8 @@
           {
             "id": "dock-style-ui_glass_glow",
             "kind": "sliderRow",
-            "label": "Bottom transparency",
-            "value": 50,
-            "end": "50%"
+            "label": "Lens height",
+            "value": 50
           },
           {
             "id": "dock-style-ui_liquid_distortion",
@@ -2182,18 +2646,51 @@
             "end": "50%"
           },
           {
-            "id": "dock-style-ui_glass_rim",
-            "kind": "sliderRow",
-            "label": "Glass edge",
-            "value": 50,
-            "end": "50%"
-          },
-          {
             "id": "dock-style-ui_liquid_width",
             "kind": "sliderRow",
             "label": "Refraction edge width",
             "value": 50,
             "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "New engine and soft light",
+        "items": [
+          {
+            "id": "dock-style-glass_engine_dock_power",
+            "kind": "sliderRow",
+            "label": "Lens power"
+          },
+          {
+            "id": "dock-style-glass_engine_dock_soft_width",
+            "kind": "sliderRow",
+            "label": "Soft light refraction width"
+          }
+        ]
+      },
+      {
+        "caption": "Page indicator optics",
+        "items": [
+          {
+            "id": "dock-style-glass_engine_indicator_power",
+            "kind": "sliderRow",
+            "label": "Lens power"
+          },
+          {
+            "id": "dock-style-glass_engine_indicator_soft_width",
+            "kind": "sliderRow",
+            "label": "Soft light refraction width"
+          },
+          {
+            "id": "dock-style-glass_engine_indicator_lens_height",
+            "kind": "sliderRow",
+            "label": "Lens height"
+          },
+          {
+            "id": "dock-style-glass_engine_indicator_backdrop_brightness",
+            "kind": "sliderRow",
+            "label": "Backdrop brightness"
           }
         ]
       }
@@ -2230,6 +2727,36 @@
         ]
       },
       {
+        "caption": "Banner animation",
+        "items": [
+          {
+            "id": "banners-banner_glass_motion",
+            "kind": "switchRow",
+            "label": "Animate entry and exit"
+          },
+          {
+            "id": "banners-banner_motion_soft",
+            "kind": "switchRow",
+            "label": "Soft motion"
+          },
+          {
+            "id": "banners-banner_open_speed",
+            "kind": "sliderRow",
+            "label": "Entry speed"
+          },
+          {
+            "id": "banners-banner_close_speed",
+            "kind": "sliderRow",
+            "label": "Exit speed"
+          },
+          {
+            "id": "banners-banner_motion_blur",
+            "kind": "sliderRow",
+            "label": "Motion blur"
+          }
+        ]
+      },
+      {
         "caption": "",
         "items": [
           {
@@ -2246,7 +2773,7 @@
           {
             "id": "banners-4-0",
             "kind": "arrowRow",
-            "label": "Your settings",
+            "label": "Saved settings",
             "to": "presets"
           }
         ]
@@ -2446,18 +2973,51 @@
             "end": "50%"
           },
           {
-            "id": "banners-style-ui_glass_rim",
-            "kind": "sliderRow",
-            "label": "Glass edge",
-            "value": 50,
-            "end": "50%"
-          },
-          {
             "id": "banners-style-ui_liquid_width",
             "kind": "sliderRow",
             "label": "Refraction edge width",
             "value": 50,
             "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Shadow",
+        "items": [
+          {
+            "id": "banners-style-banner_shadow_strength",
+            "kind": "sliderRow",
+            "label": "Shadow strength"
+          },
+          {
+            "id": "banners-style-banner_shadow_size",
+            "kind": "sliderRow",
+            "label": "Shadow size"
+          }
+        ]
+      },
+      {
+        "caption": "New engine and soft light",
+        "items": [
+          {
+            "id": "banners-style-glass_engine_banners_power",
+            "kind": "sliderRow",
+            "label": "Lens power"
+          },
+          {
+            "id": "banners-style-glass_engine_banners_soft_width",
+            "kind": "sliderRow",
+            "label": "Soft light refraction width"
+          },
+          {
+            "id": "banners-style-glass_engine_banners_lens_height",
+            "kind": "sliderRow",
+            "label": "Lens height"
+          },
+          {
+            "id": "banners-style-glass_engine_banners_backdrop_brightness",
+            "kind": "sliderRow",
+            "label": "Backdrop brightness"
           }
         ]
       }
@@ -2499,7 +3059,7 @@
           {
             "id": "live-4-0",
             "kind": "arrowRow",
-            "label": "Your settings",
+            "label": "Saved settings",
             "to": "presets"
           }
         ]
@@ -2680,9 +3240,8 @@
           {
             "id": "live-style-ui_glass_glow",
             "kind": "sliderRow",
-            "label": "Bottom transparency",
-            "value": 50,
-            "end": "50%"
+            "label": "Glass mix",
+            "value": 50
           },
           {
             "id": "live-style-ui_liquid_distortion",
@@ -2699,18 +3258,31 @@
             "end": "50%"
           },
           {
-            "id": "live-style-ui_glass_rim",
-            "kind": "sliderRow",
-            "label": "Glass edge",
-            "value": 50,
-            "end": "50%"
-          },
-          {
             "id": "live-style-ui_liquid_width",
             "kind": "sliderRow",
             "label": "Refraction edge width",
             "value": 50,
             "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "New engine and soft light",
+        "items": [
+          {
+            "id": "live-style-glass_engine_live_power",
+            "kind": "sliderRow",
+            "label": "Lens power"
+          },
+          {
+            "id": "live-style-glass_engine_live_soft_width",
+            "kind": "sliderRow",
+            "label": "Soft light refraction width"
+          },
+          {
+            "id": "live-style-glass_engine_live_lens_height",
+            "kind": "sliderRow",
+            "label": "Lens height"
           }
         ]
       }
@@ -2763,7 +3335,7 @@
           {
             "id": "volume-4-0",
             "kind": "arrowRow",
-            "label": "Your settings",
+            "label": "Saved settings",
             "to": "presets"
           }
         ]
@@ -2944,9 +3516,8 @@
           {
             "id": "volume-style-ui_glass_glow",
             "kind": "sliderRow",
-            "label": "Bottom transparency",
-            "value": 50,
-            "end": "50%"
+            "label": "Panel height",
+            "value": 50
           },
           {
             "id": "volume-style-ui_liquid_distortion",
@@ -2958,16 +3529,8 @@
           {
             "id": "volume-style-ui_glass_corner",
             "kind": "sliderRow",
-            "label": "Corner radius",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "volume-style-ui_glass_rim",
-            "kind": "sliderRow",
-            "label": "Edge highlight intensity",
-            "value": 50,
-            "end": "50%"
+            "label": "Lens height",
+            "value": 50
           },
           {
             "id": "volume-style-ui_liquid_width",
@@ -2975,6 +3538,21 @@
             "label": "Refraction edge width",
             "value": 50,
             "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "New engine and soft light",
+        "items": [
+          {
+            "id": "volume-style-glass_engine_volume_power",
+            "kind": "sliderRow",
+            "label": "Lens power"
+          },
+          {
+            "id": "volume-style-glass_engine_volume_soft_width",
+            "kind": "sliderRow",
+            "label": "Soft light refraction width"
           }
         ]
       }
@@ -3042,6 +3620,41 @@
             "kind": "basicRow",
             "label": "System UI",
             "end": "—"
+          },
+          {
+            "id": "lock-lock_aod_blur_radius",
+            "kind": "sliderRow",
+            "label": "AOD blur radius"
+          }
+        ]
+      },
+      {
+        "caption": "Unlock animation",
+        "items": [
+          {
+            "id": "lock-lock_unlock_speed",
+            "kind": "sliderRow",
+            "label": "Unlock speed"
+          },
+          {
+            "id": "lock-lock_unlock_smoothness",
+            "kind": "sliderRow",
+            "label": "Smoothness"
+          },
+          {
+            "id": "lock-lock_unlock_travel",
+            "kind": "sliderRow",
+            "label": "Travel"
+          },
+          {
+            "id": "lock-lock_unlock_impulse",
+            "kind": "sliderRow",
+            "label": "Impulse"
+          },
+          {
+            "id": "lock-lock_unlock_blur",
+            "kind": "sliderRow",
+            "label": "Unlock blur"
           }
         ]
       },
@@ -3171,13 +3784,6 @@
             "end": "50%"
           },
           {
-            "id": "lock-soft_glass_response",
-            "kind": "sliderRow",
-            "label": "Tilt sensitivity",
-            "value": 50,
-            "end": "50%"
-          },
-          {
             "id": "lock-soft_glass_width",
             "kind": "sliderRow",
             "label": "Refraction edge width",
@@ -3192,7 +3798,7 @@
           {
             "id": "lock-4-0",
             "kind": "arrowRow",
-            "label": "Your settings",
+            "label": "Saved settings",
             "to": "presets"
           }
         ]
@@ -3205,6 +3811,41 @@
             "kind": "arrowRow",
             "label": "Restart options",
             "to": "restarts"
+          }
+        ]
+      },
+      {
+        "caption": "Notification soft light",
+        "items": [
+          {
+            "id": "restore-lock_notifications_soft_refraction",
+            "kind": "sliderRow",
+            "label": "Refraction"
+          },
+          {
+            "id": "restore-lock_notifications_soft_dimming",
+            "kind": "sliderRow",
+            "label": "Dimming"
+          },
+          {
+            "id": "restore-lock_notifications_soft_warmth",
+            "kind": "sliderRow",
+            "label": "Warmth"
+          },
+          {
+            "id": "restore-lock_notifications_soft_saturation",
+            "kind": "sliderRow",
+            "label": "Saturation"
+          },
+          {
+            "id": "restore-lock_notifications_soft_exposure",
+            "kind": "sliderRow",
+            "label": "Exposure"
+          },
+          {
+            "id": "restore-lock_notifications_soft_contrast",
+            "kind": "sliderRow",
+            "label": "Contrast"
           }
         ]
       }
@@ -3235,14 +3876,14 @@
           {
             "id": "lock-colors-4-0",
             "kind": "sliderRow",
-            "label": "Saturation",
+            "label": "Saturation · All elements",
             "value": 65,
             "end": "65%"
           },
           {
             "id": "lock-colors-4-1",
             "kind": "sliderRow",
-            "label": "Blur brightness",
+            "label": "Blur brightness · All elements",
             "value": 50,
             "end": "50%"
           }
@@ -3254,40 +3895,40 @@
           {
             "id": "lock-colors-ui_background_color",
             "kind": "switchRow",
-            "label": "Background color",
+            "label": "Background color · All elements",
             "checked": false
           },
           {
             "id": "lock-colors-ui_coloring_wallpaper",
             "kind": "switchRow",
-            "label": "Use wallpaper colors",
+            "label": "Use wallpaper colors · All elements",
             "checked": false
           },
           {
             "id": "lock-colors-ui_plate_opacity",
             "kind": "sliderRow",
-            "label": "Background opacity",
+            "label": "Background opacity · All elements",
             "value": 50,
             "end": "50%"
           },
           {
             "id": "lock-colors-ui_tint_transparency",
             "kind": "sliderRow",
-            "label": "Tint brightness",
+            "label": "Tint brightness · All elements",
             "value": 50,
             "end": "50%"
           },
           {
             "id": "lock-colors-ui_tint_lightness",
             "kind": "sliderRow",
-            "label": "Tint lightness",
+            "label": "Tint lightness · All elements",
             "value": 50,
             "end": "50%"
           },
           {
             "id": "lock-colors-ui_hue",
             "kind": "sliderRow",
-            "label": "Hue",
+            "label": "Hue · All elements",
             "value": 50,
             "end": "50%"
           }
@@ -3406,6 +4047,176 @@
             "end": "50%"
           }
         ]
+      },
+      {
+        "caption": "Lock screen widgets",
+        "items": [
+          {
+            "id": "lock-colors-lock_widgets_wallpaper_tint",
+            "kind": "switchRow",
+            "label": "Use wallpaper colors"
+          },
+          {
+            "id": "lock-colors-lock_widgets_tint_saturation",
+            "kind": "sliderRow",
+            "label": "Wallpaper tint saturation"
+          },
+          {
+            "id": "lock-colors-lock_widgets_tint_transparency",
+            "kind": "sliderRow",
+            "label": "Wallpaper tint transparency"
+          }
+        ]
+      },
+      {
+        "caption": "PIN buttons",
+        "items": [
+          {
+            "id": "restore-surface_6_tint_enabled",
+            "kind": "switchRow",
+            "label": "Tint"
+          },
+          {
+            "id": "restore-surface_6_tint_wallpaper",
+            "kind": "switchRow",
+            "label": "Wallpaper colours"
+          },
+          {
+            "id": "restore-surface_6_tint_opacity",
+            "kind": "sliderRow",
+            "label": "Opacity"
+          },
+          {
+            "id": "restore-surface_6_tint_lightness",
+            "kind": "sliderRow",
+            "label": "Lightness"
+          }
+        ]
+      },
+      {
+        "caption": "Clock digits",
+        "items": [
+          {
+            "id": "restore-surface_7_tint_enabled",
+            "kind": "switchRow",
+            "label": "Tint"
+          },
+          {
+            "id": "restore-surface_7_tint_wallpaper",
+            "kind": "switchRow",
+            "label": "Wallpaper colours"
+          },
+          {
+            "id": "restore-surface_7_tint_opacity",
+            "kind": "sliderRow",
+            "label": "Opacity"
+          },
+          {
+            "id": "restore-surface_7_tint_lightness",
+            "kind": "sliderRow",
+            "label": "Lightness"
+          }
+        ]
+      },
+      {
+        "caption": "Notifications",
+        "items": [
+          {
+            "id": "restore-surface_8_tint_enabled",
+            "kind": "switchRow",
+            "label": "Tint"
+          },
+          {
+            "id": "restore-surface_8_tint_wallpaper",
+            "kind": "switchRow",
+            "label": "Wallpaper colours"
+          },
+          {
+            "id": "restore-surface_8_tint_opacity",
+            "kind": "sliderRow",
+            "label": "Opacity"
+          },
+          {
+            "id": "restore-surface_8_tint_lightness",
+            "kind": "sliderRow",
+            "label": "Lightness"
+          }
+        ]
+      },
+      {
+        "caption": "Shortcuts",
+        "items": [
+          {
+            "id": "restore-surface_9_tint_enabled",
+            "kind": "switchRow",
+            "label": "Tint"
+          },
+          {
+            "id": "restore-surface_9_tint_wallpaper",
+            "kind": "switchRow",
+            "label": "Wallpaper colours"
+          },
+          {
+            "id": "restore-surface_9_tint_opacity",
+            "kind": "sliderRow",
+            "label": "Opacity"
+          },
+          {
+            "id": "restore-surface_9_tint_lightness",
+            "kind": "sliderRow",
+            "label": "Lightness"
+          }
+        ]
+      },
+      {
+        "caption": "Widgets",
+        "items": [
+          {
+            "id": "restore-surface_10_tint_enabled",
+            "kind": "switchRow",
+            "label": "Tint"
+          },
+          {
+            "id": "restore-surface_10_tint_wallpaper",
+            "kind": "switchRow",
+            "label": "Wallpaper colours"
+          },
+          {
+            "id": "restore-surface_10_tint_opacity",
+            "kind": "sliderRow",
+            "label": "Opacity"
+          },
+          {
+            "id": "restore-surface_10_tint_lightness",
+            "kind": "sliderRow",
+            "label": "Lightness"
+          }
+        ]
+      },
+      {
+        "caption": "Counter capsule",
+        "items": [
+          {
+            "id": "restore-surface_11_tint_enabled",
+            "kind": "switchRow",
+            "label": "Tint"
+          },
+          {
+            "id": "restore-surface_11_tint_wallpaper",
+            "kind": "switchRow",
+            "label": "Wallpaper colours"
+          },
+          {
+            "id": "restore-surface_11_tint_opacity",
+            "kind": "sliderRow",
+            "label": "Opacity"
+          },
+          {
+            "id": "restore-surface_11_tint_lightness",
+            "kind": "sliderRow",
+            "label": "Lightness"
+          }
+        ]
       }
     ],
     "selectedTab": 1,
@@ -3434,7 +4245,7 @@
           {
             "id": "lock-style-3-0",
             "kind": "dropdownRow",
-            "label": "Glass style",
+            "label": "Glass style · All elements",
             "tabs": [
               {
                 "label": "Frosted"
@@ -3454,14 +4265,14 @@
           {
             "id": "lock-style-3-1",
             "kind": "sliderRow",
-            "label": "Blur radius",
+            "label": "Blur radius · All elements",
             "value": 52,
             "end": "52%"
           },
           {
             "id": "lock-style-3-2",
             "kind": "sliderRow",
-            "label": "Backdrop blur sharpness",
+            "label": "Backdrop blur sharpness · All elements",
             "value": 50,
             "end": "50%"
           }
@@ -3473,49 +4284,41 @@
           {
             "id": "lock-style-ui_glass_dispersion",
             "kind": "sliderRow",
-            "label": "Edge dispersion",
+            "label": "Edge dispersion · All elements",
             "value": 50,
             "end": "50%"
           },
           {
             "id": "lock-style-ui_glass_opacity",
             "kind": "sliderRow",
-            "label": "Tint opacity",
+            "label": "Tint opacity · All elements",
             "value": 50,
             "end": "50%"
           },
           {
             "id": "lock-style-ui_glass_glow",
             "kind": "sliderRow",
-            "label": "Bottom transparency",
+            "label": "Bottom transparency · All elements",
             "value": 50,
             "end": "50%"
           },
           {
             "id": "lock-style-ui_liquid_distortion",
             "kind": "sliderRow",
-            "label": "Refraction strength",
+            "label": "Refraction strength · All elements",
             "value": 50,
             "end": "50%"
           },
           {
             "id": "lock-style-ui_glass_corner",
             "kind": "sliderRow",
-            "label": "Corner radius",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "lock-style-ui_glass_rim",
-            "kind": "sliderRow",
-            "label": "Glass edge",
-            "value": 50,
-            "end": "50%"
+            "label": "Notification corners",
+            "value": 50
           },
           {
             "id": "lock-style-ui_liquid_width",
             "kind": "sliderRow",
-            "label": "Refraction edge width",
+            "label": "Refraction edge width · All elements",
             "value": 50,
             "end": "50%"
           }
@@ -3712,6 +4515,296 @@
             "end": "50%"
           }
         ]
+      },
+      {
+        "caption": "New engine and soft light",
+        "items": [
+          {
+            "id": "lock-style-lock_notifications_new_engine_power",
+            "kind": "sliderRow",
+            "label": "Lens power · All elements"
+          },
+          {
+            "id": "lock-style-lock_notifications_new_engine_soft_width",
+            "kind": "sliderRow",
+            "label": "Soft light refraction width · All elements"
+          }
+        ]
+      },
+      {
+        "caption": "PIN buttons",
+        "items": [
+          {
+            "id": "restore-lock_pin_width",
+            "kind": "sliderRow",
+            "label": "Refraction width"
+          },
+          {
+            "id": "restore-lock_pin_distortion",
+            "kind": "sliderRow",
+            "label": "Refraction strength"
+          },
+          {
+            "id": "restore-lock_pin_dispersion",
+            "kind": "sliderRow",
+            "label": "Dispersion"
+          },
+          {
+            "id": "restore-lock_pin_new_engine_power",
+            "kind": "sliderRow",
+            "label": "Lens power"
+          },
+          {
+            "id": "restore-lock_pin_new_engine_lens_height",
+            "kind": "sliderRow",
+            "label": "Lens height"
+          },
+          {
+            "id": "restore-lock_pin_new_engine_backdrop_brightness",
+            "kind": "sliderRow",
+            "label": "Glass backdrop brightness"
+          },
+          {
+            "id": "restore-lock_pin_new_engine_blur_opacity",
+            "kind": "sliderRow",
+            "label": "Blur opacity"
+          },
+          {
+            "id": "restore-lock_pin_new_engine_soft_width",
+            "kind": "sliderRow",
+            "label": "Soft light width"
+          }
+        ]
+      },
+      {
+        "caption": "Clock digits",
+        "items": [
+          {
+            "id": "restore-lock_clock_width",
+            "kind": "sliderRow",
+            "label": "Refraction width"
+          },
+          {
+            "id": "restore-lock_clock_distortion",
+            "kind": "sliderRow",
+            "label": "Refraction strength"
+          },
+          {
+            "id": "restore-lock_clock_dispersion",
+            "kind": "sliderRow",
+            "label": "Dispersion"
+          },
+          {
+            "id": "restore-lock_clock_new_engine_power",
+            "kind": "sliderRow",
+            "label": "Lens power"
+          },
+          {
+            "id": "restore-lock_clock_new_engine_lens_height",
+            "kind": "sliderRow",
+            "label": "Lens height"
+          },
+          {
+            "id": "restore-lock_clock_new_engine_backdrop_brightness",
+            "kind": "sliderRow",
+            "label": "Glass backdrop brightness"
+          },
+          {
+            "id": "restore-lock_clock_new_engine_blur_opacity",
+            "kind": "sliderRow",
+            "label": "Blur opacity"
+          },
+          {
+            "id": "restore-lock_clock_new_engine_soft_width",
+            "kind": "sliderRow",
+            "label": "Soft light width"
+          }
+        ]
+      },
+      {
+        "caption": "Notifications",
+        "items": [
+          {
+            "id": "restore-lock_notifications_width",
+            "kind": "sliderRow",
+            "label": "Refraction width"
+          },
+          {
+            "id": "restore-lock_notifications_distortion",
+            "kind": "sliderRow",
+            "label": "Refraction strength"
+          },
+          {
+            "id": "restore-lock_notifications_dispersion",
+            "kind": "sliderRow",
+            "label": "Dispersion"
+          },
+          {
+            "id": "restore-lock_notifications_new_engine_power",
+            "kind": "sliderRow",
+            "label": "Lens power"
+          },
+          {
+            "id": "restore-lock_notifications_new_engine_lens_height",
+            "kind": "sliderRow",
+            "label": "Lens height"
+          },
+          {
+            "id": "restore-lock_notifications_new_engine_backdrop_brightness",
+            "kind": "sliderRow",
+            "label": "Glass backdrop brightness"
+          },
+          {
+            "id": "restore-lock_notifications_new_engine_blur_opacity",
+            "kind": "sliderRow",
+            "label": "Blur opacity"
+          },
+          {
+            "id": "restore-lock_notifications_new_engine_soft_width",
+            "kind": "sliderRow",
+            "label": "Soft light width"
+          }
+        ]
+      },
+      {
+        "caption": "Shortcuts",
+        "items": [
+          {
+            "id": "restore-lock_left_width",
+            "kind": "sliderRow",
+            "label": "Refraction width"
+          },
+          {
+            "id": "restore-lock_left_distortion",
+            "kind": "sliderRow",
+            "label": "Refraction strength"
+          },
+          {
+            "id": "restore-lock_left_dispersion",
+            "kind": "sliderRow",
+            "label": "Dispersion"
+          },
+          {
+            "id": "restore-lock_left_new_engine_power",
+            "kind": "sliderRow",
+            "label": "Lens power"
+          },
+          {
+            "id": "restore-lock_left_new_engine_lens_height",
+            "kind": "sliderRow",
+            "label": "Lens height"
+          },
+          {
+            "id": "restore-lock_left_new_engine_backdrop_brightness",
+            "kind": "sliderRow",
+            "label": "Glass backdrop brightness"
+          },
+          {
+            "id": "restore-lock_left_new_engine_blur_opacity",
+            "kind": "sliderRow",
+            "label": "Blur opacity"
+          },
+          {
+            "id": "restore-lock_left_new_engine_soft_width",
+            "kind": "sliderRow",
+            "label": "Soft light width"
+          }
+        ]
+      },
+      {
+        "caption": "Widgets",
+        "items": [
+          {
+            "id": "restore-lock_widgets_corner",
+            "kind": "sliderRow",
+            "label": "Widget corners"
+          },
+          {
+            "id": "restore-lock_widgets_width",
+            "kind": "sliderRow",
+            "label": "Refraction width"
+          },
+          {
+            "id": "restore-lock_widgets_distortion",
+            "kind": "sliderRow",
+            "label": "Refraction strength"
+          },
+          {
+            "id": "restore-lock_widgets_dispersion",
+            "kind": "sliderRow",
+            "label": "Dispersion"
+          },
+          {
+            "id": "restore-lock_widgets_new_engine_power",
+            "kind": "sliderRow",
+            "label": "Lens power"
+          },
+          {
+            "id": "restore-lock_widgets_new_engine_lens_height",
+            "kind": "sliderRow",
+            "label": "Lens height"
+          },
+          {
+            "id": "restore-lock_widgets_new_engine_backdrop_brightness",
+            "kind": "sliderRow",
+            "label": "Glass backdrop brightness"
+          },
+          {
+            "id": "restore-lock_widgets_new_engine_blur_opacity",
+            "kind": "sliderRow",
+            "label": "Blur opacity"
+          },
+          {
+            "id": "restore-lock_widgets_new_engine_soft_width",
+            "kind": "sliderRow",
+            "label": "Soft light width"
+          }
+        ]
+      },
+      {
+        "caption": "Counter capsule",
+        "items": [
+          {
+            "id": "restore-lock_capsule_width",
+            "kind": "sliderRow",
+            "label": "Refraction width"
+          },
+          {
+            "id": "restore-lock_capsule_distortion",
+            "kind": "sliderRow",
+            "label": "Refraction strength"
+          },
+          {
+            "id": "restore-lock_capsule_dispersion",
+            "kind": "sliderRow",
+            "label": "Dispersion"
+          },
+          {
+            "id": "restore-lock_capsule_new_engine_power",
+            "kind": "sliderRow",
+            "label": "Lens power"
+          },
+          {
+            "id": "restore-lock_capsule_new_engine_lens_height",
+            "kind": "sliderRow",
+            "label": "Lens height"
+          },
+          {
+            "id": "restore-lock_capsule_new_engine_backdrop_brightness",
+            "kind": "sliderRow",
+            "label": "Glass backdrop brightness"
+          },
+          {
+            "id": "restore-lock_capsule_new_engine_blur_opacity",
+            "kind": "sliderRow",
+            "label": "Blur opacity"
+          },
+          {
+            "id": "restore-lock_capsule_new_engine_soft_width",
+            "kind": "sliderRow",
+            "label": "Soft light width"
+          }
+        ]
       }
     ],
     "selectedTab": 2,
@@ -3788,7 +4881,7 @@
           {
             "id": "glass-4-0",
             "kind": "arrowRow",
-            "label": "Your settings",
+            "label": "Saved settings",
             "to": "presets"
           }
         ]
@@ -3954,13 +5047,6 @@
             "end": "50%"
           },
           {
-            "id": "glass-style-ui_glass_rim",
-            "kind": "sliderRow",
-            "label": "Glass edge",
-            "value": 50,
-            "end": "50%"
-          },
-          {
             "id": "glass-style-ui_liquid_width",
             "kind": "sliderRow",
             "label": "Refraction edge width",
@@ -4026,12 +5112,6 @@
         "caption": "Soft-light glass",
         "items": [
           {
-            "id": "shade-5-2",
-            "kind": "switchRow",
-            "label": "Tilt-sensitive highlights",
-            "checked": false
-          },
-          {
             "id": "shade-5-1",
             "kind": "sliderRow",
             "label": "Blur spread",
@@ -4068,13 +5148,6 @@
       {
         "caption": "Soft Light",
         "items": [
-          {
-            "id": "shade-soft_glass_response",
-            "kind": "sliderRow",
-            "label": "Tilt sensitivity",
-            "value": 50,
-            "end": "50%"
-          },
           {
             "id": "shade-soft_glass_width",
             "kind": "sliderRow",
@@ -4125,6 +5198,24 @@
             "label": "Flexible grid",
             "to": "flex-grid",
             "icon": "Tune"
+          },
+          {
+            "id": "shade-component-radius",
+            "label": "Component blur radius",
+            "kind": "sliderRow",
+            "supporting": "For custom component mode"
+          },
+          {
+            "id": "shade-component-opacity",
+            "label": "Component opacity",
+            "kind": "sliderRow",
+            "supporting": "For custom component mode"
+          },
+          {
+            "id": "shade-component-blur_opacity",
+            "label": "Component blur opacity",
+            "kind": "sliderRow",
+            "supporting": "For custom component mode"
           }
         ]
       },
@@ -4217,23 +5308,9 @@
             "end": "50%"
           },
           {
-            "id": "shade-shade_glass_highlight_opacity",
-            "kind": "sliderRow",
-            "label": "Highlight opacity",
-            "value": 50,
-            "end": "50%"
-          },
-          {
             "id": "shade-shade_glass_opacity",
             "kind": "sliderRow",
             "label": "Glass opacity",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "shade-shade_glass_rim",
-            "kind": "sliderRow",
-            "label": "Edge lighting",
             "value": 50,
             "end": "50%"
           },
@@ -4247,9 +5324,8 @@
           {
             "id": "shade-shade_glass_radius",
             "kind": "sliderRow",
-            "label": "Blur radius",
-            "value": 50,
-            "end": "50%"
+            "label": "Panel blur radius · classic engine",
+            "value": 50
           },
           {
             "id": "shade-shade_glass_corner",
@@ -4262,27 +5338,6 @@
             "id": "shade-shade_glass_strength",
             "kind": "sliderRow",
             "label": "Refraction strength",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "shade-shade_glass_highlight_width",
-            "kind": "sliderRow",
-            "label": "Edge width",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "shade-shade_glass_outline_width",
-            "kind": "sliderRow",
-            "label": "Outline width",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "shade-shade_glass_highlight_brightness",
-            "kind": "sliderRow",
-            "label": "Rim highlight",
             "value": 50,
             "end": "50%"
           },
@@ -4308,6 +5363,116 @@
             "id": "shade-shade_glass_reset",
             "kind": "button",
             "label": "Reset this panel"
+          }
+        ]
+      },
+      {
+        "caption": "Light and colour",
+        "items": [
+          {
+            "id": "restore-shade_glass_control_soft_release_035",
+            "kind": "switchRow",
+            "label": "Version 0.3.5 glass"
+          },
+          {
+            "id": "restore-shade_glass_control_soft_refraction",
+            "kind": "sliderRow",
+            "label": "Refraction"
+          },
+          {
+            "id": "restore-shade_glass_control_soft_dimming",
+            "kind": "sliderRow",
+            "label": "Dimming"
+          },
+          {
+            "id": "restore-shade_glass_control_soft_warmth",
+            "kind": "sliderRow",
+            "label": "Warmth"
+          },
+          {
+            "id": "restore-shade_glass_control_soft_keep_white",
+            "kind": "switchRow",
+            "label": "Preserve whites"
+          }
+        ]
+      },
+      {
+        "caption": "New engine optics",
+        "items": [
+          {
+            "id": "restore-shade_glass_control_kyant_engine_power",
+            "kind": "sliderRow",
+            "label": "Lens power"
+          },
+          {
+            "id": "restore-shade_glass_control_kyant_engine_lens_height",
+            "kind": "sliderRow",
+            "label": "Lens height"
+          },
+          {
+            "id": "restore-shade_glass_control_kyant_engine_backdrop_brightness",
+            "kind": "sliderRow",
+            "label": "Glass backdrop brightness"
+          },
+          {
+            "id": "restore-shade_glass_control_kyant_engine_blur_radius",
+            "kind": "sliderRow",
+            "label": "New engine blur radius"
+          }
+        ]
+      },
+      {
+        "caption": "Control centre backdrop",
+        "items": [
+          {
+            "id": "restore-shade_glass_disable_backdrop_zoom",
+            "kind": "switchRow",
+            "label": "Disable backdrop zoom"
+          },
+          {
+            "id": "restore-shade_glass_control_background_radius",
+            "kind": "sliderRow",
+            "label": "Blur radius"
+          },
+          {
+            "id": "restore-shade_glass_control_background_blur_opacity",
+            "kind": "sliderRow",
+            "label": "Blur opacity"
+          },
+          {
+            "id": "restore-shade_glass_control_background_brightness",
+            "kind": "sliderRow",
+            "label": "Backdrop brightness"
+          }
+        ]
+      },
+      {
+        "caption": "Tile appearance",
+        "items": [
+          {
+            "id": "restore-shade_glass_control_tile_blur_radius",
+            "kind": "sliderRow",
+            "label": "Tile blur radius"
+          },
+          {
+            "id": "restore-shade_glass_control_tile_hue",
+            "kind": "sliderRow",
+            "label": "Tile hue"
+          },
+          {
+            "id": "restore-shade_glass_control_tile_saturation",
+            "kind": "sliderRow",
+            "label": "Tile saturation"
+          },
+          {
+            "id": "restore-shade_glass_control_tile_brightness",
+            "kind": "sliderRow",
+            "label": "Tile brightness"
+          },
+          {
+            "id": "restore-shade_glass_control_tile_tint_opacity",
+            "kind": "sliderRow",
+            "label": "Tint opacity"
           }
         ]
       }
@@ -4364,12 +5529,6 @@
         "caption": "Soft-light glass",
         "items": [
           {
-            "id": "notifications-5-2",
-            "kind": "switchRow",
-            "label": "Tilt-sensitive highlights",
-            "checked": false
-          },
-          {
             "id": "notifications-5-1",
             "kind": "sliderRow",
             "label": "Blur spread",
@@ -4388,13 +5547,6 @@
       {
         "caption": "Soft Light",
         "items": [
-          {
-            "id": "notifications-soft_glass_response",
-            "kind": "sliderRow",
-            "label": "Tilt sensitivity",
-            "value": 50,
-            "end": "50%"
-          },
           {
             "id": "notifications-soft_glass_width",
             "kind": "sliderRow",
@@ -4429,6 +5581,24 @@
               }
             ],
             "selected": 0
+          },
+          {
+            "id": "notifications-component-radius",
+            "label": "Component blur radius",
+            "kind": "sliderRow",
+            "supporting": "For custom component mode"
+          },
+          {
+            "id": "notifications-component-opacity",
+            "label": "Component opacity",
+            "kind": "sliderRow",
+            "supporting": "For custom component mode"
+          },
+          {
+            "id": "notifications-component-blur_opacity",
+            "label": "Component blur opacity",
+            "kind": "sliderRow",
+            "supporting": "For custom component mode"
           }
         ]
       },
@@ -4521,23 +5691,9 @@
             "end": "50%"
           },
           {
-            "id": "notifications-shade_glass_highlight_opacity",
-            "kind": "sliderRow",
-            "label": "Highlight opacity",
-            "value": 50,
-            "end": "50%"
-          },
-          {
             "id": "notifications-shade_glass_opacity",
             "kind": "sliderRow",
             "label": "Glass opacity",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "notifications-shade_glass_rim",
-            "kind": "sliderRow",
-            "label": "Edge lighting",
             "value": 50,
             "end": "50%"
           },
@@ -4551,9 +5707,8 @@
           {
             "id": "notifications-shade_glass_radius",
             "kind": "sliderRow",
-            "label": "Blur radius",
-            "value": 50,
-            "end": "50%"
+            "label": "Panel blur radius · classic engine",
+            "value": 50
           },
           {
             "id": "notifications-shade_glass_corner",
@@ -4566,20 +5721,6 @@
             "id": "notifications-shade_glass_strength",
             "kind": "sliderRow",
             "label": "Refraction strength",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "notifications-shade_glass_highlight_width",
-            "kind": "sliderRow",
-            "label": "Edge width",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "notifications-shade_glass_highlight_brightness",
-            "kind": "sliderRow",
-            "label": "Rim highlight",
             "value": 50,
             "end": "50%"
           },
@@ -4605,6 +5746,56 @@
             "id": "notifications-shade_glass_reset",
             "kind": "button",
             "label": "Reset this panel"
+          }
+        ]
+      },
+      {
+        "caption": "Light and colour",
+        "items": [
+          {
+            "id": "restore-shade_glass_notifications_soft_release_035",
+            "kind": "switchRow",
+            "label": "Version 0.3.5 glass"
+          },
+          {
+            "id": "restore-shade_glass_notifications_soft_refraction",
+            "kind": "sliderRow",
+            "label": "Refraction"
+          },
+          {
+            "id": "restore-shade_glass_notifications_soft_dimming",
+            "kind": "sliderRow",
+            "label": "Dimming"
+          },
+          {
+            "id": "restore-shade_glass_notifications_soft_warmth",
+            "kind": "sliderRow",
+            "label": "Warmth"
+          }
+        ]
+      },
+      {
+        "caption": "New engine optics",
+        "items": [
+          {
+            "id": "restore-shade_glass_notifications_kyant_engine_power",
+            "kind": "sliderRow",
+            "label": "Lens power"
+          },
+          {
+            "id": "restore-shade_glass_notifications_kyant_engine_lens_height",
+            "kind": "sliderRow",
+            "label": "Lens height"
+          },
+          {
+            "id": "restore-shade_glass_notifications_kyant_engine_backdrop_brightness",
+            "kind": "sliderRow",
+            "label": "Glass backdrop brightness"
+          },
+          {
+            "id": "restore-shade_glass_notifications_kyant_engine_blur_radius",
+            "kind": "sliderRow",
+            "label": "New engine blur radius"
           }
         ]
       }
@@ -4654,18 +5845,65 @@
         "caption": "Soft Light",
         "items": [
           {
-            "id": "sidebar-soft_glass_response",
-            "kind": "sliderRow",
-            "label": "Tilt sensitivity",
-            "value": 50,
-            "end": "50%"
-          },
-          {
             "id": "sidebar-soft_glass_width",
             "kind": "sliderRow",
             "label": "Refraction edge width",
             "value": 50,
             "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Material",
+        "items": [
+          {
+            "id": "restore-sidebar_soft_material",
+            "kind": "dropdownRow",
+            "label": "Glass type",
+            "tabs": [
+              {
+                "label": "Soft light"
+              },
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "New engine"
+              }
+            ]
+          },
+          {
+            "id": "restore-sidebar_soft_refraction",
+            "kind": "sliderRow",
+            "label": "Refraction"
+          },
+          {
+            "id": "restore-sidebar_soft_dimming",
+            "kind": "sliderRow",
+            "label": "Dimming"
+          },
+          {
+            "id": "restore-sidebar_soft_warmth",
+            "kind": "sliderRow",
+            "label": "Warmth"
+          },
+          {
+            "id": "restore-sidebar_soft_saturation",
+            "kind": "sliderRow",
+            "label": "Saturation"
+          },
+          {
+            "id": "restore-sidebar_soft_exposure",
+            "kind": "sliderRow",
+            "label": "Exposure"
+          },
+          {
+            "id": "restore-sidebar_soft_contrast",
+            "kind": "sliderRow",
+            "label": "Contrast"
           }
         ]
       }
@@ -4676,7 +5914,32 @@
     "title": "Light and optics",
     "sections": [
       {
-        "caption": "",
+        "caption": "Lighting controls",
+        "items": [
+          {
+            "id": "light-feature_section_light",
+            "kind": "switchRow",
+            "label": "Enable section"
+          },
+          {
+            "id": "restore-edge_light_enabled",
+            "kind": "switchRow",
+            "label": "Surface lighting"
+          },
+          {
+            "id": "light-edge_light_sensitivity",
+            "kind": "sliderRow",
+            "label": "Tilt sensitivity"
+          },
+          {
+            "id": "light-edge_light_smoothing",
+            "kind": "sliderRow",
+            "label": "Motion smoothing"
+          }
+        ]
+      },
+      {
+        "caption": "Icons",
         "items": [
           {
             "id": "light-2-2",
@@ -4698,50 +5961,443 @@
             "label": "Light direction",
             "value": 25,
             "end": "90°"
-          }
-        ]
-      },
-      {
-        "caption": "Highlight & outline",
-        "items": [
+          },
           {
             "id": "light-ui_dark_contour_strength",
             "kind": "switchRow",
-            "label": "Contour opacity",
+            "label": "Dark outline",
             "checked": false
-          },
-          {
-            "id": "light-ui_logo_outline",
-            "kind": "switchRow",
-            "label": "Logo outline",
-            "checked": true
           },
           {
             "id": "light-edge_strength",
             "kind": "switchRow",
-            "label": "Strength",
+            "label": "Edge lighting",
             "checked": true
           },
           {
-            "id": "light-ui_logo_outline_opacity",
+            "id": "light-edge_strength_value",
             "kind": "sliderRow",
-            "label": "Outline opacity",
-            "value": 100,
-            "end": "100%"
+            "label": "Highlight strength"
           },
           {
-            "id": "light-ui_logo_outline_width",
+            "id": "light-edge_width",
             "kind": "sliderRow",
-            "label": "Outline thickness",
-            "value": 16,
-            "end": "16%"
+            "label": "Highlight width"
           },
           {
-            "id": "light-ui_logo_outline_brightness",
+            "id": "light-edge_motion",
+            "kind": "switchRow",
+            "label": "Dynamic highlight"
+          },
+          {
+            "id": "light-edge_dark_opacity",
             "kind": "sliderRow",
-            "label": "Outline brightness",
-            "value": 90,
-            "end": "90%"
+            "label": "Outline opacity"
+          },
+          {
+            "id": "light-edge_dark_width_qdp",
+            "kind": "sliderRow",
+            "label": "Outline width"
+          },
+          {
+            "id": "light-edge_dark_softness",
+            "kind": "sliderRow",
+            "label": "Outline softness"
+          },
+          {
+            "id": "light-edge_dark_overlap",
+            "kind": "switchRow",
+            "label": "Overlap the rim"
+          }
+        ]
+      },
+      {
+        "caption": "Folders",
+        "items": [
+          {
+            "id": "restore-edge_folders_enabled",
+            "kind": "switchRow",
+            "label": "Edge lighting"
+          },
+          {
+            "id": "restore-edge_folders_strength",
+            "kind": "sliderRow",
+            "label": "Highlight strength"
+          },
+          {
+            "id": "restore-edge_folders_motion",
+            "kind": "switchRow",
+            "label": "Dynamic highlight"
+          },
+          {
+            "id": "restore-edge_folders_direction",
+            "kind": "sliderRow",
+            "label": "Light direction"
+          },
+          {
+            "id": "restore-edge_folders_width",
+            "kind": "sliderRow",
+            "label": "Highlight width"
+          },
+          {
+            "id": "restore-edge_folders_softness",
+            "kind": "sliderRow",
+            "label": "Edge softness"
+          },
+          {
+            "id": "restore-edge_folders_spread",
+            "kind": "sliderRow",
+            "label": "Highlight length"
+          },
+          {
+            "id": "restore-edge_folders_dark_enabled",
+            "kind": "switchRow",
+            "label": "Dark outline"
+          },
+          {
+            "id": "restore-edge_folders_dark_opacity",
+            "kind": "sliderRow",
+            "label": "Outline opacity"
+          },
+          {
+            "id": "restore-edge_folders_dark_width_qdp",
+            "kind": "sliderRow",
+            "label": "Outline width"
+          },
+          {
+            "id": "restore-edge_folders_dark_softness",
+            "kind": "sliderRow",
+            "label": "Outline softness"
+          },
+          {
+            "id": "restore-edge_folders_dark_overlap",
+            "kind": "switchRow",
+            "label": "Overlap edge"
+          }
+        ]
+      },
+      {
+        "caption": "Widgets",
+        "items": [
+          {
+            "id": "restore-edge_photo_enabled",
+            "kind": "switchRow",
+            "label": "Edge lighting"
+          },
+          {
+            "id": "restore-edge_photo_strength",
+            "kind": "sliderRow",
+            "label": "Highlight strength"
+          },
+          {
+            "id": "restore-edge_photo_motion",
+            "kind": "switchRow",
+            "label": "Dynamic highlight"
+          },
+          {
+            "id": "restore-edge_photo_direction",
+            "kind": "sliderRow",
+            "label": "Light direction"
+          },
+          {
+            "id": "restore-edge_photo_width",
+            "kind": "sliderRow",
+            "label": "Highlight width"
+          },
+          {
+            "id": "restore-edge_photo_softness",
+            "kind": "sliderRow",
+            "label": "Edge softness"
+          },
+          {
+            "id": "restore-edge_photo_spread",
+            "kind": "sliderRow",
+            "label": "Highlight length"
+          },
+          {
+            "id": "restore-edge_photo_dark_enabled",
+            "kind": "switchRow",
+            "label": "Dark outline"
+          },
+          {
+            "id": "restore-edge_photo_dark_opacity",
+            "kind": "sliderRow",
+            "label": "Outline opacity"
+          },
+          {
+            "id": "restore-edge_photo_dark_width_qdp",
+            "kind": "sliderRow",
+            "label": "Outline width"
+          },
+          {
+            "id": "restore-edge_photo_dark_softness",
+            "kind": "sliderRow",
+            "label": "Outline softness"
+          },
+          {
+            "id": "restore-edge_photo_dark_overlap",
+            "kind": "switchRow",
+            "label": "Overlap edge"
+          }
+        ]
+      },
+      {
+        "caption": "Dock",
+        "items": [
+          {
+            "id": "restore-edge_dock_enabled",
+            "kind": "switchRow",
+            "label": "Edge lighting"
+          },
+          {
+            "id": "restore-edge_dock_strength",
+            "kind": "sliderRow",
+            "label": "Highlight strength"
+          },
+          {
+            "id": "restore-edge_dock_motion",
+            "kind": "switchRow",
+            "label": "Dynamic highlight"
+          },
+          {
+            "id": "restore-edge_dock_direction",
+            "kind": "sliderRow",
+            "label": "Light direction"
+          },
+          {
+            "id": "restore-edge_dock_width",
+            "kind": "sliderRow",
+            "label": "Highlight width"
+          },
+          {
+            "id": "restore-edge_dock_softness",
+            "kind": "sliderRow",
+            "label": "Edge softness"
+          },
+          {
+            "id": "restore-edge_dock_spread",
+            "kind": "sliderRow",
+            "label": "Highlight length"
+          },
+          {
+            "id": "restore-edge_dock_dark_enabled",
+            "kind": "switchRow",
+            "label": "Dark outline"
+          },
+          {
+            "id": "restore-edge_dock_dark_opacity",
+            "kind": "sliderRow",
+            "label": "Outline opacity"
+          },
+          {
+            "id": "restore-edge_dock_dark_width_qdp",
+            "kind": "sliderRow",
+            "label": "Outline width"
+          },
+          {
+            "id": "restore-edge_dock_dark_softness",
+            "kind": "sliderRow",
+            "label": "Outline softness"
+          },
+          {
+            "id": "restore-edge_dock_dark_overlap",
+            "kind": "switchRow",
+            "label": "Overlap edge"
+          }
+        ]
+      },
+      {
+        "caption": "Banners",
+        "items": [
+          {
+            "id": "restore-edge_banners_enabled",
+            "kind": "switchRow",
+            "label": "Edge lighting"
+          },
+          {
+            "id": "restore-edge_banners_strength",
+            "kind": "sliderRow",
+            "label": "Highlight strength"
+          },
+          {
+            "id": "restore-edge_banners_motion",
+            "kind": "switchRow",
+            "label": "Dynamic highlight"
+          },
+          {
+            "id": "restore-edge_banners_direction",
+            "kind": "sliderRow",
+            "label": "Light direction"
+          },
+          {
+            "id": "restore-edge_banners_width",
+            "kind": "sliderRow",
+            "label": "Highlight width"
+          },
+          {
+            "id": "restore-edge_banners_softness",
+            "kind": "sliderRow",
+            "label": "Edge softness"
+          },
+          {
+            "id": "restore-edge_banners_spread",
+            "kind": "sliderRow",
+            "label": "Highlight length"
+          },
+          {
+            "id": "restore-edge_banners_dark_enabled",
+            "kind": "switchRow",
+            "label": "Dark outline"
+          },
+          {
+            "id": "restore-edge_banners_dark_opacity",
+            "kind": "sliderRow",
+            "label": "Outline opacity"
+          },
+          {
+            "id": "restore-edge_banners_dark_width_qdp",
+            "kind": "sliderRow",
+            "label": "Outline width"
+          },
+          {
+            "id": "restore-edge_banners_dark_softness",
+            "kind": "sliderRow",
+            "label": "Outline softness"
+          },
+          {
+            "id": "restore-edge_banners_dark_overlap",
+            "kind": "switchRow",
+            "label": "Overlap edge"
+          }
+        ]
+      },
+      {
+        "caption": "Live alerts",
+        "items": [
+          {
+            "id": "restore-edge_live_enabled",
+            "kind": "switchRow",
+            "label": "Edge lighting"
+          },
+          {
+            "id": "restore-edge_live_strength",
+            "kind": "sliderRow",
+            "label": "Highlight strength"
+          },
+          {
+            "id": "restore-edge_live_motion",
+            "kind": "switchRow",
+            "label": "Dynamic highlight"
+          },
+          {
+            "id": "restore-edge_live_direction",
+            "kind": "sliderRow",
+            "label": "Light direction"
+          },
+          {
+            "id": "restore-edge_live_width",
+            "kind": "sliderRow",
+            "label": "Highlight width"
+          },
+          {
+            "id": "restore-edge_live_softness",
+            "kind": "sliderRow",
+            "label": "Edge softness"
+          },
+          {
+            "id": "restore-edge_live_spread",
+            "kind": "sliderRow",
+            "label": "Highlight length"
+          },
+          {
+            "id": "restore-edge_live_dark_enabled",
+            "kind": "switchRow",
+            "label": "Dark outline"
+          },
+          {
+            "id": "restore-edge_live_dark_opacity",
+            "kind": "sliderRow",
+            "label": "Outline opacity"
+          },
+          {
+            "id": "restore-edge_live_dark_width_qdp",
+            "kind": "sliderRow",
+            "label": "Outline width"
+          },
+          {
+            "id": "restore-edge_live_dark_softness",
+            "kind": "sliderRow",
+            "label": "Outline softness"
+          },
+          {
+            "id": "restore-edge_live_dark_overlap",
+            "kind": "switchRow",
+            "label": "Overlap edge"
+          }
+        ]
+      },
+      {
+        "caption": "Page indicator",
+        "items": [
+          {
+            "id": "restore-edge_page_indicator_enabled",
+            "kind": "switchRow",
+            "label": "Edge lighting"
+          },
+          {
+            "id": "restore-edge_page_indicator_strength",
+            "kind": "sliderRow",
+            "label": "Highlight strength"
+          },
+          {
+            "id": "restore-edge_page_indicator_motion",
+            "kind": "switchRow",
+            "label": "Dynamic highlight"
+          },
+          {
+            "id": "restore-edge_page_indicator_direction",
+            "kind": "sliderRow",
+            "label": "Light direction"
+          },
+          {
+            "id": "restore-edge_page_indicator_width",
+            "kind": "sliderRow",
+            "label": "Highlight width"
+          },
+          {
+            "id": "restore-edge_page_indicator_softness",
+            "kind": "sliderRow",
+            "label": "Edge softness"
+          },
+          {
+            "id": "restore-edge_page_indicator_spread",
+            "kind": "sliderRow",
+            "label": "Highlight length"
+          },
+          {
+            "id": "restore-edge_page_indicator_dark_enabled",
+            "kind": "switchRow",
+            "label": "Dark outline"
+          },
+          {
+            "id": "restore-edge_page_indicator_dark_opacity",
+            "kind": "sliderRow",
+            "label": "Outline opacity"
+          },
+          {
+            "id": "restore-edge_page_indicator_dark_width_qdp",
+            "kind": "sliderRow",
+            "label": "Outline width"
+          },
+          {
+            "id": "restore-edge_page_indicator_dark_softness",
+            "kind": "sliderRow",
+            "label": "Outline softness"
+          },
+          {
+            "id": "restore-edge_page_indicator_dark_overlap",
+            "kind": "switchRow",
+            "label": "Overlap edge"
           }
         ]
       }
@@ -4751,6 +6407,16 @@
     "id": "performance",
     "title": "Performance",
     "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "performance-feature_section_performance",
+            "kind": "switchRow",
+            "label": "Enable section"
+          }
+        ]
+      },
       {
         "caption": "",
         "items": [
@@ -5382,16 +7048,8 @@
           {
             "id": "app-menu-ui_glass_corner",
             "kind": "sliderRow",
-            "label": "Corner radius",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "app-menu-ui_glass_rim",
-            "kind": "sliderRow",
-            "label": "Glass edge",
-            "value": 50,
-            "end": "50%"
+            "label": "Corners",
+            "value": 50
           },
           {
             "id": "app-menu-ui_liquid_width",
@@ -5408,29 +7066,26 @@
           {
             "id": "app-menu-ui_coloring_wallpaper",
             "kind": "switchRow",
-            "label": "Use wallpaper colors",
+            "label": "Wallpaper colours",
             "checked": false
           },
           {
             "id": "app-menu-ui_saturation",
             "kind": "sliderRow",
             "label": "Saturation",
-            "value": 50,
-            "end": "50%"
+            "value": 50
           },
           {
             "id": "app-menu-ui_hue",
             "kind": "sliderRow",
             "label": "Hue",
-            "value": 50,
-            "end": "50%"
+            "value": 50
           },
           {
             "id": "app-menu-ui_brightness",
             "kind": "sliderRow",
-            "label": "Brightness",
-            "value": 50,
-            "end": "50%"
+            "label": "Glass backdrop brightness",
+            "value": 50
           }
         ]
       },
@@ -5464,6 +7119,38 @@
             "kind": "arrowRow",
             "label": "Restart options",
             "to": "restarts"
+          }
+        ]
+      },
+      {
+        "caption": "Blur and soft light",
+        "items": [
+          {
+            "id": "restore-glass_engine_app_menu_blur_opacity",
+            "kind": "sliderRow",
+            "label": "Blur opacity"
+          },
+          {
+            "id": "restore-glass_engine_app_menu_soft_width",
+            "kind": "sliderRow",
+            "label": "Soft light width"
+          }
+        ]
+      },
+      {
+        "caption": "Lens optics",
+        "items": [
+          {
+            "id": "app-menu-optics-glass_corner",
+            "kind": "sliderRow",
+            "label": "Lens height",
+            "value": 50
+          },
+          {
+            "id": "app-menu-optics-saturation",
+            "kind": "sliderRow",
+            "label": "Lens power",
+            "value": 50
           }
         ]
       }
@@ -5533,16 +7220,8 @@
           {
             "id": "drawer-folders-ui_glass_corner",
             "kind": "sliderRow",
-            "label": "Corner radius",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "drawer-folders-ui_glass_rim",
-            "kind": "sliderRow",
-            "label": "Glass edge",
-            "value": 50,
-            "end": "50%"
+            "label": "Corners",
+            "value": 50
           },
           {
             "id": "drawer-folders-ui_liquid_width",
@@ -5559,29 +7238,26 @@
           {
             "id": "drawer-folders-ui_coloring_wallpaper",
             "kind": "switchRow",
-            "label": "Use wallpaper colors",
+            "label": "Wallpaper colours",
             "checked": false
           },
           {
             "id": "drawer-folders-ui_saturation",
             "kind": "sliderRow",
             "label": "Saturation",
-            "value": 50,
-            "end": "50%"
+            "value": 50
           },
           {
             "id": "drawer-folders-ui_hue",
             "kind": "sliderRow",
             "label": "Hue",
-            "value": 50,
-            "end": "50%"
+            "value": 50
           },
           {
             "id": "drawer-folders-ui_brightness",
             "kind": "sliderRow",
-            "label": "Brightness",
-            "value": 50,
-            "end": "50%"
+            "label": "Glass backdrop brightness",
+            "value": 50
           }
         ]
       },
@@ -5593,6 +7269,38 @@
             "kind": "arrowRow",
             "label": "Restart options",
             "to": "restarts"
+          }
+        ]
+      },
+      {
+        "caption": "Blur and soft light",
+        "items": [
+          {
+            "id": "restore-glass_engine_drawer_folders_blur_opacity",
+            "kind": "sliderRow",
+            "label": "Blur opacity"
+          },
+          {
+            "id": "restore-glass_engine_drawer_folders_soft_width",
+            "kind": "sliderRow",
+            "label": "Soft light width"
+          }
+        ]
+      },
+      {
+        "caption": "Lens optics",
+        "items": [
+          {
+            "id": "drawer-folders-optics-glass_corner",
+            "kind": "sliderRow",
+            "label": "Lens height",
+            "value": 50
+          },
+          {
+            "id": "drawer-folders-optics-saturation",
+            "kind": "sliderRow",
+            "label": "Lens power",
+            "value": 50
           }
         ]
       }
@@ -5641,6 +7349,11 @@
             "id": "export-config-Экспорт конфигурации",
             "kind": "button",
             "label": "Export configuration"
+          },
+          {
+            "id": "export-config-share",
+            "kind": "button",
+            "label": "Share configuration"
           }
         ]
       }

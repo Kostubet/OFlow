@@ -1,5 +1,6 @@
 package com.cosmod.launcherglass.xposed
 
+import com.cosmod.launcherglass.util.GlyphShadow
 import android.app.WallpaperManager
 import android.content.Context
 import android.database.ContentObserver
@@ -83,6 +84,8 @@ object PrefsHelper {
     @Volatile var idlePause: Boolean = SettingsDefaults.boolean(SettingsProvider.KEY_IDLE_PAUSE)
     @Volatile var iconStroke: Boolean = SettingsDefaults.boolean(SettingsProvider.KEY_ICON_STROKE)
     @Volatile var strokeOpacity: Int = SettingsDefaults.integer(SettingsProvider.KEY_STROKE_OPACITY)
+    @Volatile internal var logoSize = 100
+    @Volatile internal var glyphShadow: GlyphShadow? = null
     @Volatile var glyphStroke = false
     @Volatile var glyphStrokeOpacity = 40
     @Volatile var glyphStrokeWidth = 35
@@ -276,7 +279,8 @@ object PrefsHelper {
             val colorMode=bundle.getInt(SettingsProvider.KEY_COLOR_MODE,0)
             val iconFollowsWallpaper=newEnabled && colorMode==1 && !clearIcons &&
                 bundle.getBoolean(IconPalette.FOLLOW_WALLPAPER,true)
-            followsWallpaper=iconFollowsWallpaper || newEnabled && (WidgetMaterialSettings.followsWallpaper(bundle) || SurfaceTints.followsWallpaper(bundle))
+            followsWallpaper=iconFollowsWallpaper || newEnabled && (WidgetMaterialSettings.followsWallpaper(bundle) || SurfaceTints.followsWallpaper(bundle) ||
+                bundle.getBoolean("app_menu_glass_wallpaper") || bundle.getBoolean("drawer_folders_glass_wallpaper"))
             if (followsWallpaper && !wallpaperToneLoaded) {
                 wallpaperTone = IconPalette.wallpaperTone(context)
                 wallpaperToneLoaded = true
@@ -286,12 +290,11 @@ object PrefsHelper {
             val newWidgets=WidgetMaterialSettings.read(bundle,wallpaperTone)
             val photoSourceChanged=newWidgets.backdropChanged(widgets)
             val widgetChanged=newWidgets!=widgets
-            val glowChanged=WallpaperGlow.update(bundle)
             val edgeChanged=EdgeLight.update(bundle)
             val glassEngineChanged=KyantGlassEngine.update(bundle)
             PageIndicatorGlass.update(bundle)
-            LauncherAppMenuGlass.update(bundle, newEnabled)
-            if (android.os.Build.VERSION.SDK_INT >= 33) DrawerGlass.update(bundle, newEnabled)
+            LauncherAppMenuGlass.update(bundle, newEnabled, wallpaperTone)
+            if (android.os.Build.VERSION.SDK_INT >= 33) DrawerGlass.update(bundle, newEnabled, wallpaperTone)
             val depthChanged=newColorDepth!=colorDepthBits || newDepthStage!=colorDepthStage
             val processingDepthChanged=depthChanged && ((colorDepthBits<24 && colorDepthStage<=ColorDepthEffect.AFTER_BLUR) ||
                 (newColorDepth<24 && newDepthStage<=ColorDepthEffect.AFTER_BLUR))
@@ -310,13 +313,15 @@ object PrefsHelper {
             val qualityChanged=newBlurQuality!=blurQuality
             val newIdlePause = true
             val designEnabled = bundle.getBoolean(SettingsProvider.KEY_DESIGN_ENABLED, SettingsDefaults.boolean(SettingsProvider.KEY_DESIGN_ENABLED))
-            val newIconStroke = false
+            val newIconStroke = designEnabled && bundle.getBoolean(SettingsProvider.KEY_ICON_STROKE, false)
             val newStrokeOpacity = bundle.getInt(SettingsProvider.KEY_STROKE_OPACITY, SettingsDefaults.integer(SettingsProvider.KEY_STROKE_OPACITY))
             val newGlyphStroke = designEnabled && bundle.getBoolean(SettingsProvider.KEY_GLYPH_STROKE, false)
             val newGlyphStrokeOpacity = bundle.getInt(SettingsProvider.KEY_GLYPH_STROKE_OPACITY, 40).coerceIn(0,100)
             val newGlyphStrokeWidth = bundle.getInt(SettingsProvider.KEY_GLYPH_STROKE_WIDTH,35).coerceIn(0,100)
             val newGlyphStrokeBrightness = bundle.getInt(SettingsProvider.KEY_GLYPH_STROKE_BRIGHTNESS,45).coerceIn(0,100)
-            val glyphOutlineChanged = newGlyphStroke != glyphStroke || newGlyphStrokeOpacity != glyphStrokeOpacity ||
+            val newShadow = if (newEnabled && newIconsFeatureEnabled) GlyphShadow.read(bundle) else null
+            val newLogoSize = if (newEnabled && newIconsFeatureEnabled) bundle.getInt("icon_logo_size", 100).coerceIn(50, 150) else 100
+            val glyphOutlineChanged = newLogoSize != logoSize || newShadow != glyphShadow || newGlyphStroke != glyphStroke || newGlyphStrokeOpacity != glyphStrokeOpacity ||
                 newGlyphStrokeWidth != glyphStrokeWidth || newGlyphStrokeBrightness != glyphStrokeBrightness
             val newGradientOpacity = if (designEnabled && bundle.getBoolean(SettingsProvider.KEY_VOLUME_ENABLED, SettingsDefaults.boolean(SettingsProvider.KEY_VOLUME_ENABLED)))
                 bundle.getInt(SettingsProvider.KEY_GRADIENT_OPACITY, SettingsDefaults.integer(SettingsProvider.KEY_GRADIENT_OPACITY)) else 0
@@ -382,7 +387,7 @@ object PrefsHelper {
                 newFolderBlurEnabled!=folderBlurEnabled || newFolderIconsBlurEnabled!=folderIconsBlurEnabled ||
                 newIconStroke != iconStroke || newStrokeOpacity != strokeOpacity ||
                 newGradientOpacity != gradientOpacity || glyphOutlineChanged || paletteChanged ||
-                blurColorsChanged || blurStyleChanged || blurRadiusChanged || geometryChanged || vibrancyChanged || widgetChanged || widgetElementsChanged || tintChanged || depthChanged || glowChanged || newDisableEdgeOptimization!=disableEdgeOptimization || newOptimizeMiniIcons!=optimizeMiniIcons || newLiftedBackdrop!=liftedBackdrop
+                blurColorsChanged || blurStyleChanged || blurRadiusChanged || geometryChanged || vibrancyChanged || widgetChanged || widgetElementsChanged || tintChanged || depthChanged || newDisableEdgeOptimization!=disableEdgeOptimization || newOptimizeMiniIcons!=optimizeMiniIcons || newLiftedBackdrop!=liftedBackdrop
 
             if (blurColorsChanged || paletteChanged || vibrancyChanged) {
                 blurSaturation = newBlurSaturation
@@ -433,6 +438,8 @@ object PrefsHelper {
             idlePause = newIdlePause
             iconStroke = newIconStroke
             strokeOpacity = newStrokeOpacity
+            logoSize = newLogoSize
+            glyphShadow = newShadow
             glyphStroke = newGlyphStroke
             glyphStrokeOpacity = newGlyphStrokeOpacity
             glyphStrokeWidth = newGlyphStrokeWidth

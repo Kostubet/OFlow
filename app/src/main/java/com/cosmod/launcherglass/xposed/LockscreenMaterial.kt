@@ -14,6 +14,8 @@ internal class LockscreenMaterial {
         val glyphs:Boolean,val neutral:Boolean,val clipped:Boolean,val newEngine:Boolean)
     private val node=RenderNode("CPI.lockscreenGlass")
     private var current:Sample?=null
+    private val lensPaint = Paint()
+    private var retainedStyle: GlassStyle? = null
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
     private val tint=Paint(Paint.ANTI_ALIAS_FLAG)
     private val rim=Paint(Paint.ANTI_ALIAS_FLAG).apply {style=Paint.Style.STROKE}
@@ -44,7 +46,7 @@ internal class LockscreenMaterial {
 
     @RequiresApi(33)
     private object LensMask {
-        // RenderEffect snapshots the shader state on the UI thread. Reuse the
+        // Display list recording snapshots shader state on the UI thread. Reuse the
         // mask program across key caps and cards with the same geometry.
         private val shader=RuntimeShader("""
                 uniform float2 size;
@@ -75,6 +77,7 @@ internal class LockscreenMaterial {
         node.discardDisplayList()
         node.setRenderEffect(null)
         current=null
+        retainedStyle=null
         fallbackImage=null
         fallbackShader=null
     }
@@ -221,16 +224,23 @@ internal class LockscreenMaterial {
         // A thin digit cannot use the displacement of a plate the size of its bounding box.
         val strength=if(glyphs)(profile.distortion*.30f).roundToInt() else profile.distortion
         val dispersion=if(glyphs)(profile.dispersion*.12f).roundToInt() else profile.dispersion
-        val style=GlassStyle(true,profile.width,strength,profile.blur,0,null,extendedLens=!glyphs,dispersion=dispersion,
+        val style = retainedStyle?.takeIf { current?.profile == profile && current?.glyphs == glyphs }
+            ?: GlassStyle(true,profile.width,strength,profile.blur,0,null,extendedLens=!glyphs,dispersion=dispersion,
             surfaceScope=GlassSurface.LOCKSCREEN,newEngine=newEngine,
             engineOptics=profile.engine ?: com.cosmod.launcherglass.ui.GlassEngineSettings.Optics(lensHeight=profile.lensHeight))
+        retainedStyle = style
         val shader=lens.update(image,mask,source,width,height,filter,
             corner/minOf(width,height),style)
-        node.setRenderEffect(RenderEffect.createShaderEffect(shader))
-        if(node.width!=width || node.height!=height || !node.hasDisplayList()){
-            node.setPosition(0,0,width,height)
-            val recording=node.beginRecording()
-            try {recording.drawColor(Color.BLACK)}finally {node.endRecording()}
+        // Record the lens directly. A shader-only RenderEffect would allocate a separate
+        // offscreen layer for every moving PIN key and notification.
+        if (node.width != width || node.height != height) node.setPosition(0, 0, width, height)
+        val recording = node.beginRecording()
+        try {
+            lensPaint.shader = shader
+            recording.drawRect(0f, 0f, width.toFloat(), height.toFloat(), lensPaint)
+        } finally {
+            lensPaint.shader = null
+            node.endRecording()
         }
         current=Sample(image,RectF(source),width,height,corner,profile,glyphs,neutral,clipped,newEngine)
         return true

@@ -175,7 +175,6 @@ internal object LockscreenGlass {
     private val movementObservers=WeakHashMap<ViewTreeObserver,ViewTreeObserver.OnPreDrawListener>()
     private val movementGeometry=MovingGeometry()
     private val movementVisibleRect=Rect()
-    private var positionRefreshPending=false
     private val capsuleMotion=WeakHashMap<View,CapsuleMotion>()
     private val rowMotion=WeakHashMap<View,CapsuleMotion>()
     private val widgetBackgrounds=WeakHashMap<View,WeakReference<ViewGroup>>()
@@ -369,6 +368,7 @@ internal object LockscreenGlass {
         profiles=next
         if(Surface.NOTIFICATIONS !in profiles)clearSurfaceMovement(Surface.NOTIFICATIONS)
         if(Surface.PIN !in profiles)clearSurfaceMovement(Surface.PIN)
+        if(Surface.WIDGETS !in profiles)clearSurfaceMovement(Surface.WIDGETS)
         views.entries.iterator().let {iterator->
             while(iterator.hasNext()){
                 val entry=iterator.next()
@@ -603,15 +603,12 @@ internal object LockscreenGlass {
         }
     }
 
-    private sealed class MovingTarget {
-        object Widget:MovingTarget()
-        class Tracked(tree:ViewTreeObserver,val surface:Surface):MovingTarget(){
-            val observer=WeakReference(tree)
-            val drawn=MovingGeometry()
-            val requested=MovingGeometry()
-            val requestedVisibleRect=Rect()
-            var attempts=0
-        }
+    private class MovingTarget(tree: ViewTreeObserver, val surface: Surface) {
+        val observer = WeakReference(tree)
+        val drawn = MovingGeometry()
+        val requested = MovingGeometry()
+        val requestedVisibleRect = Rect()
+        var attempts = 0
     }
 
     private val surfaceMovementAttach=object:View.OnAttachStateChangeListener {
@@ -623,10 +620,10 @@ internal object LockscreenGlass {
         if(!visible || surface !in profiles || !view.isAttachedToWindow)return
         val tree=view.viewTreeObserver
         if(!tree.isAlive)return
-        val previous=movingTargets[view] as? MovingTarget.Tracked
+        val previous=movingTargets[view]
         val motion=if(previous!=null && previous.surface==surface && previous.observer.get()===tree)previous else {
             removeSurfaceMovement(view)
-            MovingTarget.Tracked(tree,surface).also {
+            MovingTarget(tree,surface).also {
                 movingTargets[view]=it
                 view.addOnAttachStateChangeListener(surfaceMovementAttach)
             }
@@ -646,13 +643,13 @@ internal object LockscreenGlass {
     }
 
     private fun removeIdleMovementObserver(tree:ViewTreeObserver){
-        if(movingTargets.values.any {it is MovingTarget.Tracked && it.observer.get()===tree})return
+        if(movingTargets.values.any {it.observer.get()===tree})return
         val listener=movementObservers.remove(tree) ?: return
         if(tree.isAlive)tree.removeOnPreDrawListener(listener)
     }
 
     private fun removeSurfaceMovement(view:View){
-        val motion=movingTargets[view] as? MovingTarget.Tracked ?: return
+        val motion=movingTargets[view] ?: return
         movingTargets.remove(view)
         view.removeOnAttachStateChangeListener(surfaceMovementAttach)
         motion.observer.get()?.let(::removeIdleMovementObserver)
@@ -661,7 +658,7 @@ internal object LockscreenGlass {
     private fun clearSurfaceMovement(surface:Surface?=null){
         val affectedTrees=HashSet<ViewTreeObserver>()
         movingTargets.keys.weakSnapshot().forEach {view->
-            val motion=movingTargets[view] as? MovingTarget.Tracked ?: return@forEach
+            val motion=movingTargets[view] ?: return@forEach
             if(surface==null || motion.surface==surface){
                 movingTargets.remove(view)
                 view.removeOnAttachStateChangeListener(surfaceMovementAttach)
@@ -678,56 +675,50 @@ internal object LockscreenGlass {
         }
     }
 
-    // Share the capsule refresh path and one pre-draw callback per view tree.
-    // Pre-draw does not schedule a perpetual frame loop; stationary cards are
-    // left alone. Preserve the existing widget refresh on capsule progress.
-    private fun refreshMovingTargets(tree:ViewTreeObserver?=null){
-        if(!visible)return
-        movingTargets.keys.weakSnapshot().forEach {view->
-            when(val motion=movingTargets[view]){
-                MovingTarget.Widget->if(tree==null && view.isShown)view.invalidate()
-                is MovingTarget.Tracked->{
-                    val observer=motion.observer.get()
-                    if(!view.isAttachedToWindow || observer!==view.viewTreeObserver){
-                        removeSurfaceMovement(view)
-                        return@forEach
-                    }
-                    if(tree!=null && tree!==observer)return@forEach
-                    val profile=profiles[motion.surface]
-                    if(profile==null || surfaceAmount<=0f ||
-                        LockscreenBackdrop.frame?.images?.containsKey(profile.sourceRadius(motion.surface))!=true ||
-                        !view.isShown || view.alpha<=.01f || (view.parent as? View)?.let {it.alpha<=.01f}==true ||
-                        !view.getGlobalVisibleRect(movementVisibleRect)){
-                        motion.attempts=0
-                        return@forEach
-                    }
-                    movementGeometry.read(view)
-                    if(motion.drawn.matches(movementGeometry)){
-                        motion.attempts=0
-                        return@forEach
-                    }
-                    if(!motion.requested.matches(movementGeometry) || motion.requestedVisibleRect!=movementVisibleRect){
-                        motion.requested.copyFrom(movementGeometry)
-                        motion.requestedVisibleRect.set(movementVisibleRect)
-                        motion.attempts=0
-                    }
-                    // Allow an initial request plus two retries, then wait for
-                    // geometry, clipping, visibility or an existing repaint to change.
-                    if(motion.attempts<3){
-                        motion.attempts++
-                        view.invalidate()
-                    }
-                }
-                null->Unit
+    // One observer per tree. A moving card does not require redrawing stationary PIN keys or widgets.
+    private fun refreshMovingTargets(tree: ViewTreeObserver) {
+        if (!visible) return
+        val entries = movingTargets.entries.iterator()
+        var detached = false
+        while (entries.hasNext()) {
+            val (view, motion) = entries.next()
+            if (motion.observer.get() !== tree) continue
+            if (!view.isAttachedToWindow || tree !== view.viewTreeObserver) {
+                entries.remove()
+                view.removeOnAttachStateChangeListener(surfaceMovementAttach)
+                detached = true
+                continue
+            }
+            val profile = profiles[motion.surface]
+            if (profile == null || surfaceAmount <= 0f || view.alpha <= .01f ||
+                view.visibility != View.VISIBLE || (view.parent as? View)?.alpha?.let { it <= .01f } == true) {
+                motion.attempts = 0
+                continue
+            }
+            movementGeometry.read(view)
+            if (motion.drawn.matches(movementGeometry) || !view.isShown ||
+                !view.getGlobalVisibleRect(movementVisibleRect) ||
+                LockscreenBackdrop.frame?.images?.containsKey(profile.sourceRadius(motion.surface)) != true) {
+                motion.attempts = 0
+                continue
+            }
+            if (!motion.requested.matches(movementGeometry) || motion.requestedVisibleRect != movementVisibleRect) {
+                motion.requested.copyFrom(movementGeometry)
+                motion.requestedVisibleRect.set(movementVisibleRect)
+                motion.attempts = 0
+            }
+            if (motion.attempts < 3) {
+                motion.attempts++
+                view.invalidate()
             }
         }
-        if(tree!=null)removeIdleMovementObserver(tree)
+        if (detached) removeIdleMovementObserver(tree)
     }
 
     fun onTintChanged() = repaint()
 
     private fun repaint(){
-        for(motion in movingTargets.values)if(motion is MovingTarget.Tracked)motion.attempts=0
+        for(motion in movingTargets.values)motion.attempts=0
         if(Surface.WIDGETS !in profiles)clearWidgetBackgrounds()
         else if(visible)refreshWidgetEffects()
         refreshClockMaterial()
@@ -1168,13 +1159,6 @@ internal object LockscreenGlass {
                     state.capsuleBackground = WeakReference(it)
                 }
             background?.invalidate()
-            if(!positionRefreshPending && movingTargets.isNotEmpty()){
-                positionRefreshPending=true
-                Choreographer.getInstance().postFrameCallback {
-                    positionRefreshPending=false
-                    refreshMovingTargets()
-                }
-            }
         }catch(t:Throwable){
             GlassLogger.limited("LockscreenGlass","capsule-motion") {"Native transition kept: "+t.javaClass.simpleName}
         }
@@ -1313,12 +1297,13 @@ internal object LockscreenGlass {
             try {
                 updateWidgetBackground(view,target)
                 if(surfaceAmount>0f){
-                    target.material.draw(canvas,view,Surface.WIDGETS,profile,frame,amount=surfaceAmount)
-                    rendered.add(Surface.WIDGETS)
+                    if (target.material.draw(canvas,view,Surface.WIDGETS,profile,frame,amount=surfaceAmount)) {
+                        recordSurfaceMovement(view, Surface.WIDGETS)
+                        rendered.add(Surface.WIDGETS)
+                    }
                 }
             }catch(t:Throwable){GlassLogger.limited("LockscreenGlass","widgetDraw"){"Native widget kept: "+t.javaClass.simpleName}}
         }
-        movingTargets[view]=MovingTarget.Widget
         val tint=profile.widgetTint ?: return
         val tone=frame?.wallpaperTone ?: return
         val transparency=100-((100-tint.transparency)*surfaceAmount).roundToInt()

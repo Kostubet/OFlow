@@ -28,8 +28,7 @@ import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private lateinit var session: OFlowSession
-    private var pendingExportTitle = ""
-    private var pendingExportDescription = ""
+    private var pendingExportPayload = ""
 
     private val importConfigLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && ::session.isInitialized) {
@@ -39,7 +38,7 @@ class MainActivity : ComponentActivity() {
 
     private val exportConfigLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null && ::session.isInitialized) {
-            session.exportConfig(uri, pendingExportTitle, pendingExportDescription)
+            session.exportConfig(uri, pendingExportPayload)
         }
     }
 
@@ -54,8 +53,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState != null) {
-            pendingExportTitle = savedInstanceState.getString(KEY_PENDING_EXPORT_TITLE, "")
-            pendingExportDescription = savedInstanceState.getString(KEY_PENDING_EXPORT_DESC, "")
+            pendingExportPayload = savedInstanceState.getString(KEY_PENDING_EXPORT_PAYLOAD, "")
         }
         val prefs = getSharedPreferences(SettingsProvider.PREFS_NAME, MODE_PRIVATE)
         SettingsDefaults.initialize(this, prefs)
@@ -83,9 +81,8 @@ class MainActivity : ComponentActivity() {
                     Toast.makeText(this, R.string.ui_file_picker_error, Toast.LENGTH_SHORT).show()
                 }
             },
-            onRequestExportConfig = { title, description ->
-                pendingExportTitle = title
-                pendingExportDescription = description
+            onRequestExportConfig = { title, payload ->
+                pendingExportPayload = payload
                 val safe = title.replace(Regex("[^\\p{L}\\p{N}_-]+"), "_").trim('_').ifBlank { "OFlow-config" }
                 try {
                     exportConfigLauncher.launch("$safe.json")
@@ -164,8 +161,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putString(KEY_PENDING_EXPORT_TITLE, pendingExportTitle)
-        outState.putString(KEY_PENDING_EXPORT_DESC, pendingExportDescription)
+        outState.putString(KEY_PENDING_EXPORT_PAYLOAD, pendingExportPayload)
     }
 
     override fun onPause() {
@@ -186,7 +182,6 @@ class MainActivity : ComponentActivity() {
     @Keep fun isVectorFramework(): Boolean = false
 
     private companion object {
-        const val KEY_PENDING_EXPORT_TITLE = "pending_export_title"
-        const val KEY_PENDING_EXPORT_DESC = "pending_export_desc"
+        const val KEY_PENDING_EXPORT_PAYLOAD = "pending_export_payload"
     }
 }

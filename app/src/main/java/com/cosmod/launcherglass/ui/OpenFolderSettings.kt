@@ -1,6 +1,7 @@
 package com.cosmod.launcherglass.ui
 
 internal object OpenFolderSettings {
+    const val WORKSPACE_BLUR = "folder_workspace_blur"
     const val CENTERED = "folder_centered_presentation"
     const val MATERIAL = "open_folder_material"
     const val INHERIT = 0
@@ -14,7 +15,7 @@ internal object OpenFolderSettings {
     const val DISTORTION = "${PREFIX}_distortion"
     const val DISPERSION = "${PREFIX}_dispersion"
 
-    val integers = mapOf(MATERIAL to INHERIT, STYLE to 1, BLUR to 18, OPACITY to 20,
+    val integers = mapOf(WORKSPACE_BLUR to 100, MATERIAL to INHERIT, STYLE to 1, BLUR to 18, OPACITY to 20,
         WIDTH to 42, DISTORTION to 90, DISPERSION to 0)
-    val maximums = mapOf(MATERIAL to CUSTOM, STYLE to 1, BLUR to 60, DISTORTION to 300)
+    val maximums = mapOf(WORKSPACE_BLUR to 100, MATERIAL to CUSTOM, STYLE to 1, BLUR to 60, DISTORTION to 300)
 }

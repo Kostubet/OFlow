@@ -204,7 +204,7 @@ internal object SoftGlassShader {
             optics?.heightScale ?: 1f)
         shader.setFloatUniform("cpiPanelOptics", optics?.edgeWidth?.times(.01f) ?: -1f,
             if (release) 0f else profile.dispersion*.01f)
-        shader.setFloatUniform("onbOptics", if (fullMix) 1f else profile[P.STRENGTH], profile[P.BLUR],
+        shader.setFloatUniform("onbOptics", (if (fullMix) 1f else profile[P.STRENGTH]) * ((profile.componentOpacity ?: 100) / 100f), profile[P.BLUR],
             profile[P.WIDTH], optics?.edgeLight?.times(.01f) ?: profile[P.SHINE])
         shader.setFloatUniform("onbToneControls", optics?.power?.times(.01f) ?: profile[P.REFRACTION],
             profile[P.SATURATION], if (material == Material.NEW_ENGINE && optics != null) 0f else profile[P.EXPOSURE])

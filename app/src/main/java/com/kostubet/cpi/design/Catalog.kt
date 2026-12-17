@@ -74,8 +74,26 @@ internal class Catalog(activity: Activity) {
         )
     }.associateBy(Page::id)
 
+    private val scopedPages = ProfileScope.sections.keys.associate { id ->
+        val route = "presets/$id"
+        val title = sourcePages.getValue(id).title
+        route to sourcePages.getValue("presets").copy(id = route, title = title + if (isEn) " · Presets" else " · Профили")
+    }
+
+    private fun withProfiles(page: Page): Page {
+        val root = if (page.id == "notifications") "shade" else page.id
+        if (root !in ProfileScope.sections) return page
+        val route = "presets/$root"
+        val groups = page.groups.map { group ->
+            group.copy(rows = group.rows.map { if (it.to == "presets") it.copy(to = route) else it })
+        }
+        if (groups.any { group -> group.rows.any { it.to == route } }) return page.copy(groups = groups)
+        val link = Setting("profiles-${page.id}", "arrowRow", if (isEn) "Saved settings" else "Сохранённые настройки", to = route)
+        return page.copy(groups = groups + Group("", listOf(link)))
+    }
+
     val featureGroups: List<Group> = sourcePages.getValue("features").groups
-    val byId: Map<String, Page> = sourcePages + featureGroups.associate { group ->
+    val byId: Map<String, Page> = sourcePages.mapValues { withProfiles(it.value) } + scopedPages + featureGroups.associate { group ->
         val id = featureGroupRoute(group)
         id to Page(id, group.title, listOf(group.copy(title = "")), emptyList(), 0)
     }

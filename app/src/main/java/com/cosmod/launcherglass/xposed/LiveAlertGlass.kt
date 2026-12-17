@@ -215,7 +215,6 @@ internal object LiveAlertGlass {
         allowed=false
         guardEvaluated=true
         enableDiscovery(false)
-        ProgressiveStatusBarBlur.configure(prefs,false)
         NotificationBannerGlass.configure(false,prefs,null)
         AlertBackdrop.configure(false)
         LockscreenGlass.configure(Bundle(),false)
@@ -278,11 +277,7 @@ internal object LiveAlertGlass {
         KyantGlassEngine.update(prefs)
         val wallpaperTone = IconPalette.wallpaperTone(c)
         SurfaceTints.update(prefs, wallpaperTone)
-        WallpaperGlow.update(prefs)
         val master=prefs.getBoolean(SettingsProvider.KEY_ENABLED,false)
-        runCatching { ProgressiveStatusBarBlur.configure(prefs,master,hostLoader) }.onFailure {
-            GlassLogger.e("ProgressiveStatusBarBlur","Could not apply status bar preferences",it)
-        }
         SoftGlassNative.updateSystemUi(prefs)
         runCatching { ShadeGlass.configure(c,hostLoader,prefs,master) }.onFailure {
             GlassLogger.e("ShadeGlass","Could not apply shade preferences",it)
@@ -346,7 +341,7 @@ internal object LiveAlertGlass {
                     }, apply = { snapshot ->
                         try { load(snapshot) } catch (t: Throwable) { disable(t) }
                     })
-                    HostControl.install(c,"systemui",{diagnostics()+"\n"+LockscreenGlass.diagnostics()+"\n"+ShadeGlass.diagnostics()+"\n"+ProgressiveStatusBarBlur.diagnostics()+"\n"+FlexibleGrid.diagnostics()},retry@{
+                    HostControl.install(c,"systemui",{diagnostics()+"\n"+LockscreenGlass.diagnostics()+"\n"+ShadeGlass.diagnostics()+"\n"+FlexibleGrid.diagnostics()},retry@{
                         AlertBackdrop.configure(false)
                         if(!AlertStartupGuard.clear(store))return@retry
                         guardEvaluated=false

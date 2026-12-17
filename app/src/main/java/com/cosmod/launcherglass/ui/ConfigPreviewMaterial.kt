@@ -98,7 +98,7 @@ internal fun applyConfigPreviewMaterial(
             rimStrength=read("volume_glass_rim"),volumeHeight=read("volume_glass_height").coerceIn(60,160))
         ConfigPreviewSurface.LIVE,ConfigPreviewSurface.BANNERS->{
             val prefix=if(screen==ConfigPreviewSurface.LIVE)"island_glass_" else "banner_glass_"
-            GlassPreview.Material(enabled && flag(prefix+"enabled"),true,read(prefix+"blur"),
+            GlassPreview.Material(enabled && flag(prefix+"enabled"),bundle.getInt(prefix+"style", 1) == 1,read(prefix+"blur"),
                 read(prefix+"opacity"),read(prefix+"width"),read(prefix+"distortion"),
                 read(if(screen==ConfigPreviewSurface.LIVE)GlassDispersionSettings.ALERTS else GlassDispersionSettings.BANNERS),
                 read(prefix+"corner"))
@@ -138,7 +138,7 @@ internal fun applyConfigPreviewMaterial(
         ConfigPreviewSurface.PHOTO->finished.copy(opacity=0,contentOpacity=read(SettingsProvider.KEY_PHOTO_WIDGET_OPACITY),
             fade=read(SettingsProvider.KEY_PHOTO_WIDGET_GLOW),fadeHeight=read(WidgetSettings.FADE_HEIGHT),
             fadeSmoothness=read(WidgetSettings.FADE_SMOOTHNESS),shade=read(SettingsProvider.KEY_PHOTO_WIDGET_SHADE),rimStrength=read(SettingsProvider.KEY_PHOTO_WIDGET_RIM))
-        ConfigPreviewSurface.ICONS->finished.copy(iconScale=read("launcher_icon_size"))
+        ConfigPreviewSurface.ICONS->finished.copy(iconScale=read("launcher_icon_size"), logoSize=if (enabled) read("icon_logo_size") else 100)
         ConfigPreviewSurface.BANNERS->{
             val tint=if(flag("banner_plate_enabled"))androidx.core.graphics.ColorUtils.setAlphaComponent(
                 com.cosmod.launcherglass.xposed.SurfaceTints.color(read("banner_plate_hue"),read("banner_plate_saturation"),read("banner_plate_brightness"),read("banner_plate_lightness")),

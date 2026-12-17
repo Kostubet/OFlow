@@ -17,6 +17,9 @@ class FunctionPreviewCatalogTest {
         assertEquals(FunctionPreviewKind.Shade, functionPreviewKind("shade"))
         assertEquals(FunctionPreviewKind.Shade, functionPreviewKind("flex-grid"))
         assertEquals(FunctionPreviewKind.Lock, functionPreviewKind("lock"))
+        assertEquals(FunctionPreviewKind.Banner, functionPreviewKind("banners-style"))
+        assertEquals(FunctionPreviewKind.Live, functionPreviewKind("live"))
+        assertEquals(FunctionPreviewKind.Volume, functionPreviewKind("volume-colors"))
         assertEquals(FunctionPreviewKind.Glass, functionPreviewKind("glass"))
     }
 
@@ -31,9 +34,6 @@ class FunctionPreviewCatalogTest {
             "motion",
             "classic-motion",
             "status-bar",
-            "banners",
-            "live",
-            "volume",
             "sidebar",
             "performance",
             "import-config",

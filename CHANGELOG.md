@@ -1,4 +1,4 @@
-# OFlow 0.4.0
+# OFlow 0.4.14
 
 [Русский](#русский) · [English](#english)
 
@@ -7,6 +7,73 @@
 ### В разработке
 
 - Регулятор иконок и папок в OFlow использует штатный расчёт сетки ColorOS. Диапазон расширен до 150%, при 100% возвращается системный размер. Настройки телефона сохраняются.
+
+### Сборка 548
+
+- Размер логотипов приложений регулируется отдельно от размера иконок. Настройки кромки оставлены в разделе освещения, окантовка логотипов сохранена. Обновлены заводские значения освещения.
+- Сохранённые настройки открываются сразу списком. Добавлена прямая отправка текущей конфигурации и сохранённых общих профилей.
+
+### Сборка 547
+
+- Предпросмотры запускаются автоматически, параметры стиля зависят от выбранного стекла. Исправлен Frosted для баннеров и живых оповещений.
+- Убраны повторные пересчёты при движении уведомлений и лишние слои PIN. Снижена частота копирования фона шторок.
+
+### Сборка 546
+
+- Настройки цвета и стилей стекла сгруппированы по назначению. Убраны дубли в «Иконках», свечение обоев и размытие строки состояния.
+- Предпросмотры системных панелей используют захват компонентов ColorOS. Снижена фоновая нагрузка предпросмотров и анимаций приложения.
+
+### Сборка 545
+
+- В «Иконках» собрали настройки дизайна, окантовки и объёма. Вернули отдельные параметры освещения, контуров, мягкого света, шторки, экрана блокировки и боковой панели.
+- Разделили цвет, скругление и оптику меню приложений и карточек категорий. Добавили настройку размытия и непрозрачности отдельных компонентов шторки.
+- Вернули профили и сброс по разделам, предпросмотр файлов и отправку конфигурации, примеры баннеров, живых уведомлений и панели громкости.
+
+### Сборка 544
+
+- Размытие рабочего стола внутри папки следует за её контуром во время открытия и закрытия. Исходная папка скрывается на время перехода и просмотра.
+
+### Сборка 543
+
+- Вернули штатные размеры и траектории иконок ColorOS. Стекло следует границам штатной панели, а индикатор страниц удерживается внутри при перелистывании.
+
+### Сборка 542
+
+- Вернули плавный переход папки из сборки 540. В портретной ориентации обновили сетку 3×3, заголовок и положение индикатора страниц. Радиус отдельного стекла теперь влияет на элементы рабочего стола внутри контура.
+
+### Сборка 541
+
+- В Haptic Studio кнопка «Применить как рингтон» устанавливает системную мелодию звонка и привязывает к ней текущий паттерн вибрации. Добавлена поддержка Telecom 17.8.17.
+
+- При бесшовном переходе размываются сами элементы рабочего стола. Они видны сквозь стекло папки. При открытии и закрытии контур слегка пружинит.
+
+### Сборка 540
+
+- При бесшовном открытии папки иконки и виджеты остаются под размытием. Лаунчер запрашивает 120 Гц на время перехода и повторно использует слой стекла.
+
+### Сборка 539
+
+- Стекло рисуется внутри папки. При перелистывании сетка ограничена краями панели. За размытие рабочего стола отвечает ColorOS, его силу можно выбрать отдельно.
+
+### Сборка 538
+
+- Вернули штатную анимацию иконок ColorOS при открытии и закрытии папок. Стекло движется отдельно и больше не обрезает иконки. Сетка 3×3 сохранена.
+
+### Сборка 537
+
+- Папка раскрывается от границ закрытой иконки с плавным замедлением. Скругление и область показа приложений меняются вместе со стеклом.
+- Исправили сетку 3×3 на лаунчере ColorOS 17.5.5. На странице помещаются девять приложений.
+
+### Сборка 536
+
+- Вернули бесшовное открытие и закрытие папок, выбор фона и отдельные настройки стекла открытой папки.
+- При изменении размера со 100% уже загруженные иконки приложений обновляются вместе с папками.
+
+### Сборка 535
+
+- Вернули размытие строки состояния, свечение обоев, анимацию баннеров и настройки стекла, виджетов и экрана блокировки.
+- В разделе «Иконки» можно настроить цвет, непрозрачность, размытие и смещение тени логотипа.
+- Убрали настройки старого алгоритма зума. При импорте старых конфигов они пропускаются.
 
 ### Сборка 534
 
@@ -669,6 +736,73 @@
 ### Unreleased
 
 - OFlow now uses the ColorOS grid layout for icon and folder sizes up to 150%. Returning to 100% restores the original size without changing system settings.
+
+### Build 548
+
+- Added separate app logo scaling and updated lighting defaults. Edge controls remain in the lighting section. Logo outlines are preserved.
+- Saved settings now open with the list first. Added direct sharing of current settings and saved full profiles.
+
+### Build 547
+
+- Added automatic previews and material-specific controls. Fixed Frosted for banners and live alerts.
+- Reduced lock screen redraws, PIN layers and shade backdrop sampling.
+
+### Build 546
+
+- Grouped colour and glass style controls. Removed duplicate icon links, wallpaper glow and status bar blur.
+- System previews capture ColorOS components. Reduced background work from previews and app animations.
+
+### Build 545
+
+- Grouped icon design, outline and depth controls. Restored lighting, outlines, soft light, shade, lock screen and sidebar settings.
+- Separated tint, corners and optics on launcher menus and category cards. Added component blur and opacity controls.
+- Restored section presets and resets, configuration previews and sharing, banner, live alert and volume previews.
+
+### Build 544
+
+- Live desktop blur follows the moving folder bounds and the closed folder is hidden until the transition back completes.
+
+### Build 543
+
+- Restored native ColorOS icon sizing and motion. Glass follows the native panel bounds and page dots stay inside during paging.
+
+### Build 542
+
+- Restored the folder transition from build 540. Updated the portrait grid, title and page dots. The separate glass radius now affects live workspace items inside the panel.
+
+### Build 541
+
+- Haptic Studio can set the default phone ringtone and bind the current vibration pattern to it in one action. Added support for Telecom 17.8.17.
+
+- Blur the original workspace views in place behind translucent folders. Added a subtle spring to the opening and closing outline.
+
+### Build 540
+
+- Keep the blurred desktop visible behind seamless folders, reuse the glass layer and request 120 Hz during the transition.
+
+### Build 539
+
+- Draw glass inside the folder and clip scrolling pages to the panel. Use native ColorOS workspace blur with a separate strength slider.
+
+### Build 538
+
+- Restored stock ColorOS icon motion when opening and closing folders. The glass animates independently without clipping icons. The 3×3 grid is preserved.
+
+### Build 537
+
+- Folder expansion follows the closed icon bounds and eases to a stop. The corners and visible app area follow the glass.
+- Restored the 3×3 folder layout on ColorOS launcher 17.5.5, with nine apps per page.
+
+### Build 536
+
+- Restored seamless folder motion, background selection and separate glass controls for open folders.
+- Changing the size from 100% updates existing app icons together with folders.
+
+### Build 535
+
+- Restored status bar blur, wallpaper glow, banner motion, glass, widget and lock screen controls.
+- Added app logo shadows with color, opacity, blur and position controls.
+- Removed obsolete zoom controls. Older configurations skip these fields on import.
 
 ### Build 534
 

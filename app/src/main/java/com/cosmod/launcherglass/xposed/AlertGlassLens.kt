@@ -17,21 +17,21 @@ internal object AlertGlassLens {
             return half4(1.0)*half(1.0-smoothstep(-.7,.7,d));}""")
         var hasKey=false
         var kw=0;var kh=0;var kmargin=0;var kcorner=0f;var klensWidth=0;var kdistortion=0;var kblur=0
-        var krounding=0f;var kWallpaperRev=0;var keconomy=false;var kShapeRev=-1;var khue=0;var kscope=0
+        var krounding=0f;var kFrosted=false;var keconomy=false;var kShapeRev=-1;var khue=0;var kscope=0
         var kNewEngine=false;var kEngineOptics:com.cosmod.launcherglass.ui.GlassEngineSettings.Optics?=null
         var kMenuStyle:GlassStyle?=null
         fun matchesKey(w:Int,h:Int,margin:Int,corner:Float,lensWidth:Int,distortion:Int,blur:Int,
-            rounding:Float,wallpaperRev:Int,economy:Boolean,shapeRev:Int,hue:Int,scope:Int,
+            rounding:Float,frosted:Boolean,economy:Boolean,shapeRev:Int,hue:Int,scope:Int,
             newEngine:Boolean,engineOptics:com.cosmod.launcherglass.ui.GlassEngineSettings.Optics,menuStyle:GlassStyle?):Boolean =
             hasKey && kw==w && kh==h && kmargin==margin && kcorner==corner && klensWidth==lensWidth &&
-                kdistortion==distortion && kblur==blur && krounding==rounding && kWallpaperRev==wallpaperRev &&
+                kdistortion==distortion && kblur==blur && krounding==rounding && kFrosted==frosted &&
                 keconomy==economy && kShapeRev==shapeRev && khue==hue && kscope==scope &&
                 kNewEngine==newEngine && kEngineOptics==engineOptics && kMenuStyle==menuStyle
         fun saveKey(w:Int,h:Int,margin:Int,corner:Float,lensWidth:Int,distortion:Int,blur:Int,
-            rounding:Float,wallpaperRev:Int,economy:Boolean,shapeRev:Int,hue:Int,scope:Int,
+            rounding:Float,frosted:Boolean,economy:Boolean,shapeRev:Int,hue:Int,scope:Int,
             newEngine:Boolean,engineOptics:com.cosmod.launcherglass.ui.GlassEngineSettings.Optics,menuStyle:GlassStyle?){
             hasKey=true;kw=w;kh=h;kmargin=margin;kcorner=corner;klensWidth=lensWidth;kdistortion=distortion
-            kblur=blur;krounding=rounding;kWallpaperRev=wallpaperRev;keconomy=economy;kShapeRev=shapeRev
+            kblur=blur;krounding=rounding;kFrosted=frosted;keconomy=economy;kShapeRev=shapeRev
             khue=hue;kscope=scope;kNewEngine=newEngine;kEngineOptics=engineOptics;kMenuStyle=menuStyle
         }
         var generation=Long.MIN_VALUE
@@ -53,27 +53,6 @@ internal object AlertGlassLens {
         var shapeSize=0L
     }
     private val plates=WeakHashMap<View,Plate>()
-    private val haze by lazy {
-        RuntimeShader("""
-            uniform shader scene;
-            uniform float spreadRadius;
-            uniform float strength;
-            uniform float threshold;
-            uniform float chroma;
-            half4 main(float2 p) {
-                half4 center=scene.eval(p);
-                if(center.a<.01)return center;
-                float2 d=float2(spreadRadius,spreadRadius*.78);
-                float3 fog=(float3(scene.eval(p+d).rgb)+float3(scene.eval(p-d).rgb)
-                    +float3(scene.eval(p+float2(d.x,-d.y)).rgb)+float3(scene.eval(p+float2(-d.x,d.y)).rgb))*.25;
-                float y=dot(fog,float3(.2126,.7152,.0722));
-                float weight=smoothstep(threshold-.09,threshold+.12,y);
-                float3 rgb=float3(center.rgb);
-                rgb+=max(mix(float3(y),fog,chroma)-rgb*.42,0.0)*(1.0-rgb)*weight*strength;
-                return half4(half3(min(rgb,float3(center.a))),center.a);
-            }
-        """)
-    }
     fun forget(view:View){plates.remove(view)}
     fun draw(canvas:Canvas,view:View,prefs:Bundle,shape:AlertContour.Shape,opacity:Int):Boolean{
         if(!canvas.isHardwareAccelerated)return false
@@ -95,12 +74,6 @@ internal object AlertGlassLens {
         renderInternal(canvas, view, menuPrefs, image, area, contour.bounds, contour.radius, opacity,
             contour, image.generationId.toLong(), menuStyle = style)
 
-    private fun edgeFogRadius(prefs:Bundle,edge:Int):Float {
-        val radius=prefs.getInt("wallpaper_glow_radius",55).coerceIn(0,100)
-        val diffusion=prefs.getInt("wallpaper_glow_diffusion",50).coerceIn(0,100)
-        val feather=prefs.getInt("wallpaper_glow_softness",0).coerceIn(0,100)
-        return edge*(.014f+radius*.001f+feather*.0006f)*(.35f+diffusion*.013f)
-    }
 
     private fun renderInternal(canvas:Canvas,view:View,prefs:Bundle,image:Bitmap,area:Rect,bounds:RectF,corner:Float,opacity:Int,
         shape:AlertContour.Shape?,generation:Long,transformed:Boolean=false,
@@ -116,10 +89,8 @@ internal object AlertGlassLens {
         val lensWidth=menuStyle?.width ?: prefs.getInt("island_glass_width",40)
         val distortion=menuStyle?.distortion ?: prefs.getInt("island_glass_distortion",80)
         val blur=menuStyle?.radius ?: prefs.getInt("island_glass_blur",12)
-        val hazeStyle=menuStyle ?: GlassStyle(true,0,0,0,0,null,surfaceScope=scope)
-        val fogStrength=if(menuStyle==null)WallpaperGlow.amount(hazeStyle) else 0f
+        val opticsStyle=menuStyle ?: GlassStyle(true,0,0,0,0,null,surfaceScope=scope)
         val economy=com.cosmod.launcherglass.util.PerformancePolicy.economy
-        val fogRadius=if(fogStrength>0 && !economy)edgeFogRadius(prefs,min(w,h))else 0f
         val rounding = if (menuStyle != null || scope == GlassSurface.LIVE || scope == GlassSurface.BANNERS)
             corner / minOf(bounds.width(), bounds.height())
         else prefs.getInt("island_glass_corner", 30).coerceIn(0, 50) / 100f
@@ -128,20 +99,20 @@ internal object AlertGlassLens {
         val requested=if(menuStyle!=null)blur*scale*density else blur.coerceIn(0,50)*scale*density*.6f
         val radius=engine.radius(requested)
         val hue=menuStyle?.dispersion ?: com.cosmod.launcherglass.ui.GlassDispersionSettings.strength(prefs,com.cosmod.launcherglass.ui.GlassDispersionSettings.ALERTS)
-        val frosted=menuStyle?.liquid==false
+        val frosted = if (menuStyle != null) !menuStyle.liquid else
+            (scope == GlassSurface.LIVE || scope == GlassSurface.BANNERS) && prefs.getInt("island_glass_style", 1) == 0
         val warpReach=if(frosted)0f else edge*(.22f*distortion.coerceIn(0,300)/50f)*
-            maxOf(1f,hazeStyle.engineOptics.heightScale)
+            maxOf(1f,opticsStyle.engineOptics.heightScale)
         // Blur support is three radii. The lens also needs room to bend the
         // source and sample its sharpness kernel without hitting the node edge.
-        val margin=ceil(warpReach+3f*radius+fogRadius+maxOf(4f,3f*scale*density)).toInt()
+        val margin=ceil(warpReach+3f*radius+maxOf(4f,3f*scale*density)).toInt()
         val wrapperW=w+margin*2;val wrapperH=h+margin*2
         val shapeRev=shape?.revision ?: -1
-        val wallpaperRev=WallpaperGlow.revision
-        if(!plate.matchesKey(w,h,margin,corner,lensWidth,distortion,blur,rounding,wallpaperRev,economy,
-                shapeRev,hue,scope,hazeStyle.newEngine,hazeStyle.engineOptics,menuStyle)){
+        if(!plate.matchesKey(w,h,margin,corner,lensWidth,distortion,blur,rounding,frosted,economy,
+                shapeRev,hue,scope,opticsStyle.newEngine,opticsStyle.engineOptics,menuStyle)){
             plate.mask.setFloatUniform("size",w.toFloat(),h.toFloat());plate.mask.setFloatUniform("radius",corner*scale)
             val style=menuStyle ?: GlassStyle(true,lensWidth,distortion,0,0,null,extendedLens=true,dispersion=hue,
-                surfaceScope=scope,newEngine=hazeStyle.newEngine,engineOptics=hazeStyle.engineOptics)
+                surfaceScope=scope,newEngine=opticsStyle.newEngine,engineOptics=opticsStyle.engineOptics)
             val mask=if(shape==null || frosted)plate.mask else {
                 val size=(w.toLong() shl 32) or h.toLong()
                 if(plate.shapeVersion!=shape.revision || plate.shapeSize!=size){
@@ -168,7 +139,7 @@ internal object AlertGlassLens {
                 }
                 plate.shapeMask!!
             }
-            var sourceEffect=com.cosmod.launcherglass.util.GlassBlur.effect(radius,engine.opacity)
+            val sourceEffect=com.cosmod.launcherglass.util.GlassBlur.effect(radius,engine.opacity)
             val opticalEffect=if(frosted){
                 style.backdropFilter?.let(RenderEffect::createColorFilterEffect)
             }else{
@@ -177,19 +148,11 @@ internal object AlertGlassLens {
                     ?: return false
                 RenderEffect.createRuntimeShaderEffect(shader,"backdrop")
             }
-            if(fogStrength>0 && !economy){
-                haze.setFloatUniform("spreadRadius",fogRadius)
-                haze.setFloatUniform("strength",fogStrength)
-                haze.setFloatUniform("threshold",prefs.getInt("wallpaper_glow_threshold",35).coerceIn(0,100)*.01f)
-                haze.setFloatUniform("chroma",prefs.getInt("wallpaper_glow_saturation",100).coerceIn(0,200)*.01f)
-                val veil=RenderEffect.createRuntimeShaderEffect(haze,"scene")
-                sourceEffect=sourceEffect?.let {RenderEffect.createChainEffect(veil,it)} ?: veil
-            }
             val effect=if(opticalEffect!=null && sourceEffect!=null)
                 RenderEffect.createChainEffect(opticalEffect,sourceEffect) else opticalEffect ?: sourceEffect
             plate.node.setRenderEffect(effect);plate.node.setPosition(0,0,wrapperW,wrapperH)
-            plate.saveKey(w,h,margin,corner,lensWidth,distortion,blur,rounding,wallpaperRev,economy,
-                shapeRev,hue,scope,hazeStyle.newEngine,hazeStyle.engineOptics,menuStyle)
+            plate.saveKey(w,h,margin,corner,lensWidth,distortion,blur,rounding,frosted,economy,
+                shapeRev,hue,scope,opticsStyle.newEngine,opticsStyle.engineOptics,menuStyle)
         }
         plate.screenMatrix.reset()
         view.transformMatrixToGlobal(plate.screenMatrix)

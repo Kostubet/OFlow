@@ -20,7 +20,7 @@ internal object DynamicIconForeground {
     fun draw(icon: Drawable, canvas: Canvas, bounds: Rect, background: Int, source: Bitmap, reuse: Boolean = false, nativeDraw: (Canvas) -> Unit): Boolean {
         if (Build.VERSION.SDK_INT < 33 || !canvas.isHardwareAccelerated) return false
         if (reuse) entries[icon]?.let { entry ->
-            if (entry.node.hasDisplayList()) { canvas.drawRenderNode(entry.node); return true }
+            if (entry.node.hasDisplayList()) { GlyphMaterialRenderer.scaled(canvas, bounds) { canvas.drawRenderNode(entry.node) }; return true }
         }
         val entry = entries.getOrPut(icon) { Entry(RenderNode("CherryPick.nativeDynamicArtwork"), RuntimeShader(SOURCE)) }
         if (entry.source !== source) {
@@ -37,7 +37,8 @@ internal object DynamicIconForeground {
             entry.source=source
         }
         val palette = PrefsHelper.iconPalette
-        val key = listOf(background, palette, PrefsHelper.gradientOpacity, PrefsHelper.glyphStroke,
+        val shadow = PrefsHelper.glyphShadow
+        val key = listOf(shadow ?: false, background, palette, PrefsHelper.gradientOpacity, PrefsHelper.glyphStroke,
             PrefsHelper.glyphStrokeOpacity, PrefsHelper.glyphStrokeWidth, PrefsHelper.glyphStrokeBrightness,
             bounds.width(), bounds.height())
         if (entry.key != key) {
@@ -50,7 +51,8 @@ internal object DynamicIconForeground {
             shader.setFloatUniform("stroke", if (PrefsHelper.glyphStroke) PrefsHelper.glyphStrokeOpacity/100f else 0f)
             shader.setFloatUniform("strokeWidth", .4f + PrefsHelper.glyphStrokeWidth*.018f)
             shader.setFloatUniform("strokeTone", PrefsHelper.glyphStrokeBrightness/100f)
-            entry.node.setRenderEffect(RenderEffect.createRuntimeShaderEffect(shader,"content"))
+            val glyph = RenderEffect.createRuntimeShaderEffect(shader, "content")
+            entry.node.setRenderEffect(shadow?.effect(glyph, minOf(bounds.width(), bounds.height())) ?: glyph)
             entry.key = key
         }
         entry.node.setPosition(bounds.left, bounds.top, bounds.right, bounds.bottom)
@@ -59,7 +61,7 @@ internal object DynamicIconForeground {
             recording.translate(-bounds.left.toFloat(), -bounds.top.toFloat())
             nativeDraw(recording)
         } finally { entry.node.endRecording() }
-        canvas.drawRenderNode(entry.node)
+        GlyphMaterialRenderer.scaled(canvas, bounds) { canvas.drawRenderNode(entry.node) }
         return true
     }
 

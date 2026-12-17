@@ -1,5 +1,6 @@
 package com.cosmod.launcherglass.ui
 
+import com.cosmod.launcherglass.util.GlyphShadow
 import android.app.WallpaperManager
 import android.content.Context
 import android.graphics.Bitmap
@@ -52,8 +53,11 @@ internal class GlassPreview(
         val volumeHeight:Int=100,val backdropBlur:Boolean=false,val statusBarOverlay:Boolean=false,val statusBarDimming:Int=0,
         val gradientOpacity:Int=0,val glyphStroke:Boolean=false,val glyphStrokeOpacity:Int=100,
         val glyphStrokeWidth:Int=16,val glyphStrokeBrightness:Int=90,val mixPercent:Int=100,
-        val widgetContentFilter:ColorMatrixColorFilter?=null)
+        val widgetContentFilter:ColorMatrixColorFilter?=null, val glyphShadow: GlyphShadow? = null, val logoSize: Int = 100)
 
+    private val shadowMasks = android.util.LruCache<Bitmap, Bitmap>(12)
+    private var shadowShape: GlyphShadow? = null
+    private val shadowPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private var material: Material? = null
     private val density = resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -66,6 +70,12 @@ internal class GlassPreview(
     private val source = RectF()
     private val bitmapMatrix = Matrix()
     private var icons: List<PreviewIcons.Icon> = emptyList()
+    private var lockSamples: List<NativePreviewScenes.Scene> = emptyList()
+    fun setLockSamples(samples: List<NativePreviewScenes.Scene>) {
+        if (lockSamples === samples) return
+        lockSamples = samples
+        invalidate()
+    }
     private var contentScene:NativePreviewScenes.Scene?=null
     private var folderScenes = emptyMap<FolderPreviewKind, NativePreviewScenes.Scene>()
     private var largeFolderMaterial: Material? = null
@@ -296,7 +306,7 @@ internal class GlassPreview(
         }
         val filter = current.backgroundFilter
         val iconScene = contentScene == null && icons.isNotEmpty()
-        val tiles = if (iconScene) minOf(current.tiles, 3, icons.size) else current.tiles
+        val tiles = if (lockSamples.isNotEmpty()) lockSamples.size else if (iconScene) minOf(current.tiles, 3, icons.size) else current.tiles
         val slotWidth=if(iconScene)(width-24*density)/tiles else width*.72f
         val gap=12*density
         val ratios=if(iconScene)List(tiles){i->icons.getOrNull(i)?.source?.let {it.width.toFloat()/it.height}?.coerceIn(.33f,3f) ?: 1f}else emptyList()
@@ -310,20 +320,21 @@ internal class GlassPreview(
         var iconLeft=(width-iconHeight*ratios.sum()-gap*(tiles-1))*.5f
         for(index in 0 until tiles){
             val icon=if(iconScene)icons.getOrNull(index)else null
-            val ratio=(icon?.source ?: contentScene?.content)?.let {it.width.toFloat()/it.height}?.coerceIn(.08f,10f) ?: 1f
+            val scene = lockSamples.getOrNull(index) ?: contentScene
+            val ratio=(icon?.source ?: scene?.content)?.let {it.width.toFloat()/it.height}?.coerceIn(.08f,10f) ?: 1f
             val maxHeight=if(current.vertical)height*.52f*current.volumeHeight/100f else minOf(height*.60f,52*density)
             val sceneWidth = if (current.banner) width * .94f else width * .91f
             val itemW=if(iconScene)iconHeight*ratio else if(current.vertical)minOf(30*density,width*.55f)
-                else if(contentScene!=null)minOf(sceneWidth,height*.84f*ratio) else slotWidth
+                else if (lockSamples.isNotEmpty() && tiles > 1) minOf((sceneWidth-gap*(tiles-1))/tiles, height*.65f)
+                else if(scene!=null)minOf(sceneWidth,height*.84f*ratio) else slotWidth
             val itemH=if(iconScene)iconHeight else if(current.vertical)maxHeight
-                else if(contentScene!=null)itemW/ratio else minOf(maxHeight,itemW)
-            val centerX=if(iconScene)iconLeft+itemW*.5f else width*.5f
+                else if(scene!=null)itemW/ratio else minOf(maxHeight,itemW)
+            val centerX=if(iconScene)iconLeft+itemW*.5f else width*.5f + (index - (tiles - 1) * .5f) * (itemW + gap)
             iconLeft+=itemW+gap
             val top=(height-itemH)*.5f
             crop.set(centerX-itemW*.5f,top,centerX+itemW*.5f,top+itemH)
             source.set(crop.left*input.width/width,crop.top*input.height/height,crop.right*input.width/width,crop.bottom*input.height/height)
             if(icon==null){
-                val scene = contentScene
                 if (scene?.shape != null) {
                     drawNativeSurface(canvas, current, input, scene, scene.shape)
                     if (!widgetScene && scene.logos != null) {
@@ -350,7 +361,7 @@ internal class GlassPreview(
                     }
                 }
                 drawPlate(canvas,current,input,filter)
-                contentScene?.let {drawContent(canvas,current,it,current.widgetContentFilter ?: filter)}
+                scene?.let {drawContent(canvas,current,it,current.widgetContentFilter ?: filter)}
                 drawEdges(canvas,current,null)
                 if(widgetScene && !current.elementsFollowBackground)contentScene?.let {scene->
                     paint.color=Color.WHITE;paint.colorFilter=current.elementFilter
@@ -500,7 +511,7 @@ internal class GlassPreview(
                          filter: ColorMatrixColorFilter?, icon: PreviewIcons.Icon) {
         val palette = current.iconPalette
         paint.color = Color.WHITE
-        if (!current.enabled && palette?.custom != true && palette?.whiteGlyph != true) {
+        if (!current.enabled && current.logoSize == 100 && palette?.custom != true && palette?.whiteGlyph != true) {
             canvas.drawBitmap(icon.source, null, crop, paint)
             return
         }
@@ -542,7 +553,23 @@ internal class GlassPreview(
             paint.blendMode = null
             canvas.restoreToCount(saved)
         }
-        val glyphLayer = if (baseMask !== stockMask) canvas.saveLayer(crop, null) else -1
+        val glyphLayer = if (baseMask !== stockMask || current.logoSize > 100) canvas.saveLayer(crop, null) else -1
+        val logoTransform = if (current.logoSize == 100) -1 else canvas.save()
+        if (logoTransform >= 0) {
+            val scale = current.logoSize / 100f
+            canvas.scale(scale, scale, crop.centerX(), crop.centerY())
+        }
+        val shadow = current.glyphShadow
+        if (shadowShape != shadow) {
+            shadowMasks.evictAll()
+            shadowShape = shadow
+        }
+        if (shadow != null) {
+            val glyph = icon.layers.glyphBitmap
+            val alpha = shadowMasks.get(glyph) ?: shadow.mask(glyph).also { shadowMasks.put(glyph, it) }
+            shadowPaint.color = shadow.color
+            canvas.drawBitmap(alpha, null, crop, shadowPaint)
+        }
         if (current.glyphStroke && current.glyphStrokeOpacity > 0) {
             val strokeAlpha = (current.glyphStrokeOpacity.coerceIn(0, 100) * 255 / 100).coerceIn(0, 255)
             val strokeShade = (current.glyphStrokeBrightness.coerceIn(0, 100) * 255 / 100).coerceIn(0, 255)
@@ -562,6 +589,7 @@ internal class GlassPreview(
         paint.colorFilter = if (palette?.custom == true || palette?.whiteGlyph == true) palette.filter else null
         canvas.drawBitmap(icon.layers.glyphBitmap, null, crop, paint)
         paint.colorFilter = null
+        if (logoTransform >= 0) canvas.restoreToCount(logoTransform)
         if (glyphLayer >= 0) {
             paint.blendMode = android.graphics.BlendMode.DST_IN
             canvas.drawBitmap(mask, null, crop, paint)
@@ -677,7 +705,7 @@ internal class GlassPreview(
     }
 
     private fun drawContent(canvas:Canvas,current:Material,scene:NativePreviewScenes.Scene,filter:ColorMatrixColorFilter?){
-        val save=canvas.saveLayer(crop,null)
+        val save=if (widgetScene) canvas.saveLayer(crop,null) else canvas.save()
         try {
             contentClip.rewind()
             val r = minOf(crop.width(), crop.height()) * current.corner * .01f

@@ -73,7 +73,7 @@ internal object DrawerGlass {
         val legacyRadius: Method?,
     )
 
-    fun update(settings: Bundle, enabled: Boolean) {
+    fun update(settings: Bundle, enabled: Boolean, tone: com.cosmod.launcherglass.util.IconPalette.WallpaperTone?) {
         val next = if (enabled && settings.getBoolean(FeatureSections.key("DRAWER_FOLDERS"))) {
             fun number(key: String) = settings.getInt(key, OpticalSettings.integers.getValue(key))
                 .coerceIn(0, OpticalSettings.maximum(key))
@@ -85,6 +85,8 @@ internal object DrawerGlass {
                 radius = number("drawer_folders_glass_blur"),
                 opacity = number("drawer_folders_glass_opacity"),
                 filter = null,
+                plateColor = MenuAppearance.tint(settings, "drawer_folders_glass_", tone),
+                menuCornerPercent = settings.getInt("drawer_folders_glass_corner", -1).coerceIn(-1, 50),
 
                 surfaceScope = GlassSurface.DRAWER_FOLDERS,
                 dispersion = number("drawer_folders_glass_dispersion"),
@@ -227,7 +229,7 @@ internal object DrawerGlass {
         val image = WallpaperHelper.getDrawerBackdrop(view.context, style.radius * metrics.density, blur.opacity)
         if (image == null) return false
         val edge = minOf(width, height)
-        val corner = resolveSilhouette(card, view, access, native, nativeBounds, width, height)
+        val corner = resolveSilhouette(card, view, access, native, nativeBounds, width, height, style.menuCornerPercent)
         val bounds = card.bounds
         view.getLocationOnScreen(card.location)
         val left = card.location[0] + inset
@@ -267,7 +269,7 @@ internal object DrawerGlass {
             if (style.opacity > 0) {
                 val night = view.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
                     Configuration.UI_MODE_NIGHT_YES
-                card.paint.color = if (night) 0xff141414.toInt() else Color.WHITE
+                card.paint.color = style.plateColor ?: if (night) 0xff141414.toInt() else Color.WHITE
                 card.paint.alpha = 255 * style.opacity / 100
                 canvas.drawPath(card.silhouette, card.paint)
             }
@@ -282,7 +284,7 @@ internal object DrawerGlass {
     }
 
     private fun resolveSilhouette(card: Card, view: View, access: CategoryContract, native: Drawable?,
-        nativeBounds: Rect?, width: Int, height: Int): Float {
+        nativeBounds: Rect?, width: Int, height: Int, cornerPercent: Int): Float {
         val circle = access.circle.getBoolean(view)
         val maxRadius = minOf(width, height) / 2f
         card.outline.setEmpty()
@@ -294,7 +296,7 @@ internal object DrawerGlass {
         val resources = view.resources
         val fallback = if (card.radiusId != 0) resources.getDimensionPixelSize(card.radiusId).toFloat()
             else (access.legacyRadius?.invoke(null, resources) as? Number)?.toFloat() ?: 0f
-        val corner = if (circle) maxRadius else
+        val corner = if (cornerPercent >= 0) maxRadius * cornerPercent / 50f else if (circle) maxRadius else
             (outlineRadius ?: fallback.takeIf { it > 0f } ?: 24f * resources.displayMetrics.density)
                 .coerceAtMost(maxRadius)
         val smooth = nativeBounds == null && !circle

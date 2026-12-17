@@ -173,7 +173,6 @@ class LegacyMainActivity : AppCompatActivity() {
         BANNERS(R.string.ui_catalog_banners, R.drawable.ic_catalog_bell, 0x49A0FF, R.string.ui_catalog_keywords_banners),
         LIVE(R.string.ui_catalog_live, R.drawable.ic_catalog_island, 0x926DF5, R.string.ui_catalog_keywords_live),
         VOLUME(R.string.ui_volume_glass, R.drawable.ic_catalog_bell, 0x628EF1, R.string.ui_volume_glass_hint),
-        STATUS_BAR(R.string.status_bar_blur_title, R.drawable.ic_cpi_features, 0x628EF1, R.string.status_bar_blur_keywords),
         SHADE(R.string.shade_glass_title, R.drawable.ic_cpi_features, 0x628EF1, R.string.shade_glass_keywords),
         SIDEBAR(R.string.soft_glass_sidebar, R.drawable.ic_catalog_island, 0x926DF5, R.string.soft_glass_sidebar_hint),
         LOCKSCREEN(R.string.lock_glass_title, R.drawable.ic_catalog_lock, 0x7665EF, R.string.lock_glass_keywords),
@@ -199,7 +198,6 @@ class LegacyMainActivity : AppCompatActivity() {
     private val tabScroll=mutableMapOf<Screen,Int>()
     private var searchQuery = ""
     private var searchInput: CouiSearchHost? = null
-    private var glowExpanded = false
     private var islandExpanded = false
     private var bannerExpanded = false
     private var folderExpanded = false
@@ -1215,7 +1213,7 @@ class LegacyMainActivity : AppCompatActivity() {
         val groups=listOf(
             R.string.ui_catalog_launcher to listOf(Screen.ICONS,Screen.FOLDERS,Screen.PHOTO,Screen.DOCK,Screen.APP_MENU,Screen.DRAWER_FOLDERS,
                 Screen.MOTION),
-            R.string.ui_catalog_systemui to listOf(Screen.LOCKSCREEN,Screen.STATUS_BAR,Screen.SHADE,Screen.SIDEBAR,Screen.LIVE,Screen.BANNERS,Screen.VOLUME),
+            R.string.ui_catalog_systemui to listOf(Screen.LOCKSCREEN,Screen.SHADE,Screen.SIDEBAR,Screen.LIVE,Screen.BANNERS,Screen.VOLUME),
             R.string.camera_tab to listOf(Screen.CAMERA_ZOOM),
             R.string.ui_catalog_general to listOf(Screen.GLASS,Screen.LIGHT,Screen.PERFORMANCE,Screen.HAPTIC)
         )
@@ -1536,7 +1534,6 @@ class LegacyMainActivity : AppCompatActivity() {
             Screen.BANNERS->bannerSection(body,general,colors)
             Screen.LIVE->liveAlertSection(body,colors)
             Screen.VOLUME->volumeSection(body,general,colors)
-            Screen.STATUS_BAR -> statusBarBlurSection(body)
             Screen.SHADE->buildShadeGlass(body,colors,content)
             Screen.SIDEBAR->sidebarGlass(body)
             Screen.LOCKSCREEN->lockscreenSection(body,general,colors)
@@ -1565,21 +1562,6 @@ class LegacyMainActivity : AppCompatActivity() {
         }
     }
 
-    private fun statusBarBlurSection(body: LinearLayout) {
-        val settings = StatusBarBlurSettings
-        val group = column()
-        val toggle = switchRow(getString(R.string.ui_section_enabled), settings.ENABLED,
-            getString(R.string.status_bar_blur_hint))
-        gate(toggle, ::master)
-        add(group, toggle)
-        for (control in StatusBarBlurSettings.Control.entries) {
-            divider(group)
-            val row = slider(getString(control.title), control.key, control.range.first, control.range.last, "%")
-            gate(row) { master() && bool(settings.ENABLED) }
-            add(group, row)
-        }
-        add(body, card(group))
-    }
 
     private fun addDesktopAppearance(parent: LinearLayout) {
         val controls = column()
@@ -2466,7 +2448,6 @@ class LegacyMainActivity : AppCompatActivity() {
     }
 
     private fun buildLight(body:LinearLayout){
-        wallpaperGlowSection(body)
         val surfaces=listOf(Screen.ICONS,Screen.FOLDERS,Screen.PHOTO,Screen.DOCK,Screen.BANNERS,Screen.LIVE)
         fun heading(label:Int)=add(body,text(getString(label),18f,bold=true).apply {
             setPadding(dp(15),dp(12),dp(15),dp(5))
@@ -2516,7 +2497,7 @@ class LegacyMainActivity : AppCompatActivity() {
                 .apply { tooltipText = label })
         }
         val launcher=screen in setOf(Screen.ICONS,Screen.FOLDERS,Screen.PHOTO,Screen.DOCK,Screen.APP_MENU,Screen.DRAWER_FOLDERS,Screen.MOTION)
-        val systemUi=screen in setOf(Screen.BANNERS,Screen.LIVE,Screen.VOLUME,Screen.LOCKSCREEN,Screen.SHADE,Screen.STATUS_BAR)
+        val systemUi=screen in setOf(Screen.BANNERS,Screen.LIVE,Screen.VOLUME,Screen.LOCKSCREEN,Screen.SHADE)
         if (!launcher && !systemUi) return emptyList()
         val actions = mutableListOf<View>()
         if(screen==Screen.BANNERS){
@@ -2647,23 +2628,6 @@ class LegacyMainActivity : AppCompatActivity() {
         accordionCard(body,R.string.ui_volume_glass,content)
     }
 
-    private fun wallpaperGlowSection(body:LinearLayout) {
-        section(body,getString(R.string.ui_soft_light_title),getString(R.string.ui_soft_light_hint),WallpaperGlowSettings.ENABLED,
-            glowExpanded,{glowExpanded=it},::master,{master() && bool(WallpaperGlowSettings.ENABLED)}){details->
-            for((label,key) in listOf(R.string.ui_haze_strength to WallpaperGlowSettings.STRENGTH,
-                R.string.ui_haze_feather to WallpaperGlowSettings.SOFTNESS,R.string.ui_diffusion to WallpaperGlowSettings.DIFFUSION,
-                R.string.ui_wallpaper_glow_radius to WallpaperGlowSettings.RADIUS,R.string.ui_wallpaper_glow_threshold to WallpaperGlowSettings.THRESHOLD,
-                R.string.ui_wallpaper_glow_saturation to WallpaperGlowSettings.SATURATION,
-                R.string.ui_haze_icons to WallpaperGlowSettings.ICONS,
-                R.string.ui_haze_folders to WallpaperGlowSettings.FOLDERS,
-                R.string.ui_haze_widgets to WallpaperGlowSettings.WIDGETS,R.string.ui_haze_dock to WallpaperGlowSettings.DOCK,
-                R.string.ui_haze_banners to WallpaperGlowSettings.BANNERS,R.string.ui_haze_live to WallpaperGlowSettings.LIVE))
-                {
-                    val control=slider(getString(label),key,0,WallpaperGlowSettings.maximum(key),"%")
-                    add(details,control)
-                }
-        }
-    }
 
     private fun modeChoice(parent:LinearLayout,title:Int,key:String,labels:List<String>,
         valid:(Int)->Boolean={true},allowed:()->Boolean){

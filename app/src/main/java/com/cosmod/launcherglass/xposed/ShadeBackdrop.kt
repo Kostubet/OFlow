@@ -43,7 +43,7 @@ internal class ShadeBackdrop(context: Context, private val onHidden: (View) -> U
     private var queued = false
     private var busy = false
     private var retryAt = 0L
-    private var movingTrackUntil = 0L
+    private var movingUntil = 0L
     private val clock = SampleFrameClock()
     private var captures = 0
     private var consecutiveFailures = 0
@@ -61,8 +61,8 @@ internal class ShadeBackdrop(context: Context, private val onHidden: (View) -> U
         if (display.displayId != Display.DEFAULT_DISPLAY) return null
         val reader = readers[view]?.takeIf { it.visible === visible && it.controlTrack == controlTrack }
             ?: Reader(visible, controlTrack).also { readers[view] = it }
-        if (controlTrack && reader.bounds != bounds) {
-            movingTrackUntil = SystemClock.uptimeMillis() + 90L
+        if (reader.bounds != bounds) {
+            movingUntil = SystemClock.uptimeMillis() + 220L
         }
         reader.padding = padding
         reader.retainOnMiss = retainOnMiss
@@ -71,12 +71,8 @@ internal class ShadeBackdrop(context: Context, private val onHidden: (View) -> U
         return frame?.takeIf { rotation == display.rotation && (!stale || retainOnMiss) }
     }
 
-    // The legacy sliders can reuse their existing backdrop while their live
-    // position and shape animate at display rate.
-    private fun captureFps(now: Long): Int {
-        val fps = PerformancePolicy.captureFps()
-        return if (now < movingTrackUntil && readers.values.all { it.controlTrack }) minOf(fps, 30) else fps
-    }
+    // Only the copied underlay changes cadence. Native panel motion remains display-paced.
+    private fun captureFps(now: Long) = PerformancePolicy.panelCaptureFps(now < movingUntil)
 
     fun clear() {
         epoch++
@@ -88,7 +84,7 @@ internal class ShadeBackdrop(context: Context, private val onHidden: (View) -> U
         stale = false
         rotation = -1
         retryAt = 0L
-        movingTrackUntil = 0L
+        movingUntil = 0L
         clock.reset()
         consecutiveFailures = 0
         onIdle()
@@ -215,7 +211,7 @@ internal class ShadeBackdrop(context: Context, private val onHidden: (View) -> U
                     rotation = requestedRotation
                     captures++
                     retryAt = 0L
-                    readers.keys.weakSnapshot().forEach { it.postInvalidateOnAnimation() }
+                    for (view in readers.keys) view.postInvalidateOnAnimation()
                 } else result.getOrNull()?.recycle()
                 schedule()
             }

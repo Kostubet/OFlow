@@ -200,7 +200,7 @@ internal object EdgeLight:SensorEventListener {
         if(launcher && (!LiveBlurEngine.isResumed || LiveBlurEngine.isAppLaunchInProgress)){stop();return}
         if(launcher && LiveBlurEngine.isDrawerTransitioning){sensorTime=0L;return}
         val now=SystemClock.uptimeMillis()
-        val fps=if(launcher)PerformancePolicy.fps(if(PerformancePolicy.economy)15 else 24)else PerformancePolicy.fps(60)
+        val fps=if(launcher)PerformancePolicy.fps(if(PerformancePolicy.economy)15 else 24)else PerformancePolicy.fps(if (PerformancePolicy.economy) 15 else 30)
         if(now-lastFrame<1000L/fps)return
         val drawerOnly=launcher && LiveBlurEngine.drawerOccludesWorkspace
         fun visible(view:View)=(views[view]?.let {it.direct || it.rims.isNotEmpty()}==true) && view.isAttachedToWindow && view.isShown && view.windowVisibility==View.VISIBLE &&

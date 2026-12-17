@@ -8,9 +8,17 @@ import java.util.WeakHashMap
 
 /** Sets the page capacity on the pager's own organizer, which is recreated for new pages. */
 internal object FolderPagerGrid {
-    private const val SIDE = 3
-    private const val CAPACITY = SIDE * SIDE
+    internal const val SIDE = 3
+    internal const val CAPACITY = SIDE * SIDE
     private data class Grid(val columns: Int, val rows: Int, val capacity: Int)
+
+    // ColorOS 17.5.5 binds an ArrayList, while earlier launchers declare List.
+    internal fun bindMethod(pager: Class<*>) = pager.declaredMethods.singleOrNull { method ->
+        method.name == "bindItems" && method.returnType == Void.TYPE &&
+            method.parameterCount == 1 && method.parameterTypes[0].let {
+                it == List::class.java || it == ArrayList::class.java
+            }
+    }
 
     fun install(loader: ClassLoader, folderType: Class<*>, enabled: () -> Boolean) {
         val pagerType = XposedHelpers.findClassIfExists("com.android.launcher3.folder.OplusFolderPagedView", loader)
@@ -32,7 +40,9 @@ internal object FolderPagerGrid {
             val folderInfoType = loader.loadClass("com.android.launcher3.model.data.FolderInfo")
             val setInfo = organizerType.getDeclaredMethod("setFolderInfo", folderInfoType)
             val arrange = arrangeType.getDeclaredMethod("arrangeChildren", List::class.java, bool)
-            val bind = basePager.getDeclaredMethod("bindItems", List::class.java)
+            val bind = checkNotNull(bindMethod(basePager)) { "Unknown folder binding method" }
+            val gridRows = basePager.getDeclaredField("mGridCountY").apply { isAccessible = true }
+            check(gridRows.type == int)
             val setup = pagerType.getDeclaredMethod("setupContentDimensions", int)
             val newPage = pagerType.getDeclaredMethod("createAndAddNewPage")
             val maxItems = pagerType.getDeclaredMethod("getMaxItemsInFolder")
@@ -41,18 +51,17 @@ internal object FolderPagerGrid {
             val getCountX = cell.getMethod("getCountX")
             val getCountY = cell.getMethod("getCountY")
             val originals = WeakHashMap<Any, Grid>()
-            val smallerPages = WeakHashMap<Any, Pair<Int, Int>>()
+            val resizedPages = WeakHashMap<Any, Pair<Int, Int>>()
             val binding = ThreadLocal<Any>()
 
             fun resizePage(page: Any?) {
                 if (page == null || !cell.isInstance(page)) return
                 val x = getCountX.invoke(page) as Int
                 val y = getCountY.invoke(page) as Int
-                // The organizer sets positions and capacity. Leave the physical
-                // grid alone unless the stock page can't fit those positions.
-                if (x >= SIDE && y >= SIDE) return
-                smallerPages[page] = x to y
-                setGrid.invoke(page, maxOf(x, SIDE), maxOf(y, SIDE))
+                if (x == SIDE && y == SIDE) return
+                if (x <= 0 || y <= 0) return
+                resizedPages[page] = x to y
+                setGrid.invoke(page, SIDE, SIDE)
             }
 
             fun applyGrid(pager: Any): Any? {
@@ -96,10 +105,10 @@ internal object FolderPagerGrid {
                     val pager = pagerField.get(param.thisObject) ?: return
                     if (!pagerType.isInstance(pager) || pager !is ViewGroup) return
                     // ColorOS compares pages against the device profile before
-                    // clearing them. Restore expanded cells for that check.
-                    if (smallerPages.isNotEmpty()) for (index in 0 until pager.childCount) {
+                    // clearing them. Restore the device grid for that check.
+                    if (resizedPages.isNotEmpty()) for (index in 0 until pager.childCount) {
                         val page = pager.getChildAt(index)
-                        val (x, y) = smallerPages.remove(page) ?: continue
+                        val (x, y) = resizedPages.remove(page) ?: continue
                         setGrid.invoke(page, x, y)
                     }
                     if (applyGrid(pager) == null) return
@@ -114,6 +123,8 @@ internal object FolderPagerGrid {
                 override fun afterHookedMethod(param: MethodHookParam) {
                     if (param.hasThrowable() || param.getObjectExtra("cpiGridActive") != true) return
                     val pager = param.thisObject as ViewGroup
+                    // Keep the panel height stable for the last, partially filled page.
+                    if (gridRows.getInt(pager) in 1 until SIDE) gridRows.setInt(pager, SIDE)
                     for (index in 0 until pager.childCount) resizePage(pager.getChildAt(index))
                 }
             })

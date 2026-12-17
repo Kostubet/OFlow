@@ -1,13 +1,15 @@
 package com.kostubet.cpi.design
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -21,17 +23,19 @@ import io.github.suqi8.coui.kmp.theme.COUITheme
 @Composable
 internal fun FeaturesGlow(modifier: Modifier, animate: Boolean) {
     val dark = COUITheme.colorScheme.isDark
-    val movement = if (animate) {
-        rememberInfiniteTransition(label = "Features glow").animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 8_000, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
-            label = "Light position",
-        )
-    } else null
+    val movement = remember { mutableFloatStateOf(0f) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(animate, lifecycle) {
+        if (!animate) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            val start = android.os.SystemClock.uptimeMillis()
+            while (isActive) {
+                val angle = (android.os.SystemClock.uptimeMillis() - start) * (Math.PI / 8000)
+                movement.floatValue = ((1 - kotlin.math.cos(angle)) / 2).toFloat()
+                delay(50L)
+            }
+        }
+    }
 
     Box(modifier.drawWithCache {
         val red = if (dark) Color(0x365F152B) else Color(0x16A81D34)
@@ -40,7 +44,7 @@ internal fun FeaturesGlow(modifier: Modifier, animate: Boolean) {
         val purpleLight = glowBrush(purple)
         onDrawBehind {
             if (size.isEmpty()) return@onDrawBehind
-            val phase = movement?.value ?: 0f
+            val phase = movement.floatValue
             glow(redLight, x = 0.90f - 0.09f * phase, y = 0.20f + 0.07f * phase, opacity = 1f - 0.12f * phase)
             glow(purpleLight, x = 0.08f + 0.12f * phase, y = 0.78f - 0.07f * phase, opacity = 0.88f + 0.12f * phase)
         }

@@ -39,6 +39,7 @@ data class GlassStyle(val liquid:Boolean,val width:Int,val distortion:Int,
     val engineOptics:com.cosmod.launcherglass.ui.GlassEngineSettings.Optics=KyantGlassEngine.optics(surfaceScope),
     val folderBackdrop:Boolean=false,val largeFolderBackdrop:Boolean=false,val useWallpaperBrightness:Boolean=false,
     val openFolderBackdrop:Boolean=false,
+    val menuCornerPercent: Int = -1,
     val darkIconFace: Boolean = false){
     val backdropFilter: ColorMatrixColorFilter? =
         if (useWallpaperBrightness) filter else BackdropBrightness.filter(filter, engineOptics.backdropBrightness)

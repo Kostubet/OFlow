@@ -10,10 +10,11 @@ import androidx.core.content.ContextCompat
 /** Limits background sampling, leaving native geometry/touch animations at display rate. */
 object PerformancePolicy {
     private data class Settings(val profile:Int=0,val lightDrawer:Boolean=false,val transitionGlass:Boolean=false,
-        val highRefreshPacing:Boolean=false)
+        val highRefreshPacing:Boolean=false, val idlePacing:Boolean=true)
     @Volatile private var settings=Settings()
     @Volatile private var saver=false
     @Volatile private var thermal=0
+    @Volatile private var batteryWarm = false
     @Volatile private var small=false
     private var bound=false
     private var displayManager:DisplayManager?=null
@@ -43,18 +44,24 @@ object PerformancePolicy {
     private data class CaptureBudget(val economy:Boolean,val source:Int,val alert:Int,val drawer:Boolean)
     private fun budget()=CaptureBudget(economy,sourceHeight,alertWidth,lightDrawer)
     val economy get()=settings.profile==2 || saver || thermal>=PowerManager.THERMAL_STATUS_SEVERE || (settings.profile==0 && small)
-    private val balanced get()=settings.profile==3 || (settings.profile==0 && thermal>=PowerManager.THERMAL_STATUS_MODERATE)
-    private val quality get()=settings.profile==1 && !economy
+    private val balanced get()=settings.profile==3 || batteryWarm || (settings.profile==0 && thermal>=PowerManager.THERMAL_STATUS_MODERATE)
+    private val quality get()=settings.profile==1 && !economy && !batteryWarm
     val lightDrawer get()=settings.lightDrawer || economy
-    val transitionGlass get()=settings.transitionGlass && !economy && thermal<PowerManager.THERMAL_STATUS_MODERATE
+    val transitionGlass get()=settings.transitionGlass && !economy && !batteryWarm && thermal<PowerManager.THERMAL_STATUS_MODERATE
     val sourceHeight get()=(when { economy->720; balanced->1000; quality->1800; else->1440 })
     val alertWidth get()=(when { economy->384; balanced->640; quality->1080; else->840 })
     val alertFps:Int get()=captureFps()
-    val sensorMicros get()=if(economy)40000 else 20000
+    val sensorMicros get()=if(economy || balanced)40000 else 20000
     private fun refreshLimit()=if(displayHz>0f)kotlin.math.round(displayHz).toInt().coerceAtLeast(1) else 120
     fun fps(requested:Int)=minOf(requested,when {economy->30;balanced->45;else->120},refreshLimit()).coerceAtLeast(1)
     fun glassFps()=minOf(120,refreshLimit())
-    fun wallpaperCaptureFps()=fps(if(thermal>=PowerManager.THERMAL_STATUS_MODERATE)45 else 120)
+    fun panelCaptureFps(moving: Boolean): Int {
+        val limit = captureFps()
+        if (!economy && !balanced && (quality || settings.highRefreshPacing)) return limit
+        if (!moving && settings.idlePacing) return minOf(limit, if (economy || batteryWarm) 12 else 24)
+        return minOf(limit, if (economy || balanced) 24 else 30)
+    }
+    fun wallpaperCaptureFps() = captureFps()
     // Limit copied backdrop frames separately. Compositor-driven glass and
     // position/shape animation still follow the display refresh rate.
     fun captureFps()=minOf(glassFps(),when {
@@ -69,7 +76,7 @@ object PerformancePolicy {
         val previous=budget()
         settings=Settings(values.getInt("performance_profile",0).coerceIn(0,3),
             values.getBoolean("performance_light_drawer",false),values.getBoolean("performance_live_transition_glass",false),
-            values.getBoolean("performance_high_refresh_pacing",false))
+            values.getBoolean("performance_high_refresh_pacing",false), values.getBoolean("performance_ltpo_idle",true))
         updateDisplayTracking(context)
         if(!bound){
             bound=true
@@ -86,6 +93,18 @@ object PerformancePolicy {
                     refresh(old)
                 }
             },IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),ContextCompat.RECEIVER_NOT_EXPORTED)
+            ContextCompat.registerReceiver(c, object : BroadcastReceiver() {
+                override fun onReceive(context: Context?, intent: Intent?) {
+                    val temperature = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: return
+                    if (temperature !in 0..800) return
+                    // Some firmware reports thermal status NONE while the battery is warm.
+                    val next = if (batteryWarm) temperature >= 390 else temperature >= 420
+                    if (next == batteryWarm) return
+                    val old = budget()
+                    batteryWarm = next
+                    refresh(old)
+                }
+            }, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
             power?.addThermalStatusListener(c.mainExecutor){next->
                 if(thermal!=next){
                     val old=budget()

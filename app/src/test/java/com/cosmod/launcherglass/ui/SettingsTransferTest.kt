@@ -60,9 +60,30 @@ class SettingsTransferTest {
     @Test fun cameraTuningIsPortableButActivationAndLoggingRequireLocalOptIn() {
         val zoom = com.cosmod.launcherglass.camera.CameraZoomSettings
         val defaults = SettingsDefaults.portable()
-        assertTrue(zoom.ENABLED !in defaults && zoom.DIAGNOSTICS !in defaults)
-        assertTrue(zoom.MAX_SPEED in defaults)
-        assertEquals(15L..400L, SettingsTransfer.range(zoom.MAX_SPEED))
+        assertTrue(zoom.DIAGNOSTICS !in defaults)
+        assertTrue(defaults.keys.filter { it.startsWith("camera_zoom_") }.all {
+            it in zoom.booleans || it in zoom.ranges
+        })
+        assertEquals(50L..175L, SettingsTransfer.range(zoom.photoSpeedIn.key))
+        assertTrue(zoom.photoSpeedIn.key in defaults)
+    }
+
+    @Test fun oldCameraSettingsAreIgnoredAndShadowChannelsSurviveImport() {
+        val saved = """
+            {"format":"cherrypick-icons-settings","version":1,"settings":{
+                "camera_zoom_enabled":true,"camera_zoom_mode":4,"camera_zoom_in":250,
+                "camera_zoom_photo_speed_in":135,"glyph_shadow_enabled":true,
+                "glyph_shadow_hue":320,"glyph_shadow_saturation":80,"glyph_shadow_brightness":60,
+                "glyph_shadow_opacity":70,"glyph_shadow_x":-10,"glyph_shadow_y":12,"glyph_shadow_blur":9
+            }}
+        """.trimIndent()
+        val restored = SettingsTransfer.parse(saved)
+        assertEquals(listOf("camera_zoom_photo_speed_in"), restored.keys.filter { it.startsWith("camera_zoom_") })
+        assertEquals(135, restored["camera_zoom_photo_speed_in"])
+        assertEquals(8, restored.keys.count { it.startsWith("glyph_shadow_") })
+        assertEquals(-10, restored["glyph_shadow_x"])
+        assertEquals(320, restored["glyph_shadow_hue"])
+        assertEquals(false, SettingsDefaults.portable()["glyph_shadow_enabled"])
     }
 
     @Test fun everyPortableIntegerDefaultPassesImportValidation() {

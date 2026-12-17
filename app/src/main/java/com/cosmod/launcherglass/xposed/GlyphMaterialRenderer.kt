@@ -1,5 +1,6 @@
 package com.cosmod.launcherglass.xposed
 
+import com.cosmod.launcherglass.util.GlyphShadow
 import android.graphics.*
 import android.util.LruCache
 import com.cosmod.launcherglass.util.GlassVolume
@@ -12,30 +13,49 @@ import kotlin.math.roundToInt
 /** Bake logo details once; floating surfaces and permanent icons share the same material. */
 object GlyphMaterialRenderer {
     private data class Key(val bitmap: Bitmap, val generation: Int, val tint: ColorFilter?,
-        val color: Int, val volume: Int, val outline: Int, val width: Int, val brightness: Int)
+        val color: Int, val volume: Int, val outline: Int, val width: Int, val brightness: Int, val shadow: GlyphShadow?)
     private val cache = object : LruCache<Key, Bitmap>(16 * 1024 * 1024) {
         override fun sizeOf(key: Key, value: Bitmap) = value.allocationByteCount
     }
     private val outputPaint = ThreadLocal.withInitial { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
     fun clear() { cache.evictAll() }
 
-    fun draw(canvas: Canvas, bounds: Rect, glyph: Bitmap, original: Paint) {
+    internal inline fun scaled(canvas: Canvas, bounds: Rect, draw: () -> Unit) {
+        val percent = PrefsHelper.logoSize
+        if (percent == 100) return draw()
+        val save = canvas.save()
+        try {
+            if (percent > 100) canvas.clipRect(bounds)
+            val factor = percent / 100f
+            canvas.scale(factor, factor, bounds.exactCenterX(), bounds.exactCenterY())
+            draw()
+        } finally {
+            canvas.restoreToCount(save)
+        }
+    }
+
+    fun draw(canvas: Canvas, bounds: Rect, glyph: Bitmap, original: Paint) = scaled(canvas, bounds) {
+        drawMaterial(canvas, bounds, glyph, original)
+    }
+
+    private fun drawMaterial(canvas: Canvas, bounds: Rect, glyph: Bitmap, original: Paint) {
         val volume = PrefsHelper.gradientOpacity
         val outline = if (PrefsHelper.glyphStroke) PrefsHelper.glyphStrokeOpacity else 0
-        if (volume == 0 && outline == 0) {
+        val shadow = PrefsHelper.glyphShadow
+        if (volume == 0 && outline == 0 && shadow == null) {
             canvas.drawBitmap(glyph, null, bounds, original)
             return
         }
         val key = Key(glyph, glyph.generationId, original.colorFilter, original.color or Color.BLACK, volume, outline,
-            PrefsHelper.glyphStrokeWidth,PrefsHelper.glyphStrokeBrightness)
-        val material = cache.get(key) ?: bake(glyph, original, volume, outline).also { cache.put(key, it) }
+            PrefsHelper.glyphStrokeWidth,PrefsHelper.glyphStrokeBrightness, shadow)
+        val material = cache.get(key) ?: bake(glyph, original, volume, outline, shadow).also { cache.put(key, it) }
         // Tint is already baked. Only the live animation alpha belongs to the output paint.
         val paint = outputPaint.get()!!
         paint.alpha = original.alpha
         canvas.drawBitmap(material, null, bounds, paint)
     }
 
-    private fun bake(glyph: Bitmap, original: Paint, volume: Int, outline: Int): Bitmap {
+    private fun bake(glyph: Bitmap, original: Paint, volume: Int, outline: Int, shadow: GlyphShadow?): Bitmap {
         val width = glyph.width
         val height = glyph.height
         val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { density = Bitmap.DENSITY_NONE }
@@ -49,6 +69,14 @@ object GlyphMaterialRenderer {
             target.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
         }
         if (outline > 0) drawOutline(target, output, outline)
+        if (shadow != null) {
+            val mask = shadow.mask(output)
+            target.drawBitmap(mask, 0f, 0f, Paint().apply {
+                color = shadow.color
+                xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OVER)
+            })
+            mask.recycle()
+        }
         return output
     }
 

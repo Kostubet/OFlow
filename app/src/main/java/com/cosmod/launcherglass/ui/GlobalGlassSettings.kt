@@ -66,7 +66,7 @@ internal object GlobalGlassSettings {
         }
         iconMaterial("")
         iconMaterial("folder_")
-        set(mode,Keys.KEY_PHOTO_WIDGET_MATERIAL,"volume_glass_style","large_folder_glass_style")
+        set(mode,Keys.KEY_PHOTO_WIDGET_MATERIAL,"volume_glass_style","large_folder_glass_style","banner_glass_style","island_glass_style")
         for(key in listOf(Keys.KEY_DOCK_STYLE,"indicator_glass_style")){
             if(bundle.getInt(key)>0)set(mode+1,key)
         }

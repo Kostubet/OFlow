@@ -135,7 +135,14 @@ internal object HapticRingStore {
 
     fun bindingName(context: Context, tag: String): String? = prefs(context).getString("name_$tag", null)
 
-    fun put(context: Context, tag: String, pattern: HapticPattern?, waveform: HapticWaveform? = null) {
+    fun installedSource(context: Context, current: Uri?): String? {
+        val state = prefs(context)
+        return if (RingtoneIdentity.same(state.getString("uri_default", null), current?.toString()))
+            state.getString("installed_source", null) else null
+    }
+
+    fun put(context: Context, tag: String, pattern: HapticPattern?, waveform: HapticWaveform? = null,
+            appliedSource: String? = null) {
         require(tag in targets)
         val editor = prefs(context).edit()
         if (pattern == null) {
@@ -152,8 +159,10 @@ internal object HapticRingStore {
                 editor.putString("native_$tag", HapticPatternCodec.encode(pattern, false))
             } else editor.remove("native_$tag")
         }
+        if (tag == "default") editor.putString("installed_source", appliedSource)
+        if (appliedSource != null) editor.putBoolean("enabled", true)
         editor.apply()
-        context.contentResolver.notifyChange(uri, null)
+        runCatching { context.contentResolver.notifyChange(uri, null) }
     }
 
     fun read(context: Context, masterEnabled: Boolean): Bundle = Bundle().apply {

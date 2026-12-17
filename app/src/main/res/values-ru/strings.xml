@@ -13,13 +13,6 @@
     <string name="ui_glass_opacity">Непрозрачность оттенка</string>
     <string name="ui_dock_inset">Отступ от иконок</string>
     <string name="ui_dock_gradient">Градиент докбара</string>
-    <string name="status_bar_blur_title">Плавное размытие статусбара</string>
-    <string name="status_bar_blur_keywords">статусбар, строка состояния, прогрессивное размытие, системные индикаторы</string>
-    <string name="status_bar_blur_hint">Размывает фон за системными индикаторами везде, где виден статусбар.</string>
-    <string name="status_bar_blur_intensity">Интенсивность размытия</string>
-    <string name="status_bar_blur_height">Высота области размытия</string>
-    <string name="status_bar_blur_smoothness">Плавность перехода</string>
-    <string name="status_bar_blur_dimming">Дополнительное затемнение</string>
     <string name="ui_icon_rounding">Скругление иконок</string>
     <string name="ui_folder_rounding">Скругление закрытых папок</string>
 </resources>

@@ -1,5 +1,6 @@
 package com.kostubet.cpi.design
 
+import com.cosmod.launcherglass.util.GlyphShadow
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Bundle
@@ -108,6 +109,7 @@ internal sealed interface PrefBinding {
 
         fun format(uiValue: Float, isEn: Boolean = false): String {
             val real = toPref(uiValue)
+            if (prefKey in EdgeSettings.darkWidthKeys) return "${real / 4f} dp"
             if (real < 0 && negativeLabelRu != null) {
                 return if (isEn) (negativeLabelEn ?: "System") else negativeLabelRu
             }
@@ -310,8 +312,16 @@ internal object ModuleSettingBindings {
         bool("flex-grid-flexible_grid_player_seek", FlexibleGridSettings.PLAYER_SEEK)
 
         // Icons
+        bool("icons-colors-shadow", GlyphShadow.ENABLED)
+        slider("icons-colors-shadow-color", GlyphShadow.HUE, 0, 360, "°")
+        slider("icons-colors-shadow-opacity", GlyphShadow.OPACITY)
+        slider("icons-colors-shadow-blur", GlyphShadow.BLUR, 0, 15)
+        slider("icons-colors-shadow-x", GlyphShadow.X, -15, 15)
+        slider("icons-colors-shadow-y", GlyphShadow.Y, -15, 15)
+        bool("icons-style-volume", SettingsProvider.KEY_VOLUME_ENABLED)
         bool("icons-3-0", SettingsProvider.KEY_BLUR_ENABLED, alsoEnableOnTrue = listOf(FeatureSections.key("ICONS")))
         bool("icons-3-2", SettingsProvider.KEY_DESIGN_ENABLED)
+        slider("icons-logo-size", "icon_logo_size", 50, 150, "%")
         slider("icons-3-1", "launcher_icon_size",
             LauncherGridIconScale.MIN_PERCENT, LauncherGridIconScale.MAX_PERCENT, "%")
         bool("icons-ui_drawer_blur", SettingsProvider.KEY_DRAWER_BLUR_ENABLED)
@@ -355,14 +365,22 @@ internal object ModuleSettingBindings {
         slider("icons-style-ui_glass_dispersion", GlassDispersionSettings.ICONS, 0, 100, "%")
         slider("icons-style-ui_glass_glow", SettingsProvider.KEY_GRADIENT_OPACITY, 0, 100, "%")
         slider("icons-style-ui_liquid_distortion", SettingsProvider.KEY_LIQUID_DISTORTION, 0, 300, "%")
-        slider("icons-style-ui_glass_rim", EdgeSettings.key(0, "strength"), 0, 100, "%")
         slider("icons-style-ui_liquid_width", SettingsProvider.KEY_LIQUID_WIDTH, 0, 100, "%")
 
         // Folders
         bool("folders-3-0", FolderSettingsKeys.OWN, alsoEnableOnTrue = listOf(FeatureSections.key("FOLDERS"), SettingsProvider.KEY_FOLDER_BLUR_ENABLED))
-        bool("folders-3-1", SettingsProvider.KEY_FOLDER_ICONS_BLUR_ENABLED)
+        bool("folders-3-1", SettingsProvider.KEY_FOLDER_ICONS_BLUR_ENABLED, alsoEnableOnTrue = listOf(SettingsProvider.KEY_BLUR_LOCATIONS_ENABLED))
         bool("folders-ui_large_folder_glass", "large_folder_glass_own")
         bool("folders-ui_folder_centered", OpenFolderSettings.CENTERED)
+        slider("folders-workspace-blur", OpenFolderSettings.WORKSPACE_BLUR)
+        choice("folders-ui_open_folder_material", OpenFolderSettings.MATERIAL)
+        material("folders-open-style", OpenFolderSettings.STYLE, GlassEngineSettings.OPEN_FOLDER)
+        slider("folders-open-blur", OpenFolderSettings.BLUR, 0, OpticalSettings.maximum(OpenFolderSettings.BLUR), " dp")
+        slider("folders-open-blur-opacity", GlassEngineSettings.blurOpacityKey(GlassEngineSettings.OPEN_FOLDER))
+        slider("folders-open-opacity", OpenFolderSettings.OPACITY)
+        slider("folders-open-width", OpenFolderSettings.WIDTH)
+        slider("folders-open-distortion", OpenFolderSettings.DISTORTION, 0, OpticalSettings.maximum(OpenFolderSettings.DISTORTION))
+        slider("folders-open-dispersion", OpenFolderSettings.DISPERSION)
         slider("folders-ui_folder_rounding", SettingsProvider.KEY_FOLDER_ROUNDING, -1, 50, "%", negativeLabelRu = "Системное", negativeLabelEn = "System")
         slider("folders-colors-4-0", FolderSettingsKeys.key(SettingsProvider.KEY_BLUR_SATURATION), 0, 200, "%")
         slider("folders-colors-4-1", FolderSettingsKeys.key(SettingsProvider.KEY_BLUR_LIGHTENING), 0, 100, "%")
@@ -378,7 +396,6 @@ internal object ModuleSettingBindings {
         slider("folders-style-ui_glass_dispersion", GlassDispersionSettings.FOLDERS, 0, 100, "%")
         slider("folders-style-ui_glass_glow", GlassEngineSettings.key(GlassEngineSettings.FOLDERS, GlassEngineSettings.Parameter.LENS_HEIGHT), 0, 200, "%")
         slider("folders-style-ui_liquid_distortion", FolderSettingsKeys.key(SettingsProvider.KEY_LIQUID_DISTORTION), 0, 300, "%")
-        slider("folders-style-ui_glass_rim", EdgeSettings.key(1, "strength"), 0, 100, "%")
         slider("folders-style-ui_liquid_width", FolderSettingsKeys.key(SettingsProvider.KEY_LIQUID_WIDTH), 0, 100, "%")
 
         // Widgets
@@ -411,7 +428,6 @@ internal object ModuleSettingBindings {
         slider("widgets-style-ui_glass_glow", SettingsProvider.KEY_PHOTO_WIDGET_GLOW, 0, 100, "%")
         slider("widgets-style-ui_liquid_distortion", SettingsProvider.KEY_PHOTO_WIDGET_LIQUID_DISTORTION, 0, 300, "%")
         slider("widgets-style-ui_glass_corner", SettingsProvider.KEY_PHOTO_WIDGET_CORNER, 0, 50, "%")
-        slider("widgets-style-ui_glass_rim", SettingsProvider.KEY_PHOTO_WIDGET_RIM, 0, 100, "%")
         slider("widgets-style-ui_liquid_width", SettingsProvider.KEY_PHOTO_WIDGET_LIQUID_WIDTH, 0, 100, "%")
 
         // Dock
@@ -422,7 +438,7 @@ internal object ModuleSettingBindings {
         slider("dock-ui_dock_height", "dock_height_percent", 55, 160, "%")
         slider("dock-ui_dock_backdrop_darkness", "dock_backdrop_darkness", 0, 100, "%")
         slider("dock-ui_dock_inset", SettingsProvider.KEY_DOCK_INSET, 0, 32, " dp")
-        choice("dock-Стиль индикатора", "indicator_glass_style", mapOut = { if (it == 0) 0 else 2 }, mapIn = { if (it > 0) 1 else 0 })
+        material("dock-Стиль индикатора", "indicator_glass_style", GlassEngineSettings.INDICATOR, frostedValue = 1, liquidValue = 2)
         slider("dock-colors-4-1", GlassEngineSettings.key(GlassEngineSettings.DOCK, GlassEngineSettings.Parameter.BACKDROP_BRIGHTNESS), 0, 200, "%")
         bool("dock-colors-ui_background_color", SurfaceTintSettings.key(3, "enabled"))
         bool("dock-colors-ui_coloring_wallpaper", SurfaceTintSettings.key(3, "wallpaper"))
@@ -438,7 +454,6 @@ internal object ModuleSettingBindings {
         slider("dock-style-ui_glass_opacity", SettingsProvider.KEY_DOCK_OPACITY, 0, 100, "%")
         slider("dock-style-ui_glass_glow", GlassEngineSettings.key(GlassEngineSettings.DOCK, GlassEngineSettings.Parameter.LENS_HEIGHT), 0, 200, "%")
         slider("dock-style-ui_liquid_distortion", SettingsProvider.KEY_DOCK_LIQUID_DISTORTION, 0, 300, "%")
-        slider("dock-style-ui_glass_rim", EdgeSettings.key(3, "strength"), 0, 100, "%")
         slider("dock-style-ui_liquid_width", SettingsProvider.KEY_DOCK_LIQUID_WIDTH, 0, 100, "%")
 
         // Banners
@@ -458,7 +473,6 @@ internal object ModuleSettingBindings {
         slider("banners-style-ui_glass_glow", "banner_plate_bottom_fade", 0, 100, "%")
         slider("banners-style-ui_liquid_distortion", "banner_glass_distortion", 0, 300, "%")
         slider("banners-style-ui_glass_corner", "banner_glass_corner", 0, 50, "%")
-        slider("banners-style-ui_glass_rim", "banner_glass_rim", 0, 100, "%")
         slider("banners-style-ui_liquid_width", "banner_glass_width", 0, 100, "%")
 
         // Live Alerts
@@ -478,7 +492,6 @@ internal object ModuleSettingBindings {
         slider("live-style-ui_glass_glow", "island_glass_mix", 0, 100, "%")
         slider("live-style-ui_liquid_distortion", "island_glass_distortion", 0, 300, "%")
         slider("live-style-ui_glass_corner", "island_glass_corner", 0, 50, "%")
-        slider("live-style-ui_glass_rim", "island_glass_rim", 0, 100, "%")
         slider("live-style-ui_liquid_width", "island_glass_width", 0, 100, "%")
 
         // Volume
@@ -499,7 +512,6 @@ internal object ModuleSettingBindings {
         slider("volume-style-ui_glass_glow", "volume_glass_height", 60, 160, "%")
         slider("volume-style-ui_liquid_distortion", "volume_glass_distortion", 0, 300, "%")
         slider("volume-style-ui_glass_corner", GlassEngineSettings.key(GlassEngineSettings.VOLUME, GlassEngineSettings.Parameter.LENS_HEIGHT), 0, 200, "%")
-        slider("volume-style-ui_glass_rim", "volume_glass_rim", 0, 200, "%")
         slider("volume-style-ui_liquid_width", "volume_glass_width", 0, 100, "%")
 
         // Global glass
@@ -535,7 +547,6 @@ internal object ModuleSettingBindings {
         slider("glass-style-ui_glass_dispersion", GlobalGlassSettings.DISPERSION, 0, 100, "%")
         slider("glass-style-ui_glass_glow", GlobalGlassSettings.LENS_HEIGHT, 0, OpticalSettings.maximum(GlobalGlassSettings.LENS_HEIGHT), "%")
         slider("glass-style-ui_liquid_distortion", GlobalGlassSettings.DISTORTION, 0, OpticalSettings.maximum(GlobalGlassSettings.DISTORTION), "%")
-        slider("glass-style-ui_glass_rim", EdgeSettings.key(0, "strength"), 0, 100, "%", extra = (1..5).map { EdgeSettings.key(it, "strength") })
         slider("glass-style-ui_liquid_width", GlobalGlassSettings.WIDTH, 0, OpticalSettings.maximum(GlobalGlassSettings.WIDTH), "%")
 
         // Shade (Control Center) & Notifications shade
@@ -561,10 +572,8 @@ internal object ModuleSettingBindings {
         fun bindShadePanel(prefix: String, surface: SoftGlassSettings.Surface, panel: ShadeGlassSettings.Panel) {
             bool("$prefix-3-0", surface.enabled, extra = listOf(panel.enabled), alsoEnableOnTrue = listOf(FeatureSections.key("SHADE")))
             choice("$prefix-3-1", surface.material, shadeMatOut, shadeMatIn)
-            bool("$prefix-5-2", surface.tilt)
             slider("$prefix-5-1", surface.key(SoftGlassSettings.Parameter.BLUR), 0, SoftGlassSettings.Parameter.BLUR.range.last, "%")
             slider("$prefix-5-0", surface.key(SoftGlassSettings.Parameter.STRENGTH), 0, SoftGlassSettings.Parameter.STRENGTH.range.last, "%")
-            slider("$prefix-soft_glass_response", surface.key(SoftGlassSettings.Parameter.RESPONSE), 0, SoftGlassSettings.Parameter.RESPONSE.range.last, "%")
             slider("$prefix-soft_glass_width", surface.key(SoftGlassSettings.Parameter.WIDTH), 0, SoftGlassSettings.Parameter.WIDTH.range.last, "%")
             m["$prefix-shade_glass_mode"] = PrefBinding.ShadeComponentMode(panel)
             bool("$prefix-shade_glass_120fps", panel.highRefresh)
@@ -577,20 +586,15 @@ internal object ModuleSettingBindings {
             slider("$prefix-shade_glass_edge", panel.key(ShadeGlassSettings.Parameter.EDGE), 0, 100, "%")
             slider("$prefix-shade_glass_contrast", surface.key(SoftGlassSettings.Parameter.CONTRAST), SoftGlassSettings.Parameter.CONTRAST.range.first, SoftGlassSettings.Parameter.CONTRAST.range.last, "%")
             slider("$prefix-shade_glass_saturation", surface.key(SoftGlassSettings.Parameter.SATURATION), 0, SoftGlassSettings.Parameter.SATURATION.range.last, "%")
-            slider("$prefix-shade_glass_highlight_opacity", panel.key(ShadeGlassSettings.Parameter.HIGHLIGHT_OPACITY), 0, 100, "%")
             slider("$prefix-shade_glass_opacity", panel.key(ShadeGlassSettings.Parameter.OPACITY), 0, 100, "%")
-            slider("$prefix-shade_glass_rim", panel.key(ShadeGlassSettings.Parameter.RIM), 0, 100, "%")
             slider("$prefix-shade_glass_blur_opacity", GlassEngineSettings.blurOpacityKey(panel.newEngine), 0, 100, "%", inverse = true)
             slider("$prefix-shade_glass_radius", panel.key(ShadeGlassSettings.Parameter.RADIUS), 0, ShadeGlassSettings.Parameter.RADIUS.range.last, " dp")
             slider("$prefix-shade_glass_corner", panel.key(ShadeGlassSettings.Parameter.CORNER), 0, ShadeGlassSettings.Parameter.CORNER.range.last, " dp")
             slider("$prefix-shade_glass_strength", panel.key(ShadeGlassSettings.Parameter.STRENGTH), 0, 100, "%")
-            slider("$prefix-shade_glass_highlight_width", panel.key(ShadeGlassSettings.Parameter.HIGHLIGHT_WIDTH), 1, 100, "%")
-            slider("$prefix-shade_glass_highlight_brightness", panel.key(ShadeGlassSettings.Parameter.HIGHLIGHT_BRIGHTNESS), 0, 100, "%")
             slider("$prefix-shade_glass_brightness", surface.brightness, SoftGlassSettings.brightnessRange.first, SoftGlassSettings.brightnessRange.last, "%")
         }
 
         bindShadePanel("shade", SoftGlassSettings.Surface.CONTROL, ShadeGlassSettings.Panel.CONTROL)
-        slider("shade-shade_glass_outline_width", ShadeGlassSettings.CONTROL_OUTLINE_WIDTH_STEPS, ShadeGlassSettings.outlineWidthStepsRange.first, ShadeGlassSettings.outlineWidthStepsRange.last, "")
         bool("shade-7-0", ShadeGlassSettings.CONTROL_BACKGROUND, alsoEnableOnTrue = listOf(FeatureSections.key("SHADE")))
         slider("shade-7-1", ShadeGlassSettings.CONTROL_BACKGROUND_DARKNESS, 0, 100, "%")
         intBool("shade-shade_glass_native_tile_blur", ShadeGlassSettings.CONTROL_NATIVE_TILE_BLUR, trueValue = 100, falseValue = 0)
@@ -601,7 +605,6 @@ internal object ModuleSettingBindings {
         bool("sidebar-2-0", sidebar.enabled, alsoEnableOnTrue = listOf(FeatureSections.key("SIDEBAR")))
         slider("sidebar-2-2", sidebar.key(SoftGlassSettings.Parameter.BLUR), 0, SoftGlassSettings.Parameter.BLUR.range.last, "%")
         slider("sidebar-2-1", sidebar.key(SoftGlassSettings.Parameter.STRENGTH), 0, SoftGlassSettings.Parameter.STRENGTH.range.last, "%")
-        slider("sidebar-soft_glass_response", sidebar.key(SoftGlassSettings.Parameter.RESPONSE), 0, SoftGlassSettings.Parameter.RESPONSE.range.last, "%")
         slider("sidebar-soft_glass_width", sidebar.key(SoftGlassSettings.Parameter.WIDTH), 0, SoftGlassSettings.Parameter.WIDTH.range.last, "%")
 
         // Lockscreen
@@ -612,7 +615,6 @@ internal object ModuleSettingBindings {
         bool("lock-lock_glass_clear_bouncer", LockscreenSettings.CLEAR_BOUNCER_BLUR)
         slider("lock-soft_glass_blur", lockSoft.key(SoftGlassSettings.Parameter.BLUR), 0, SoftGlassSettings.Parameter.BLUR.range.last, "%")
         slider("lock-soft_glass_strength", lockSoft.key(SoftGlassSettings.Parameter.STRENGTH), 0, SoftGlassSettings.Parameter.STRENGTH.range.last, "%")
-        slider("lock-soft_glass_response", lockSoft.key(SoftGlassSettings.Parameter.RESPONSE), 0, SoftGlassSettings.Parameter.RESPONSE.range.last, "%")
         slider("lock-soft_glass_width", lockSoft.key(SoftGlassSettings.Parameter.WIDTH), 0, SoftGlassSettings.Parameter.WIDTH.range.last, "%")
 
         val lockNamed = listOf(
@@ -662,22 +664,98 @@ internal object ModuleSettingBindings {
             extra = otherLock.map { GlassEngineSettings.key(it.key("new_engine"), GlassEngineSettings.Parameter.LENS_HEIGHT) })
         slider("lock-style-ui_liquid_distortion", primaryLock.key("distortion"), 0, 300, "%", extra = otherLock.map { it.key("distortion") })
         slider("lock-style-ui_glass_corner", primaryLock.key("corner"), -1, 50, "%",
-            extra = listOf(LockscreenSettings.Surface.WIDGETS.key("corner")), negativeLabelRu = "Системное", negativeLabelEn = "System")
-        slider("lock-style-ui_glass_rim", EdgeSettings.key(primaryLock.edgeSurface, "strength"), 0, 100, "%",
-            extra = otherLock.map { EdgeSettings.key(it.edgeSurface, "strength") })
+            negativeLabelRu = "Системное", negativeLabelEn = "System")
         slider("lock-style-ui_liquid_width", primaryLock.key("width"), 0, 100, "%", extra = otherLock.map { it.key("width") })
 
-        // Light & Optics (applies across desktop/system surfaces 0..5 + real glyph stroke keys)
-        val mainEdgeRest = (1..5).toList()
-        slider("light-2-0", EdgeSettings.key(0, "direction"), 0, 360, "°", extra = mainEdgeRest.map { EdgeSettings.key(it, "direction") })
-        slider("light-2-1", EdgeSettings.key(0, "softness"), 0, 100, "%", extra = mainEdgeRest.map { EdgeSettings.key(it, "softness") })
-        slider("light-2-2", EdgeSettings.key(0, "spread"), 0, EdgeSettings.MAX_SPREAD, "%", extra = mainEdgeRest.map { EdgeSettings.key(it, "spread") })
-        bool("light-ui_dark_contour_strength", EdgeSettings.key(0, "dark_enabled"), extra = mainEdgeRest.map { EdgeSettings.key(it, "dark_enabled") })
+        // Each surface owns its lighting and outline.
+        slider("light-2-0", EdgeSettings.key(0, "direction"), 0, 360, "°")
+        slider("light-2-1", EdgeSettings.key(0, "softness"), 0, 100, "%")
+        slider("light-2-2", EdgeSettings.key(0, "spread"), 0, EdgeSettings.MAX_SPREAD, "%")
+        bool("light-ui_dark_contour_strength", EdgeSettings.key(0, "dark_enabled"))
         bool("light-ui_logo_outline", SettingsProvider.KEY_GLYPH_STROKE)
-        bool("light-edge_strength", EdgeSettings.key(0, "enabled"), extra = listOf("edge_light_enabled") + mainEdgeRest.map { EdgeSettings.key(it, "enabled") })
+        bool("light-edge_strength", EdgeSettings.key(0, "enabled"))
         slider("light-ui_logo_outline_opacity", SettingsProvider.KEY_GLYPH_STROKE_OPACITY, 0, 100, "%")
         slider("light-ui_logo_outline_width", SettingsProvider.KEY_GLYPH_STROKE_WIDTH, 0, 100, "%")
         slider("light-ui_logo_outline_brightness", SettingsProvider.KEY_GLYPH_STROKE_BRIGHTNESS, 0, 100, "%")
+
+
+        bool("banners-banner_glass_motion", "banner_glass_motion")
+        bool("banners-banner_motion_soft", "banner_motion_soft")
+        slider("banners-banner_open_speed", "banner_open_speed", 50, 180, "%")
+        slider("banners-banner_close_speed", "banner_close_speed", 50, 180, "%")
+        slider("banners-banner_motion_blur", "banner_motion_blur", 0, 24, " dp")
+        slider("banners-style-banner_shadow_strength", "banner_shadow_strength")
+        slider("banners-style-banner_shadow_size", "banner_shadow_size", 0, 24, " dp")
+        slider("lock-lock_unlock_speed", "lock_unlock_speed", 70, 130, "%")
+        slider("lock-lock_unlock_smoothness", "lock_unlock_smoothness")
+        slider("lock-lock_unlock_travel", "lock_unlock_travel", 0, 150, "%")
+        slider("lock-lock_unlock_impulse", "lock_unlock_impulse")
+        slider("lock-lock_unlock_blur", "lock_unlock_blur", 0, 20, " dp")
+        slider("lock-lock_aod_blur_radius", "lock_aod_blur_radius", 0, 36, " dp")
+        bool("lock-colors-lock_widgets_wallpaper_tint", "lock_widgets_wallpaper_tint")
+        slider("lock-colors-lock_widgets_tint_saturation", "lock_widgets_tint_saturation")
+        slider("lock-colors-lock_widgets_tint_transparency", "lock_widgets_tint_transparency")
+        choice("widgets-style-photo_widget_style", "photo_widget_style")
+        slider("widgets-style-photo_widget_shade", "photo_widget_shade")
+        slider("widgets-style-photo_widget_fade_height", "photo_widget_fade_height")
+        slider("widgets-style-photo_widget_fade_smoothness", "photo_widget_fade_smoothness")
+        material("folders-large_folder_glass_style", "large_folder_glass_style", GlassEngineSettings.LARGE_FOLDERS)
+        slider("folders-large_folder_glass_opacity", "large_folder_glass_opacity")
+        slider("folders-large_folder_glass_width", "large_folder_glass_width")
+        slider("folders-large_folder_glass_strength", "large_folder_glass_strength", 0, 300, "%")
+        slider("folders-glass_engine_large_folders_blur_radius", "glass_engine_large_folders_blur_radius", 0, 60, " dp")
+        slider("folders-glass_engine_large_folders_blur_opacity", "glass_engine_large_folders_blur_opacity")
+        slider("dock-indicator_glass_blur", "indicator_glass_blur", 0, 50, " dp")
+        slider("dock-glass_engine_indicator_blur_opacity", "glass_engine_indicator_blur_opacity")
+        slider("dock-indicator_glass_opacity", "indicator_glass_opacity")
+        slider("dock-indicator_glass_corner", "indicator_glass_corner", 0, 50, "%")
+        slider("dock-indicator_glass_width", "indicator_glass_width")
+        slider("dock-indicator_glass_distortion", "indicator_glass_distortion", 0, 300, "%")
+        slider("dock-indicator_glass_dispersion", "indicator_glass_dispersion")
+        bool("dock-colors-surface_12_tint_enabled", "surface_12_tint_enabled")
+        bool("dock-colors-surface_12_tint_wallpaper", "surface_12_tint_wallpaper")
+        slider("dock-colors-surface_12_tint_opacity", "surface_12_tint_opacity")
+        slider("dock-colors-surface_12_tint_lightness", "surface_12_tint_lightness", -100, 100, "%")
+        slider("dock-colors-surface_12_tint_hue", "surface_12_tint_hue", 0, 360, "°")
+        bool("icons-colors-blur_tone_enabled", "blur_tone_enabled")
+        slider("icons-colors-blur_vibrancy", "blur_vibrancy", 0, 200, "%")
+        bool("folders-colors-folder_blur_tone_enabled", "folder_blur_tone_enabled")
+        slider("folders-colors-folder_blur_vibrancy", "folder_blur_vibrancy", 0, 200, "%")
+        bool("light-feature_section_light", FeatureSections.key("LIGHT"))
+        bool("performance-feature_section_performance", FeatureSections.key("PERFORMANCE"))
+        slider("light-edge_strength_value", EdgeSettings.key(0, "strength"))
+        slider("light-edge_width", EdgeSettings.key(0, "width"))
+        bool("light-edge_motion", EdgeSettings.key(0, "motion"))
+        slider("light-edge_light_sensitivity", "edge_light_sensitivity")
+        slider("light-edge_light_smoothing", "edge_light_smoothing")
+        slider("light-edge_dark_opacity", EdgeSettings.key(0, "dark_opacity"))
+        slider("light-edge_dark_width_qdp", EdgeSettings.key(0, "dark_width_qdp"), 1, 32, " dp")
+        slider("light-edge_dark_softness", EdgeSettings.key(0, "dark_softness"))
+        bool("light-edge_dark_overlap", EdgeSettings.key(0, "dark_overlap"))
+
+        fun optics(page: String, scope: String, lens: Boolean = false, brightness: Boolean = false) {
+            fun control(key: String) {
+                val extra = if (scope == primaryLock.key("new_engine")) {
+                    otherLock.map { key.replaceFirst(scope, it.key("new_engine")) }
+                } else emptyList()
+                slider("$page-$key", key, 0, OpticalSettings.maximum(key), extra = extra)
+            }
+            control(GlassEngineSettings.key(scope, GlassEngineSettings.Parameter.POWER))
+            control(GlassEngineSettings.softWidthKey(scope))
+            if (lens) control(GlassEngineSettings.key(scope, GlassEngineSettings.Parameter.LENS_HEIGHT))
+            if (brightness) control(GlassEngineSettings.key(scope, GlassEngineSettings.Parameter.BACKDROP_BRIGHTNESS))
+        }
+        optics("icons-style", GlassEngineSettings.ICONS, lens = true, brightness = true)
+        optics("folders", GlassEngineSettings.OPEN_FOLDER, lens = true, brightness = true)
+        optics("folders-style", GlassEngineSettings.FOLDERS, brightness = true)
+        optics("folders-style", GlassEngineSettings.LARGE_FOLDERS, lens = true, brightness = true)
+        optics("widgets-style", GlassEngineSettings.WIDGETS, lens = true)
+        optics("dock-style", GlassEngineSettings.DOCK)
+        optics("dock-style", GlassEngineSettings.INDICATOR, lens = true, brightness = true)
+        optics("banners-style", GlassEngineSettings.BANNERS, lens = true, brightness = true)
+        optics("live-style", GlassEngineSettings.LIVE, lens = true)
+        optics("volume-style", GlassEngineSettings.VOLUME)
+        optics("lock-style", primaryLock.key("new_engine"))
 
         // Performance
         choice("performance-2-0", "performance_profile")
@@ -712,7 +790,6 @@ internal object ModuleSettingBindings {
         slider("motion-ui_genie_open_speed", Ba31kAnimationSettings.OPEN_SPEED, Ba31kAnimationSettings.minimum(Ba31kAnimationSettings.OPEN_SPEED), Ba31kAnimationSettings.maximum(Ba31kAnimationSettings.OPEN_SPEED), "%")
 
         // Camera Zoom
-        bool("camera-2-0", CameraZoomSettings.ENABLED)
         bool("camera-photo-anim", CameraZoomSettings.PHOTO_ANIM)
         bool("camera-lens-crop", CameraZoomSettings.LENS_CROP)
         bool("camera-video-lens-smoothing", CameraZoomSettings.VIDEO_LENS_SMOOTHING)
@@ -720,25 +797,7 @@ internal object ModuleSettingBindings {
         for (knob in CameraZoomSettings.photoControls) {
             slider(knob.key.replace('_', '-'), knob.key, knob.range.first, knob.range.last, "%")
         }
-        bool("camera-4-0", CameraZoomSettings.PINCH)
-        bool("camera-4-1", CameraZoomSettings.SLIDER)
-        bool("camera-4-2", CameraZoomSettings.STEPS)
-        choice("camera-camera_zoom_mode", CameraZoomSettings.MODE,
-            mapOut = { if (it == 0) 0 else 4 },
-            mapIn = { if (it == 4) 1 else 0 },
-        )
         bool("camera-camera_zoom_collect", CameraZoomSettings.DIAGNOSTICS)
-        slider("camera-2-1", CameraZoomSettings.IN, 15, 350, "%")
-        slider("camera-2-2", CameraZoomSettings.OUT, 15, 350, "%")
-        slider("camera-camera_zoom_speed_max", CameraZoomSettings.MAX_SPEED, 15, 400, "%")
-        slider("camera-camera_zoom_damping", CameraZoomSettings.SMOOTHING, 10, 160, "")
-        slider("camera-camera_zoom_acceleration", CameraZoomSettings.ACCELERATION, 5, 160, "")
-        slider("camera-camera_zoom_braking", CameraZoomSettings.BRAKING, 5, 180, "")
-        slider("camera-camera_zoom_jerk", CameraZoomSettings.JERK, 2, 100, "")
-        slider("camera-camera_zoom_response", CameraZoomSettings.RESPONSE, 5, 250, " ms")
-        slider("camera-camera_zoom_sensitivity", CameraZoomSettings.SENSITIVITY, 20, 200, "%")
-        slider("camera-camera_zoom_bezier_first", CameraZoomSettings.BEZIER_FIRST, 0, 100, "%")
-        slider("camera-camera_zoom_bezier_second", CameraZoomSettings.BEZIER_SECOND, 0, 100, "%")
 
         // App Menu & Drawer Folders (4-choice material: Frosted, Liquid Glass, NewEngine, SoftLight)
         material("app-menu-ui_app_menu_material", "app_menu_glass_style", GlassEngineSettings.APP_MENU, hasNewEngine = true)
@@ -748,12 +807,13 @@ internal object ModuleSettingBindings {
         slider("app-menu-ui_glass_dispersion", "app_menu_glass_dispersion", 0, 100, "%")
         slider("app-menu-ui_liquid_distortion", "app_menu_glass_distortion", 0, OpticalSettings.maximum("app_menu_glass_distortion"), "%")
         slider("app-menu-ui_liquid_width", "app_menu_glass_width", 0, 100, "%")
-        slider("app-menu-ui_glass_corner", GlassEngineSettings.key(GlassEngineSettings.APP_MENU, GlassEngineSettings.Parameter.LENS_HEIGHT), 0, 200, "%")
-        slider("app-menu-ui_glass_rim", GlassEngineSettings.key(GlassEngineSettings.APP_MENU, GlassEngineSettings.Parameter.EDGE_LIGHT), 0, 100, "%")
+        slider("app-menu-optics-glass_corner", GlassEngineSettings.key(GlassEngineSettings.APP_MENU, GlassEngineSettings.Parameter.LENS_HEIGHT), 0, 200, "%")
+        slider("app-menu-ui_glass_corner", "app_menu_glass_corner", -1, 50, "%", negativeLabelRu = "Системное", negativeLabelEn = "System")
         slider("app-menu-ui_brightness", GlassEngineSettings.key(GlassEngineSettings.APP_MENU, GlassEngineSettings.Parameter.BACKDROP_BRIGHTNESS), 0, 200, "%")
-        bool("app-menu-ui_coloring_wallpaper", IconPalette.FOLLOW_WALLPAPER)
-        slider("app-menu-ui_saturation", GlassEngineSettings.key(GlassEngineSettings.APP_MENU, GlassEngineSettings.Parameter.POWER), 0, 250, "%")
-        slider("app-menu-ui_hue", GlassEngineSettings.key(GlassEngineSettings.APP_MENU, GlassEngineSettings.Parameter.EDGE_WIDTH), 0, 100, "%")
+        bool("app-menu-ui_coloring_wallpaper", "app_menu_glass_wallpaper")
+        slider("app-menu-optics-saturation", GlassEngineSettings.key(GlassEngineSettings.APP_MENU, GlassEngineSettings.Parameter.POWER), 0, 250, "%")
+        slider("app-menu-ui_saturation", "app_menu_glass_saturation", 0, 100, "%")
+        slider("app-menu-ui_hue", "app_menu_glass_hue", 0, 360, "°")
 
         material("drawer-folders-ui_drawer_folders_material", "drawer_folders_glass_style", GlassEngineSettings.DRAWER_FOLDERS, hasNewEngine = true)
         slider("drawer-folders-ui_blur_radius", "drawer_folders_glass_blur", 0, OpticalSettings.maximum("drawer_folders_glass_blur"), " dp")
@@ -761,13 +821,15 @@ internal object ModuleSettingBindings {
         slider("drawer-folders-ui_glass_dispersion", "drawer_folders_glass_dispersion", 0, 100, "%")
         slider("drawer-folders-ui_liquid_distortion", "drawer_folders_glass_distortion", 0, OpticalSettings.maximum("drawer_folders_glass_distortion"), "%")
         slider("drawer-folders-ui_liquid_width", "drawer_folders_glass_width", 0, 100, "%")
-        slider("drawer-folders-ui_glass_corner", GlassEngineSettings.key(GlassEngineSettings.DRAWER_FOLDERS, GlassEngineSettings.Parameter.LENS_HEIGHT), 0, 200, "%")
-        slider("drawer-folders-ui_glass_rim", GlassEngineSettings.key(GlassEngineSettings.DRAWER_FOLDERS, GlassEngineSettings.Parameter.EDGE_LIGHT), 0, 100, "%")
+        slider("drawer-folders-optics-glass_corner", GlassEngineSettings.key(GlassEngineSettings.DRAWER_FOLDERS, GlassEngineSettings.Parameter.LENS_HEIGHT), 0, 200, "%")
+        slider("drawer-folders-ui_glass_corner", "drawer_folders_glass_corner", -1, 50, "%", negativeLabelRu = "Системное", negativeLabelEn = "System")
         slider("drawer-folders-ui_brightness", GlassEngineSettings.key(GlassEngineSettings.DRAWER_FOLDERS, GlassEngineSettings.Parameter.BACKDROP_BRIGHTNESS), 0, 200, "%")
-        bool("drawer-folders-ui_coloring_wallpaper", IconPalette.FOLLOW_WALLPAPER)
-        slider("drawer-folders-ui_saturation", GlassEngineSettings.key(GlassEngineSettings.DRAWER_FOLDERS, GlassEngineSettings.Parameter.POWER), 0, 250, "%")
-        slider("drawer-folders-ui_hue", GlassEngineSettings.key(GlassEngineSettings.DRAWER_FOLDERS, GlassEngineSettings.Parameter.EDGE_WIDTH), 0, 100, "%")
+        bool("drawer-folders-ui_coloring_wallpaper", "drawer_folders_glass_wallpaper")
+        slider("drawer-folders-optics-saturation", GlassEngineSettings.key(GlassEngineSettings.DRAWER_FOLDERS, GlassEngineSettings.Parameter.POWER), 0, 250, "%")
+        slider("drawer-folders-ui_saturation", "drawer_folders_glass_saturation", 0, 100, "%")
+        slider("drawer-folders-ui_hue", "drawer_folders_glass_hue", 0, 360, "°")
 
+        SurfaceControls.bind(m)
         return m
     }
 }
@@ -955,8 +1017,17 @@ internal class Settings(
         revision++
     }
 
+    private fun bindingFor(row: Setting): PrefBinding? {
+        val panel = when {
+            row.id.startsWith("shade-component-") -> ShadeGlassSettings.Panel.CONTROL
+            row.id.startsWith("notifications-component-") -> ShadeGlassSettings.Panel.NOTIFICATIONS
+            else -> return ModuleSettingBindings.get(row.id)
+        }
+        return SurfaceControls.component(selectedShadeComponent(panel), row.id.substringAfter("-component-"))
+    }
+
     fun formatSlider(row: Setting, uiValue: Float): String {
-        return when (val binding = ModuleSettingBindings.get(row.id)) {
+        return when (val binding = bindingFor(row)) {
             is PrefBinding.SliderInt -> binding.format(uiValue, isEn)
             is PrefBinding.ThemeColorSlider -> binding.format(uiValue)
             else -> row.valueLabel?.takeIf { uiValue == row.value } ?: "${uiValue.toInt()}%"
@@ -969,7 +1040,7 @@ internal class Settings(
             "shade-shade_glass_component" -> return (shadeComponentIndex as? T) ?: default
             "notifications-shade_glass_component" -> return (notificationComponentIndex as? T) ?: default
         }
-        val binding = overrideBinding ?: ModuleSettingBindings.get(row.id)
+        val binding = overrideBinding ?: bindingFor(row)
         if (binding == null) {
             return (values[row.id] as? T) ?: default
         }
@@ -991,7 +1062,14 @@ internal class Settings(
             }
             is PrefBinding.ChoiceInt -> {
                 observeKey(binding.prefKey)
-                binding.mapIn(readInt(binding.prefKey, (default as? Int) ?: 0))
+                val panel = when (row.id) {
+                    "shade-3-1" -> SoftGlassSettings.Surface.CONTROL
+                    "notifications-3-1" -> SoftGlassSettings.Surface.SHADE
+                    else -> null
+                }
+                if (panel != null) observeKey(panel.releaseGlass)
+                if (panel != null && readBool(panel.releaseGlass, false)) 3
+                else binding.mapIn(readInt(binding.prefKey, (default as? Int) ?: 0))
             }
             is PrefBinding.MaterialChoice -> {
                 observeKey(GlassEngineSettings.softKey(binding.engineKey))
@@ -1053,13 +1131,14 @@ internal class Settings(
                 return
             }
         }
-        val binding = overrideBinding ?: ModuleSettingBindings.get(row.id)
+        val binding = overrideBinding ?: bindingFor(row)
         if (binding == null) {
             values[row.id] = value
             return
         }
 
         val needsFolderAutoOwn = (row.id.startsWith("folders-colors-") || row.id.startsWith("folders-style-")) &&
+            !binding.prefKey.startsWith(GlassEngineSettings.LARGE_FOLDERS) &&
             !readBool(FolderSettingsKeys.OWN, false)
         val needsManualCopy = binding.prefKey.let { k ->
             (DesktopAppearance.affectsManualSettings(k) || binding.let {
@@ -1185,6 +1264,16 @@ internal class Settings(
             is PrefBinding.ChoiceInt -> {
                 val idx = value as? Int ?: return
                 val v = binding.mapOut(idx)
+                val panel = when (row.id) {
+                    "shade-3-1" -> SoftGlassSettings.Surface.CONTROL
+                    "notifications-3-1" -> SoftGlassSettings.Surface.SHADE
+                    else -> null
+                }
+                if (panel != null && idx != 3) {
+                    editor.putBoolean(panel.releaseGlass, false)
+                    cachedBundle.putBoolean(panel.releaseGlass, false)
+                    touchedKeys.add(panel.releaseGlass)
+                }
                 editor.putInt(binding.prefKey, v)
                 cachedBundle.putInt(binding.prefKey, v)
             }
@@ -1274,7 +1363,9 @@ internal class Settings(
         val soft = readBool(GlassEngineSettings.softKey(binding.engineKey), false)
         val kyant = readBool(binding.engineKey, false)
         val style = binding.styleKey?.let { readInt(it, binding.liquidValue) } ?: binding.liquidValue
-        return if (binding.hasNewEngine) {
+        val indicator = binding.engineKey == GlassEngineSettings.INDICATOR
+        if (indicator && style == 0) return 0
+        return (if (indicator) 1 else 0) + if (binding.hasNewEngine) {
             when {
                 binding.styleKey != null && style == binding.frostedValue -> 0
                 soft -> 3
@@ -1297,12 +1388,18 @@ internal class Settings(
         touchedKeys: MutableList<String>,
     ) {
         val targets = listOf(binding.styleKey to binding.engineKey) + binding.extraTargets
-        val isFrosted = idx == 0
-        val isNewEngine = binding.hasNewEngine && idx == 2
-        val isSoft = if (binding.hasNewEngine) idx == 3 else idx == 2
+        val indicator = binding.engineKey == GlassEngineSettings.INDICATOR
+        val index = if (indicator) idx - 1 else idx
+        val isFrosted = index == 0
+        val isNewEngine = binding.hasNewEngine && index == 2
+        val isSoft = if (binding.hasNewEngine) index == 3 else index == 2
         targets.forEach { (styleKey, engineKey) ->
             if (styleKey != null) {
-                val styleVal = if (isFrosted) binding.frostedValue else binding.liquidValue
+                val styleVal = when {
+                    indicator && index < 0 -> 0
+                    isFrosted -> binding.frostedValue
+                    else -> binding.liquidValue
+                }
                 editor.putInt(styleKey, styleVal)
                 cachedBundle.putInt(styleKey, styleVal)
                 touchedKeys.add(styleKey)

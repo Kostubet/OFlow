@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,12 +38,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
 import com.cosmod.launcherglass.R
-import com.cosmod.launcherglass.camera.CameraZoomSettings
+import com.cosmod.launcherglass.camera.ZoomTuning
 import com.cosmod.launcherglass.ui.CameraZoomCurveView
 import com.cosmod.launcherglass.ui.DesktopAppearance
+import com.cosmod.launcherglass.ui.ConfigPreviewSurface
+import com.cosmod.launcherglass.ui.applyConfigPreviewMaterial
+import com.cosmod.launcherglass.ui.ShadeGlassPreview
+import com.cosmod.launcherglass.ui.ShadeGlassSettings
+import com.cosmod.launcherglass.ui.SoftGlassSettings
 import com.cosmod.launcherglass.ui.FeatureSections
 import com.cosmod.launcherglass.ui.FolderSettingsKeys
 import com.cosmod.launcherglass.ui.GlassDispersionSettings
@@ -53,9 +57,6 @@ import com.cosmod.launcherglass.ui.LockscreenSettings
 import com.cosmod.launcherglass.ui.NativePreviewScenes
 import com.cosmod.launcherglass.ui.SettingsDefaults
 import com.cosmod.launcherglass.ui.SettingsProvider
-import com.cosmod.launcherglass.ui.ShadeGlassPreview
-import com.cosmod.launcherglass.ui.ShadeGlassSettings
-import com.cosmod.launcherglass.ui.SoftGlassSettings
 import com.cosmod.launcherglass.ui.SurfaceTintSettings
 import com.cosmod.launcherglass.ui.WidgetSettings
 import com.cosmod.launcherglass.util.DockToneMatrix
@@ -130,7 +131,7 @@ private fun LiveShadePreviewCard(
     }
     @Suppress("UNUSED_EXPRESSION")
     rev
-    val currentBundle = settings.snapshotBundle()
+    val currentBundle = remember(settings, rev) { settings.snapshotBundle() }
     val bundleRef = remember { arrayOf(currentBundle) }
     val previewHolder = remember { arrayOfNulls<ShadeGlassPreview>(1) }
     DisposableEffect(Unit) {
@@ -261,11 +262,7 @@ private fun CameraZoomCurveCard(
                     update = { view ->
                         @Suppress("UNUSED_EXPRESSION")
                         rev
-                        val b = settings.snapshotBundle()
-                        val tuning = CameraZoomSettings.tuning { key ->
-                            if (b.containsKey(key)) b.getInt(key) else SettingsDefaults.integer(key)
-                        }
-                        view.preview(targetRatio, tuning)
+                        view.preview(targetRatio, ZoomTuning())
                     },
                 )
                 Spacer(Modifier.height(4.dp))
@@ -300,7 +297,6 @@ private fun LiveGlassPreviewCard(
     refreshed: Boolean,
 ) {
     val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val dark = COUITheme.colorScheme.isDark
     val rev = settings.revision
@@ -308,7 +304,7 @@ private fun LiveGlassPreviewCard(
     val isEn = settings.isEn
 
     var refreshToken by remember(kind) { mutableIntStateOf(0) }
-    var lockSurfaceIdx by remember(kind) { mutableIntStateOf(0) }
+    var lockSurfaceIdx by rememberSaveable(kind) { mutableIntStateOf(LockscreenSettings.Surface.NOTIFICATIONS.ordinal) }
     var widgetKindIdx by remember(kind) {
         val legacy = WidgetPreviewKind.fromLegacy(prefs.getInt("ui_preview_widget_kind", 0)).ordinal
         mutableIntStateOf(prefs.getInt("ui_preview_widget_kind_v2", legacy).coerceIn(WidgetPreviewKind.entries.indices))
@@ -318,7 +314,14 @@ private fun LiveGlassPreviewCard(
 
     @Suppress("UNUSED_EXPRESSION")
     rev
-    val bundle = settings.snapshotBundle()
+    val bundle = remember(settings, rev) { settings.snapshotBundle() }
+    var bannerStyle by remember { mutableIntStateOf(prefs.getInt("ui_preview_banner_style", 0).coerceIn(0, 2)) }
+    val lockSamples = if (kind == FunctionPreviewKind.Lock) remember(context, dark, lockSurfaceIdx) {
+        NativePreviewScenes.lockSamples(context, LockscreenSettings.Surface.entries[lockSurfaceIdx], dark)
+    } else emptyList()
+    val bannerScene = if (kind == FunctionPreviewKind.Banner) remember(context, dark, bannerStyle) {
+        NativePreviewScenes.notification(context, bannerStyle, dark)
+    } else null
 
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
@@ -329,7 +332,7 @@ private fun LiveGlassPreviewCard(
         }
     }
 
-    LaunchedEffect(kind, dark, widgetKindIdx, photoRevision, refreshToken, lifecycleOwner) {
+    LaunchedEffect(kind, dark, widgetKindIdx, photoRevision, refreshToken) {
         assets = assets.copy(loading = true)
         val ioResult = withContext(Dispatchers.IO) {
             val appCtx = context.applicationContext
@@ -359,6 +362,8 @@ private fun LiveGlassPreviewCard(
             } else emptyMap()
 
             val ioScene: NativePreviewScenes.Scene? = when (kind) {
+                FunctionPreviewKind.Volume -> runCatching { NativePreviewScenes.volume(appCtx, dark) }.getOrNull()
+                FunctionPreviewKind.Live -> runCatching { NativePreviewScenes.liveAlert(appCtx, dark) }.getOrNull()
                 FunctionPreviewKind.Dock -> runCatching {
                     NativeWidgetPreviews.material(appCtx, SurfacePreviewKind.DOCK)
                         ?: NativePreviewScenes.dock(
@@ -400,22 +405,10 @@ private fun LiveGlassPreviewCard(
 
         assets = ioResult.copy(scene = finalScene)
 
-        if (withContext(Dispatchers.IO) { PreviewWallpaper.isLive(context.applicationContext) }) {
-            lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                while (true) {
-                    delay(1500L)
-                    val frame = withContext(Dispatchers.IO) {
-                        runCatching { PreviewWallpaper.readLive(context.applicationContext) }.getOrNull()
-                    }
-                    if (frame != null) {
-                        assets = assets.copy(wallpaper = frame)
-                    }
-                }
-            }
-        }
     }
 
     val previewHeight = when (kind) {
+        FunctionPreviewKind.Volume -> 225.dp
         FunctionPreviewKind.Widgets -> 166.dp
         FunctionPreviewKind.Folder -> 128.dp
         else -> 108.dp
@@ -448,7 +441,7 @@ private fun LiveGlassPreviewCard(
         FunctionPreviewKind.Widgets,
         FunctionPreviewKind.Dock,
     )
-    val hasControls = showRefresh ||
+    val hasControls = showRefresh || kind == FunctionPreviewKind.Banner ||
         kind == FunctionPreviewKind.Widgets ||
         kind == FunctionPreviewKind.Lock
 
@@ -484,8 +477,18 @@ private fun LiveGlassPreviewCard(
                             val loose = if (kind == FunctionPreviewKind.Glass) assets.icons else emptyList()
                             view.setScene(assets.wallpaper, loose)
                             view.setFolderScenes(assets.folders)
-                            view.setContentScene(assets.scene, kind == FunctionPreviewKind.Widgets)
-                            applyLiveGlassMaterial(
+                            view.setLockSamples(lockSamples)
+                            view.setContentScene(bannerScene ?: assets.scene, kind == FunctionPreviewKind.Widgets)
+                            val surface = when (kind) {
+                                FunctionPreviewKind.Banner -> ConfigPreviewSurface.BANNERS
+                                FunctionPreviewKind.Live -> ConfigPreviewSurface.LIVE
+                                FunctionPreviewKind.Volume -> ConfigPreviewSurface.VOLUME
+                                else -> null
+                            }
+                            if (surface != null) {
+                                applyConfigPreviewMaterial(context, view, surface, Bundle(bundle), dark, dark,
+                                    preloadedTone = assets.wallpaperTone)
+                            } else applyLiveGlassMaterial(
                                 context = context,
                                 preview = view,
                                 kind = kind,
@@ -531,6 +534,21 @@ private fun LiveGlassPreviewCard(
                 if (hasControls) {
                     Spacer(Modifier.height(6.dp))
                     CardListGroup {
+                        if (kind == FunctionPreviewKind.Banner) {
+                            item(key = "banner-kind") {
+                                OverlayDropdownPreference(
+                                    title = stringResource(R.string.ui_preview_style),
+                                    items = listOf(stringResource(R.string.ui_preview_sms),
+                                        stringResource(R.string.ui_preview_mail), stringResource(R.string.ui_preview_music)),
+                                    selectedIndex = bannerStyle,
+                                    renderInRootScaffold = false,
+                                    onSelectedIndexChange = {
+                                        bannerStyle = it
+                                        prefs.edit().putInt("ui_preview_banner_style", it).apply()
+                                    },
+                                )
+                            }
+                        }
                         if (kind == FunctionPreviewKind.Widgets) {
                             item(key = "widget-kind") {
                                 OverlayDropdownPreference(
@@ -735,7 +753,10 @@ private fun applyLiveGlassMaterial(
         FunctionPreviewKind.Lock -> {
             val sectionOn = masterEnabled && working.getBoolean(FeatureSections.key("LOCKSCREEN"), true)
             val profile = LockscreenSettings.read(working, lockSurface)
-            val round = if (profile.corner < 0) 30 else profile.corner
+            val round = when (lockSurface) {
+                LockscreenSettings.Surface.PIN, LockscreenSettings.Surface.SHORTCUTS, LockscreenSettings.Surface.CAPSULE -> 50
+                else -> if (profile.corner < 0) 30 else profile.corner
+            }
             val wide = lockSurface in setOf(LockscreenSettings.Surface.NOTIFICATIONS, LockscreenSettings.Surface.CAPSULE)
             previewOptics = GlassEngineSettings.optics(working, lockSurface.key("new_engine"))
             val baseMat = GlassPreview.Material(
@@ -748,7 +769,7 @@ private fun applyLiveGlassMaterial(
                 dispersion = profile.dispersion,
                 corner = round,
                 banner = wide,
-                tiles = if (lockSurface == LockscreenSettings.Surface.PIN) 3 else 1,
+                tiles = 1,
                 saturation = profile.saturation,
                 brightness = profile.backdropBrightness / 2,
             )

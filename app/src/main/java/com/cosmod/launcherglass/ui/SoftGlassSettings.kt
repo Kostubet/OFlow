@@ -88,7 +88,13 @@ internal object SoftGlassSettings {
     data class Profile(val values: List<Int>, val white: Boolean, val tilt: Boolean,
         val material: Material = Material.SOFT_LIGHT, val optics: GlassEngineSettings.Optics? = null,
         val dispersion: Int = 0, val tileBlurRadius: Int = ShadeGlassSettings.INHERIT_TILE_BLUR,
-        val brightness: Int = DEFAULT_BRIGHTNESS, val releaseGlass: Boolean = false) {
+        val brightness: Int = DEFAULT_BRIGHTNESS, val releaseGlass: Boolean = false,
+        val components: Map<ShadeGlassSettings.Component, Profile?> = emptyMap(),
+        val componentOpacity: Int? = null,
+    ) {
+        fun forComponent(component: ShadeGlassSettings.Component?): Profile? =
+            if (component != null && components.containsKey(component)) components[component] else this
+
         fun value(parameter: Parameter) = values[parameter.ordinal]
         operator fun get(parameter: Parameter) = value(parameter) / 100f
 
@@ -129,7 +135,27 @@ internal object SoftGlassSettings {
         val brightness = if (panel != null) {
             read(surface.brightness, DEFAULT_BRIGHTNESS).coerceIn(brightnessRange)
         } else DEFAULT_BRIGHTNESS
-        return Profile(values, flag(surface.white), flag(surface.tilt), material, optics, dispersion, tileBlur,
+        val base = Profile(values, flag(surface.white), flag(surface.tilt), material, optics, dispersion, tileBlur,
             brightness, releaseGlass = panel != null && flag(surface.releaseGlass))
+        if (panel == null || optics == null) return base
+        // Build once per preference update. A null entry explicitly requests stock rendering.
+        val overrides = mutableMapOf<ShadeGlassSettings.Component, Profile?>()
+        for (component in panel.components) {
+            when (read(component.mode, 0)) {
+                2 -> overrides[component] = null
+                1 -> {
+                    val tile = component == ShadeGlassSettings.Component.ROUND ||
+                        component == ShadeGlassSettings.Component.LARGE || component == ShadeGlassSettings.Component.OTHER_TILE
+                    val radius = read(component.radius, -1).takeIf { it in 0..60 }
+                        ?: if (tile && tileBlur >= 0) tileBlur else optics.radius
+                    val blurOpacity = read(component.blurOpacity, -1).takeIf { it in 0..100 } ?: optics.blur.opacity
+                    overrides[component] = base.copy(
+                        optics = optics.copy(radius = radius, blur = optics.blur.copy(opacity = blurOpacity)),
+                        componentOpacity = read(component.opacity, -1).takeIf { it in 0..100 },
+                    )
+                }
+            }
+        }
+        return if (overrides.isEmpty()) base else base.copy(components = overrides)
     }
 }

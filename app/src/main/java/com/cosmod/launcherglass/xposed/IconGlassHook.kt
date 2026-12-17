@@ -868,7 +868,7 @@ object IconGlassHook {
             if(PrefsHelper.iconStroke && PrefsHelper.strokeOpacity>0){
                 target.drawBitmap(GlassGeometry.rim(plateMask),null,local,renderRimPaint.get()!!)
             }
-            if (baseMask === parts.plateMaskBitmap) {
+            if (baseMask === parts.plateMaskBitmap && PrefsHelper.logoSize <= 100) {
                 drawIconGlyph(target, local, parts)
             } else {
                 val localF=renderRectF.get()!!.apply {set(local)}
@@ -885,7 +885,7 @@ object IconGlassHook {
     private fun drawIconGlyph(canvas: Canvas, bounds: Rect, parts: ProcessedIcon) {
         val paint = glyphPaint.get()!!.apply { colorFilter = parts.glyphTint }
         val glyph = WallpaperHelper.forCanvas(parts.glyphBitmap, canvas)
-        if (parts.artwork) canvas.drawBitmap(glyph, null, bounds, paint)
+        if (parts.artwork) GlyphMaterialRenderer.scaled(canvas, bounds) { canvas.drawBitmap(glyph, null, bounds, paint) }
         else GlyphMaterialRenderer.draw(canvas, bounds, glyph, paint)
     }
 
@@ -1271,7 +1271,7 @@ object IconGlassHook {
                 override fun beforeHookedMethod(param:MethodHookParam){
                     if(!PrefsHelper.enabled || !PrefsHelper.iconsFeatureEnabled)return
                     val owner=NativeIconAccess.field(param.thisObject,"mIcon") as? View ?: return
-                    if(NativeIconAccess.field(owner,"mIsScrolling")==true || FolderMaterialHook.isAnimatingPreview(owner))
+                    if(NativeIconAccess.field(owner,"mIsScrolling")==true)
                         param.result=false
                 }
             })

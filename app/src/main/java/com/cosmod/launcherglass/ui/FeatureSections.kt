@@ -29,7 +29,9 @@ internal object FeatureSections {
             disable(LockscreenSettings.CLEAR_BOUNCER_BLUR,LockscreenSettings.UNLOCK_ENABLED,LockscreenSettings.AOD_BLUR_ENABLED)
         }
         if(off("LIGHT")){
-            disable(WallpaperGlowSettings.ENABLED,"edge_light_enabled")
+            disable("edge_light_enabled")
+        }
+        if(!bundle.getBoolean("edge_light_enabled", true)){
             // Black outlines are set per surface, including from the lock screen.
             for(surface in 0 until EdgeSettings.count)disable(EdgeSettings.key(surface,"enabled"))
         }

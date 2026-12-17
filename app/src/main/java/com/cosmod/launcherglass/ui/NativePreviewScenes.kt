@@ -181,6 +181,40 @@ internal object NativePreviewScenes {
             Canvas(this).drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
         }
 
+    /** Local examples, no access to the user's notifications or lock screen. */
+    fun lockSamples(context: Context, surface: LockscreenSettings.Surface, dark: Boolean): List<Scene> {
+        fun label(value: String, width: Int, height: Int, size: Float): Scene {
+            val text = TextView(context).apply {
+                this.text = value
+                gravity = android.view.Gravity.CENTER
+                includeFontPadding = false
+                setTextColor(if (dark) Color.WHITE else Color.BLACK)
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size)
+            }
+            return render(text, width, height, false)
+        }
+        return when (surface) {
+            LockscreenSettings.Surface.PIN -> (1..3).map { label(it.toString(), 144, 144, 66f) }
+            LockscreenSettings.Surface.CLOCK -> listOf(label(
+                android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date()), 550, 196, 128f))
+            LockscreenSettings.Surface.NOTIFICATIONS -> listOfNotNull(notification(context, 0, dark))
+            LockscreenSettings.Surface.CAPSULE -> listOf(label("3", 212, 96, 46f))
+            LockscreenSettings.Surface.WIDGETS -> {
+                val battery = widgetSample(context, WidgetPreviewKind.BATTERY)
+                listOf(Scene(battery.text ?: battery.content))
+            }
+            LockscreenSettings.Surface.SHORTCUTS -> listOf(android.R.drawable.ic_menu_call,
+                android.R.drawable.ic_menu_camera).map { id ->
+                val icon = ImageView(context).apply {
+                    setImageResource(id)
+                    setColorFilter(if (dark) Color.WHITE else Color.BLACK)
+                    setPadding(36, 36, 36, 36)
+                }
+                render(icon, 144, 144, false)
+            }
+        }
+    }
+
     fun volume(context:Context,dark:Boolean,overridePercent:Int=-1):Scene{
         val w=64
         val h=240

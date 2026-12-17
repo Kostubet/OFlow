@@ -45,7 +45,7 @@ class OFlowSession(
     isModuleActive: () -> Boolean,
     onLanguageChanged: (String) -> Unit,
     onRequestImportConfig: () -> Unit,
-    onRequestExportConfig: (title: String, description: String) -> Unit,
+    onRequestExportConfig: (title: String, payload: String) -> Unit,
     onRequestTestBannerNotification: () -> Unit = {},
 ) {
     internal val catalog = Catalog(activity)
@@ -154,8 +154,8 @@ class OFlowSession(
         actions.importConfigFromUri(uri)
     }
 
-    fun exportConfig(uri: Uri, title: String, description: String) {
-        actions.exportConfigToUri(uri, title, description)
+    fun exportConfig(uri: Uri, payload: String) {
+        actions.exportConfigToUri(uri, payload)
     }
 }
 

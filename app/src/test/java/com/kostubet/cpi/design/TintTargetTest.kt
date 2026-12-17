@@ -9,6 +9,15 @@ import org.junit.Test
 
 class TintTargetTest {
     @Test
+    fun shadowColorIsIndependentOfLogoTint() {
+        val shadow = target("icons-colors-shadow-color")
+        assertEquals("glyph_shadow_hue", shadow.hue.prefKey)
+        assertEquals("glyph_shadow_saturation", shadow.saturation.prefKey)
+        assertEquals("glyph_shadow_brightness", shadow.brightness.prefKey)
+        assertNull(shadow.wallpaper)
+    }
+
+    @Test
     fun widgetBackgroundAndContentUseIndependentColorChannels() {
         val plate = target("widgets-colors-plate_hue")
         val content = target("widgets-colors-ui_hue")

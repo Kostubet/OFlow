@@ -47,14 +47,38 @@ class ModuleBindingsCoverageTest {
         val en = JSONArray(assetFile("preview_en.json").readText())
         val ruIds = collectInteractiveIds(ru)
         val enIds = collectInteractiveIds(en)
-        assertEquals("RU and EN catalog control sets must stay identical", ruIds.keys, enIds.keys)
+        assertEquals("RU and EN catalog controls must stay identical", ruIds, enIds)
 
         val bound = ModuleSettingBindings.allRowIds() + localUiControlIds
+        assertEquals("Bindings without a catalog row", emptySet<String>(), ModuleSettingBindings.allRowIds() - ruIds.keys)
         val missing = ruIds.filterKeys { it !in bound }
         assertTrue(
             "Unbound setting controls: ${missing.entries.joinToString { "${it.key} (${it.value})" }}",
             missing.isEmpty(),
         )
+    }
+
+    @Test
+    fun restoredControlsAreReachableAndKeepTheirTypes() {
+        val pages = JSONArray(assetFile("preview.json").readText())
+        val rows = collectInteractiveIds(pages)
+        val features = (0 until pages.length()).map(pages::getJSONObject).first { it.getString("id") == "features" }
+        val sections = features.getJSONArray("sections")
+        val routes = (0 until sections.length()).flatMap { section ->
+            val items = sections.getJSONObject(section).getJSONArray("items")
+            (0 until items.length()).map { items.getJSONObject(it).optString("to") }
+        }
+        assertTrue(routes.containsAll(listOf("icons", "light")))
+        assertTrue(routes.none { it == "status-bar" || it == "wallpaper-glow" })
+        val required = listOf("light-edge_strength_value", "light-edge_dark_opacity", "icons-colors-shadow-blur")
+        for (id in required) {
+            assertTrue(id, rows[id]?.endsWith(":sliderRow") == true)
+            assertTrue(id, ModuleSettingBindings.get(id) is PrefBinding.SliderInt)
+        }
+        assertTrue(ModuleSettingBindings.get("light-edge_strength") is PrefBinding.Bool)
+        val width = ModuleSettingBindings.get("light-edge_dark_width_qdp") as PrefBinding.SliderInt
+        assertEquals("0.25 dp", width.format(0f))
+        assertEquals("8.0 dp", width.format(100f))
     }
 
     @Test
@@ -131,20 +155,27 @@ class ModuleBindingsCoverageTest {
         assertEquals(FeatureSections.key("LOCKSCREEN"), ModuleSettingBindings.get("lock-3-0")?.prefKey)
         assertEquals(FeatureSections.key("VOLUME"), ModuleSettingBindings.get("volume-3-0")?.prefKey)
         assertEquals("volume_glass_enabled", ModuleSettingBindings.get("volume-ui_volume_glass")?.prefKey)
-        val volumeRim = ModuleSettingBindings.get("volume-style-ui_glass_rim") as PrefBinding.SliderInt
-        assertEquals("volume_glass_rim", volumeRim.prefKey)
-        assertEquals(0, volumeRim.toPref(0f))
-        assertEquals(100, volumeRim.toPref(50f))
-        assertEquals(200, volumeRim.toPref(100f))
+        assertNull(ModuleSettingBindings.get("volume-style-ui_glass_rim"))
         assertNull(ModuleSettingBindings.get("volume-3-1"))
-        assertEquals(
-            ShadeGlassSettings.CONTROL_OUTLINE_WIDTH_STEPS,
-            ModuleSettingBindings.get("shade-shade_glass_outline_width")?.prefKey,
-        )
+        assertNull(ModuleSettingBindings.get("shade-shade_glass_outline_width"))
         assertNull(ModuleSettingBindings.get("notifications-shade_glass_outline_width"))
+        val logo = ModuleSettingBindings.get("icons-logo-size") as PrefBinding.SliderInt
+        assertEquals("icon_logo_size", logo.prefKey)
+        assertEquals(50, logo.toPref(0f))
+        assertEquals(100, logo.toPref(50f))
+        assertEquals(150, logo.toPref(100f))
         assertEquals(FlexibleGridSettings.PLAYER_SEEK, ModuleSettingBindings.get("flex-grid-flexible_grid_player_seek")?.prefKey)
         assertEquals(true, SettingsDefaults.portable()[FlexibleGridSettings.PLAYER_SEEK])
         assertEquals(SettingsProvider.KEY_DRAWER_BLUR_ENABLED, ModuleSettingBindings.get("icons-ui_drawer_blur")?.prefKey)
+        assertEquals("folder_centered_presentation", ModuleSettingBindings.get("folders-ui_folder_centered")?.prefKey)
+        val blur = ModuleSettingBindings.get("folders-workspace-blur") as PrefBinding.SliderInt
+        assertEquals("folder_workspace_blur", blur.prefKey)
+        assertEquals(100, SettingsDefaults.integer(blur.prefKey))
+        assertEquals(0, blur.toPref(0f))
+        assertEquals(50, blur.toPref(50f))
+        assertEquals(100, blur.toPref(100f))
+        assertEquals("open_folder_material", ModuleSettingBindings.get("folders-ui_open_folder_material")?.prefKey)
+        assertEquals("open_folder_glass_style", ModuleSettingBindings.get("folders-open-style")?.prefKey)
         assertEquals("large_folder_glass_own", ModuleSettingBindings.get("folders-ui_large_folder_glass")?.prefKey)
         assertEquals(SettingsProvider.KEY_GLYPH_STROKE, ModuleSettingBindings.get("light-ui_logo_outline")?.prefKey)
         assertEquals("banner_glass_enabled", ModuleSettingBindings.get("banners-3-0")?.prefKey)
@@ -174,9 +205,6 @@ class ModuleBindingsCoverageTest {
         assertEquals(2, globalStyle.mapIn(3))
         assertEquals(3, globalStyle.mapIn(2))
 
-        val cameraMode = ModuleSettingBindings.get("camera-camera_zoom_mode") as PrefBinding.ChoiceInt
-        assertEquals(0, cameraMode.mapOut(0))
-        assertEquals(4, cameraMode.mapOut(1))
         assertEquals(
             com.cosmod.launcherglass.camera.CameraZoomSettings.PHOTO_ANIM,
             ModuleSettingBindings.get("camera-photo-anim")?.prefKey,
@@ -213,7 +241,8 @@ class ModuleBindingsCoverageTest {
                     val item = items.getJSONObject(r)
                     val kind = item.getString("kind")
                     if (kind in setOf("switchRow", "sliderRow", "dropdownRow")) {
-                        put(item.getString("id"), "$pageId:$kind")
+                        val id = item.getString("id")
+                        assertNull("Duplicate setting ID $id", put(id, "$pageId:$kind"))
                     }
                 }
             }

@@ -138,6 +138,7 @@ internal object SoftGlassNative {
     private class Session(private val context: Context, private val sidebar: Boolean) {
         @Volatile var profiles: Map<Surface, Profile> = emptyMap()
             private set
+        private val componentResolver = ShadeComponentResolver()
         private var controlTileProfile: Profile? = null
         var followControlForVolume = true
             private set
@@ -215,11 +216,13 @@ internal object SoftGlassNative {
             val density: Float, val width: Int, val height: Int, val x: Float, val y: Float, val role: Float,
             val nativeTile: Boolean = false)
         private var reportedTileBlur: Int? = null
+        private val appliedByRole = arrayOfNulls<Applied>(16)
 
         fun update(values: Map<Surface, Profile>, followVolume: Boolean = followControlForVolume) {
             val previous = profiles
             val volumeChanged = followControlForVolume != followVolume
             if (previous == values && !volumeChanged) return
+            appliedByRole.fill(null)
             profiles = values
             controlTileProfile = values[Surface.CONTROL]?.forControlTile()
             followControlForVolume = followVolume
@@ -311,7 +314,11 @@ internal object SoftGlassNative {
                 else -> null
             }
             surface ?: return null
-            val profile = (if (surface == Surface.CONTROL && tile) controlTileProfile else current[surface]) ?: return null
+            val base = (if (surface == Surface.CONTROL && tile) controlTileProfile else current[surface]) ?: return null
+            val profile = if (base.components.isEmpty()) base else {
+                val component = componentResolver.resolve(view ?: target?.view?.get(), surface == Surface.SHADE, tile)
+                base.forComponent(component) ?: return null
+            }
             val resources = view?.resources ?: context.resources
             val metrics = resources.displayMetrics
             val dark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
@@ -319,10 +326,17 @@ internal object SoftGlassNative {
                 else role?.role ?: surface.shaderRole
             val moves = tracksTilt(profile, profile.usesReleaseGlass(shaderRole))
             if (moves) tilt.request()
+            val x = if (moves) tiltX else 0f
+            val y = if (moves) tiltY else 0f
+            val nativeTile = surface == Surface.CONTROL && tile
+            val slot = shaderRole.toInt().coerceIn(appliedByRole.indices)
+            val last = appliedByRole[slot]
+            if (last != null && last.profile === profile && last.surface == surface && last.role == shaderRole &&
+                last.nativeTile == nativeTile && last.dark == dark && last.x == x && last.y == y &&
+                last.density == metrics.density && last.width == metrics.widthPixels && last.height == metrics.heightPixels
+            ) return last
             return Applied(surface, profile, dark, metrics.density, metrics.widthPixels, metrics.heightPixels,
-                if (moves) tiltX else 0f, if (moves) tiltY else 0f,
-                shaderRole,
-                nativeTile = surface == Surface.CONTROL && tile)
+                x, y, shaderRole, nativeTile).also { appliedByRole[slot] = it }
         }
 
         private fun owner(view: View): Surface? {

@@ -20,6 +20,7 @@ object IconMaterialRenderer {
         val width: Int, val height: Int,
         val color: Int, val opacity: Int, val hideGlyph: Boolean, val blurred: Boolean,
         val gradient: Int, val stroke: Int, val glyphStroke: Int, val glyphStrokeWidth: Int, val glyphStrokeBrightness: Int,
+        val shadow: com.cosmod.launcherglass.util.GlyphShadow?, val logoSize: Int,
         val depthBits:Int,val depthStage:Int,val darkIconFace:Boolean
     )
 
@@ -38,8 +39,6 @@ object IconMaterialRenderer {
         val clock=SampleFrameClock()
         var backgroundNode:RenderNode?=null
         var backgroundEffectKey=-1
-        var glowRevision=-1
-        var glow:WallpaperGlow.Optics?=null
         var shaderSerial=0L
         var backgroundSerial=-1L
     }
@@ -142,7 +141,6 @@ object IconMaterialRenderer {
         var topW=0
         var topH=0
         var finishKey=Int.MIN_VALUE
-        var glowSource:RectF?=null
         var blurKey:List<Any?>?=null
         var effectKey:List<Any?>?=null
         var sceneStamp:Stamp?=null
@@ -284,7 +282,7 @@ object IconMaterialRenderer {
         for(sampler in entries.values)if(!sampler.node.hasDisplayList() || sampler.plateNode?.hasDisplayList()==false)return true
         return false
     }
-    private fun opticalKey()=31*MaterialFinish.key()+WallpaperGlow.revision
+    private fun opticalKey()=MaterialFinish.key()
     private fun sampleFolderPanel(sampler:Sampler,view:View,style:GlassStyle):Boolean {
         if(style.folderBackdrop && android.os.Build.VERSION.SDK_INT>=33){
             try {
@@ -306,6 +304,9 @@ object IconMaterialRenderer {
 
     @androidx.annotation.RequiresApi(33)
     private fun recordFolderSample(sampler:Sampler,view:View,style:GlassStyle):Boolean {
+        val previous = sampler.folderPanel
+        if (previous != null && sampler.node.hasDisplayList() && sampler.appliedStyle == style &&
+            FolderMaterialHook.holdMovingSample(view, previous)) return true
         val crop=RectF(sampler.local)
         val panel=FolderMaterialHook.backdrop(view,crop)
         if(panel!=null && !crop.isEmpty){
@@ -393,8 +394,7 @@ object IconMaterialRenderer {
                     sampler.frostedComposite = it
                 }
             }
-        val lit=if(android.os.Build.VERSION.SDK_INT>=33)WallpaperGlow.wrap(background,wallpaper,source,sampler.node.width,sampler.node.height,style)else background
-        var effect=RenderEffect.createShaderEffect(lit)
+        var effect=RenderEffect.createShaderEffect(background)
         if(filter!=null && refracted==null)effect=RenderEffect.createColorFilterEffect(filter,effect)
         sampler.node.setRenderEffect(if(style.neutral)effect else MaterialFinish.effect(effect))
         sampler.wallpaper=wallpaper
@@ -512,7 +512,8 @@ object IconMaterialRenderer {
             style.rimOpacity ?: if (!hideGlyph && PrefsHelper.iconStroke) PrefsHelper.strokeOpacity else 0,
             if (PrefsHelper.glyphStroke) PrefsHelper.glyphStrokeOpacity else 0,
             if (PrefsHelper.glyphStroke) PrefsHelper.glyphStrokeWidth else 0,
-            if (PrefsHelper.glyphStroke) PrefsHelper.glyphStrokeBrightness else 0,PrefsHelper.colorDepthBits,PrefsHelper.colorDepthStage,darkFace)
+            if (PrefsHelper.glyphStroke) PrefsHelper.glyphStrokeBrightness else 0,
+            PrefsHelper.glyphShadow, PrefsHelper.logoSize, PrefsHelper.colorDepthBits, PrefsHelper.colorDepthStage, darkFace)
         if(!drawer && !PrefsHelper.gpuEffects && canvas.isHardwareAccelerated){
             var frame=cpuFrames.get(key)
             if(frame==null){frame=CpuFrame();cpuFrames.put(key,frame)}
@@ -677,12 +678,12 @@ object IconMaterialRenderer {
                     val nowNs=System.nanoTime()
                     val fps=MiniIconRefresh.fps(PrefsHelper.liveFps,false,false)
                     val hardware=canvas.isHardwareAccelerated
-                    val changed=material.wallpaper!==wallpaper || material.source!=source || material.appliedStyle!=style || material.appliedHardware!=hardware || material.glowRevision!=WallpaperGlow.revision
+                    val changed=material.wallpaper!==wallpaper || material.source!=source || material.appliedStyle!=style || material.appliedHardware!=hardware
                     // Software canvases are often one-shot launcher snapshots:
                     // there may be no later draw on which to repair a stale
                     // crop. Apply the current source immediately. This does
                     // not turn a baked drag bitmap into a live backdrop.
-                    if(changed && (!hardware || material.paint.shader==null || material.appliedStyle!=style || material.appliedHardware!=hardware || material.glowRevision!=WallpaperGlow.revision || com.cosmod.launcherglass.util.LiveBlurEngine.hasRecentMotion || material.clock.remainingNs(nowNs,fps)==0L)){
+                    if(changed && (!hardware || material.paint.shader==null || material.appliedStyle!=style || material.appliedHardware!=hardware || com.cosmod.launcherglass.util.LiveBlurEngine.hasRecentMotion || material.clock.remainingNs(nowNs,fps)==0L)){
                     val refracted=if(style.liquid && !canvas.isHardwareAccelerated &&
                         !com.cosmod.launcherglass.util.PerformancePolicy.economy){
                         CpuLiquidGlass.shader(wallpaper,mask,width,height,source,material.rounding,style)
@@ -709,17 +710,12 @@ object IconMaterialRenderer {
                     material.paint.shader=composite
                     material.paint.colorFilter = style.backdropFilter
                     }
-                    if(hardware && android.os.Build.VERSION.SDK_INT>=33 && WallpaperGlow.active(style)){
-                        val optics=material.glow ?: WallpaperGlow.Optics().also {material.glow=it}
-                        material.paint.shader=WallpaperGlow.wrap(material.paint.shader!!,wallpaper,source,width,height,style,optics)
-                    }
-                    material.glowRevision=WallpaperGlow.revision
                     material.wallpaper=wallpaper;material.source=RectF(source);material.appliedStyle=style
                     material.appliedHardware=hardware
                     material.clock.record(nowNs,fps)
                     material.shaderSerial++
                     }
-                    if((!style.neutral && MaterialFinish.needed()) || (!hardware && WallpaperGlow.active(style))){
+                    if(!style.neutral && MaterialFinish.needed()){
                         if(canvas.isHardwareAccelerated){
                             val node=material.backgroundNode ?: RenderNode("CherryPick.opticalFinish").apply {
                                 setPosition(0,0,width,height);material.backgroundNode=this
@@ -737,9 +733,7 @@ object IconMaterialRenderer {
                         }else{
                             val bitmap=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888)
                             Canvas(bitmap).drawRect(0f,0f,width.toFloat(),height.toFloat(),material.paint)
-                            val lit=WallpaperGlow.applyCpu(bitmap,wallpaper,source,style)
-                            val finished=if(style.neutral)lit else MaterialFinish.applyCpu(lit)
-                            if(lit!==bitmap && lit!==finished)lit.recycle()
+                            val finished=MaterialFinish.applyCpu(bitmap)
                             plate.drawBitmap(finished,0f,0f,outputPaint)
                             if(finished!==bitmap)finished.recycle()
                             bitmap.recycle()
@@ -1046,13 +1040,9 @@ object IconMaterialRenderer {
 
         // Top: plate-sized optical finish, alpha of the element.
         val finishKey=opticalKey()
-        val glowRect=RectF(0f,0f,w.toFloat(),h.toFloat()).apply {toScreen.mapRect(this)}
-        val glowSource=WallpaperFootprint.source(wallpaper,sampler.screenW,sampler.screenH,glowRect)
-        if(lift.finishKey!=finishKey || lift.topW!=w || lift.topH!=h || lift.glowSource!=glowSource){
+        if(lift.finishKey!=finishKey || lift.topW!=w || lift.topH!=h){
             lift.top.setPosition(0,0,w,h)
-            val glow=WallpaperGlow.effect(null,wallpaper,glowSource,w,h,style)
-            lift.top.setRenderEffect(MaterialFinish.effect(glow))
-            lift.glowSource=RectF(glowSource)
+            lift.top.setRenderEffect(MaterialFinish.effect(null))
             lift.finishKey=finishKey
         }
         if(lift.topW!=w || lift.topH!=h || !lift.top.hasDisplayList()){

@@ -1,5 +1,6 @@
 package com.kostubet.cpi.design
 
+import com.cosmod.launcherglass.util.GlyphShadow
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -43,8 +44,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
 import com.cosmod.launcherglass.R
 import com.cosmod.launcherglass.ui.DesktopAppearance
 import com.cosmod.launcherglass.ui.FeatureSections
@@ -84,7 +83,6 @@ import kotlinx.coroutines.withContext
 
 private const val iconStylePage = "icons-style"
 private val iconPages = setOf("icons", "icons-colors", iconStylePage)
-private val mainIconStyleSettings = listOf("icons-style-3-0", "icons-style-3-1", "icons-style-ui_liquid_distortion")
 
 internal class IconPreviewState {
     var mode by mutableIntStateOf(0)
@@ -110,7 +108,6 @@ internal fun prepareIconStyleSections(
     list: LazyListScope,
     groups: List<Group>,
     settings: Settings,
-    catalog: Catalog,
 ): List<Group> {
     if (pageId !in iconPages) {
         val scene = functionPreviewKind(pageId) ?: return groups
@@ -118,34 +115,8 @@ internal fun prepareIconStyleSections(
         return groups
     }
 
-    val styleGroups = if (pageId == iconStylePage) groups else catalog.groups(iconStylePage, settings.layout)
-    val rows = styleGroups.flatMap(Group::rows).associateBy(Setting::id)
     list.item(key = "icons-preview") { IconStylePreview(settings) }
-    if (pageId != iconStylePage) return groups
-
-    val sections = arrangeIconStyleSections(groups, rows, settings.isEn)
-    val remaining = mutableListOf<Group>()
-    sections.forEach { group ->
-        if (group.rows.all { it.kind == "dropdownRow" || it.kind == "sliderRow" }) {
-            list.item(key = group.rows.first().id) { IconStyleControlGroup(group, settings) }
-        } else {
-            remaining.add(group)
-        }
-    }
-    return remaining
-}
-
-internal fun arrangeIconStyleSections(
-    groups: List<Group>,
-    rows: Map<String, Setting>,
-    isEn: Boolean = false,
-): List<Group> {
-    val primary = mainIconStyleSettings.mapNotNull(rows::get)
-    if (primary.isEmpty()) return groups
-    return listOf(Group("", primary)) + groups.mapNotNull { group ->
-        val rest = group.rows.filterNot { it.id in mainIconStyleSettings }
-        if (rest.isEmpty()) null else Group(group.title.ifBlank { if (isEn) "Blur" else "Размытие" }, rest)
-    }
+    return groups
 }
 
 @Composable
@@ -204,49 +175,6 @@ private fun SearchMaterialSegment(
 internal fun iconDetailBarStyle(choices: List<Choice>, normalStyle: CouiTopBarStyle): CouiTopBarStyle =
     if (choices.any { it.to == iconStylePage }) CouiTopBarStyle.Small else normalStyle
 
-@Composable
-private fun IconStyleControlGroup(group: Group, settings: Settings) {
-    val refreshed = settings.layout == PreviewLayout.Refreshed
-    if (group.title.isNotBlank()) PreferenceCategory(title = group.title)
-    CompositionLocalProvider(LocalCOUIMaterialEffectEnabled provides false) {
-        Card(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = pageGutter(refreshed)).padding(bottom = 16.dp),
-            cornerRadius = if (refreshed) 24.dp else 20.dp,
-            insideMargin = PaddingValues(vertical = 3.dp),
-        ) {
-            CardListGroup {
-                group.rows.forEach { row ->
-                    item(key = row.id) {
-                        if (row.kind == "dropdownRow" && row.choices.isNotEmpty()) {
-                            OverlayDropdownPreference(
-                                title = row.title,
-                                summary = row.summary,
-                                items = row.choices.map(Choice::label),
-                                selectedIndex = settings.read(row, row.selected).coerceIn(row.choices.indices),
-                                onSelectedIndexChange = { settings.write(row, it) },
-                                renderInRootScaffold = false,
-                            )
-                        } else if (row.kind == "sliderRow") {
-                            val value = settings.read(row, row.value)
-                            val label = settings.formatSlider(row, value)
-                            StableSliderRow(
-                                value,
-                                { settings.write(row, it) },
-                                row.title,
-                                row.summary,
-                                label,
-                                row.valueLabel,
-                                material = false,
-                                onValueChangeFinished = { settings.flushPendingCommits() },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 private data class DesktopIconPreviewAssets(
     val wallpaper: Bitmap? = null,
     val icons: List<PreviewIcons.Icon> = emptyList(),
@@ -257,7 +185,6 @@ private data class DesktopIconPreviewAssets(
 @Composable
 private fun IconStylePreview(settings: Settings) {
     val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
     val preview = settings.iconPreview
     val refreshed = settings.layout == PreviewLayout.Refreshed
     val dark = COUITheme.colorScheme.isDark
@@ -273,7 +200,7 @@ private fun IconStylePreview(settings: Settings) {
     }
     var assets by remember { mutableStateOf(DesktopIconPreviewAssets()) }
 
-    LaunchedEffect(selectedPackages, preview.refreshToken, lifecycleOwner) {
+    LaunchedEffect(selectedPackages, preview.refreshToken) {
         val loaded = withContext(Dispatchers.IO) {
             val appCtx = context.applicationContext
             val wall = runCatching { PreviewWallpaper.read(appCtx) }.getOrNull()
@@ -282,19 +209,6 @@ private fun IconStylePreview(settings: Settings) {
             DesktopIconPreviewAssets(wall, icons, tone, loaded = true)
         }
         assets = loaded
-        if (withContext(Dispatchers.IO) { PreviewWallpaper.isLive(context.applicationContext) }) {
-            lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                while (true) {
-                    delay(1500L)
-                    val frame = withContext(Dispatchers.IO) {
-                        runCatching { PreviewWallpaper.readLive(context.applicationContext) }.getOrNull()
-                    }
-                    if (frame != null) {
-                        assets = assets.copy(wallpaper = frame)
-                    }
-                }
-            }
-        }
     }
 
     Box(
@@ -450,6 +364,12 @@ private fun applyDesktopIconMaterial(
         iconPalette = palette?.copy(background = PlateTone.iconSaturation(palette.background, saturation, null)),
         backgroundFilter = palette?.let { IconBackdropFilter.create(vibrancy, it) },
         iconScale = readInt("launcher_icon_size"),
+        logoSize = if (enabled) readInt("icon_logo_size") else 100,
+        glyphStroke = enabled && readBool(SettingsProvider.KEY_DESIGN_ENABLED) && readBool(SettingsProvider.KEY_GLYPH_STROKE),
+        glyphStrokeWidth = readInt(SettingsProvider.KEY_GLYPH_STROKE_WIDTH),
+        glyphStrokeOpacity = readInt(SettingsProvider.KEY_GLYPH_STROKE_OPACITY),
+        glyphStrokeBrightness = readInt(SettingsProvider.KEY_GLYPH_STROKE_BRIGHTNESS),
+        glyphShadow = if (enabled) GlyphShadow.read(working) else null,
     )
     preview.configure(working, 0)
     preview.show(base)

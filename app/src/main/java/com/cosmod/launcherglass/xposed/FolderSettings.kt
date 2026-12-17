@@ -12,6 +12,8 @@ internal object FolderSettings {
     @Volatile var own=false
         private set
     @Volatile private var selected:GlassStyle?=null
+    @Volatile var workspaceBlur = 100
+        private set
     @Volatile var centered = false
         private set
     @Volatile var openMaterial = OpenFolderSettings.INHERIT
@@ -51,6 +53,7 @@ internal object FolderSettings {
         centered = enabled && bundle.getBoolean(OpenFolderSettings.CENTERED)
         fun openNumber(key: String) = bundle.getInt(key, OpenFolderSettings.integers.getValue(key))
             .coerceIn(0, OpenFolderSettings.maximums[key] ?: 100)
+        workspaceBlur = if (enabled) openNumber(OpenFolderSettings.WORKSPACE_BLUR) else 100
         val mode = if (enabled) openNumber(OpenFolderSettings.MATERIAL) else OpenFolderSettings.STOCK
         val openScope = GlassEngineSettings.OPEN_FOLDER
         val soft = bundle.getBoolean(GlassEngineSettings.softKey(openScope))
@@ -71,6 +74,7 @@ internal object FolderSettings {
         ) else null
         val signature=ArrayList<Any>()
         signature.add(centered)
+        signature.add(workspaceBlur)
         signature.add(mode)
         signature.add(custom ?: false)
         val sharedSaturation=if(bundle.getBoolean(SettingsProvider.KEY_BLUR_TONE_ENABLED))

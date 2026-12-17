@@ -239,6 +239,7 @@ internal object NotificationBannerGlass {
         topDarkness = prefs.getInt("banner_top_darkness", 0).coerceIn(0, 100)
         tintHeight = -1
         lens = Bundle(prefs).apply {
+            putInt("island_glass_style", prefs.getInt("banner_glass_style", 1))
             putInt("island_glass_width", prefs.getInt("banner_glass_width", 42))
             putInt("island_glass_corner", corner)
             putInt("island_glass_blur", prefs.getInt("banner_glass_blur", 14))

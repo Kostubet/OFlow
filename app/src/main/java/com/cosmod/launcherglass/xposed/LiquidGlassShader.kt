@@ -28,7 +28,7 @@ internal class LiquidGlassShader private constructor(private val shader:RuntimeS
             shader.setInputShader("backdrop",backdrop!!)
             image=wallpaper
         }else if(stateless)shader.setInputShader("backdrop",backdrop!!)
-        if(previousMask!==mask){shader.setInputShader("mask",mask);previousMask=mask}
+        if(stateless || previousMask!==mask){shader.setInputShader("mask",mask);previousMask=mask}
         if(previousStyle!=style || previousWidth!=width || previousHeight!=height || previousRounding!=rounding){
             geometry(width,height,rounding,style)
             previousStyle=style;previousWidth=width;previousHeight=height;previousRounding=rounding

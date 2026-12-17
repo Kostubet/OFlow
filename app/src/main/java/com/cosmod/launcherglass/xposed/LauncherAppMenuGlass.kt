@@ -67,7 +67,7 @@ internal object LauncherAppMenuGlass {
     private fun resolveOutlinePath() =
         runCatching { Outline::class.java.getDeclaredField("mPath").apply { isAccessible = true } }.getOrNull()
 
-    fun update(settings: Bundle, moduleEnabled: Boolean) {
+    fun update(settings: Bundle, moduleEnabled: Boolean, tone: com.cosmod.launcherglass.util.IconPalette.WallpaperTone?) {
         material = if (moduleEnabled && settings.getBoolean(FeatureSections.key("APP_MENU"))) {
             fun number(key: String) = settings.getInt(key, OpticalSettings.integers.getValue(key))
                 .coerceIn(0, OpticalSettings.maximum(key))
@@ -80,6 +80,8 @@ internal object LauncherAppMenuGlass {
                     radius = number("app_menu_glass_blur"),
                     opacity = number("app_menu_glass_opacity"),
                     filter = null,
+                    plateColor = MenuAppearance.tint(settings, "app_menu_glass_", tone),
+                    menuCornerPercent = settings.getInt("app_menu_glass_corner", -1).coerceIn(-1, 50),
                     extendedLens = true,
                     surfaceScope = GlassSurface.APP_MENU,
                     dispersion = number("app_menu_glass_dispersion"),
@@ -548,8 +550,11 @@ internal object LauncherAppMenuGlass {
             return true
         }
 
-        private fun contour(view: View): AlertContour.Shape {
-            if (previousBounds == bounds) return shape
+        private var lastCorner = -2
+
+        private fun contour(view: View, percent: Int): AlertContour.Shape {
+            if (previousBounds == bounds && lastCorner == percent) return shape
+            lastCorner = percent
             previousBounds.set(bounds)
             nativeOutline.setEmpty()
             view.outlineProvider?.getOutline(view, nativeOutline)
@@ -566,6 +571,10 @@ internal object LauncherAppMenuGlass {
                     shape.path.set(path)
                 }
             }
+            if (percent >= 0) {
+                shape.path.rewind()
+                shape.radius = minOf(shape.bounds.width(), shape.bounds.height()) * percent / 100f
+            }
             shape.radius = shape.radius.coerceAtMost(minOf(shape.bounds.width(), shape.bounds.height()) * .5f)
             if (shape.path.isEmpty) shape.path.addRoundRect(shape.bounds, shape.radius, shape.radius, Path.Direction.CW)
             shape.revision++
@@ -580,11 +589,11 @@ internal object LauncherAppMenuGlass {
             // some backdrop detail readable through the glass at 100% darkening.
             val amount = style.opacity * .0075f
             val gain = 1f - amount
-            val bias = amount * if (dark) 18f else 252f
+            val tint = style.plateColor ?: if (dark) 0xff121212.toInt() else 0xfffcfcfc.toInt()
             val filter = ColorMatrixColorFilter(floatArrayOf(
-                gain, 0f, 0f, 0f, bias,
-                0f, gain, 0f, 0f, bias,
-                0f, 0f, gain, 0f, bias,
+                gain, 0f, 0f, 0f, amount * android.graphics.Color.red(tint),
+                0f, gain, 0f, 0f, amount * android.graphics.Color.green(tint),
+                0f, 0f, gain, 0f, amount * android.graphics.Color.blue(tint),
                 0f, 0f, 0f, 1f, 0f,
             ))
             return style.copy(filter = filter).also {
@@ -604,7 +613,7 @@ internal object LauncherAppMenuGlass {
                 val dark = view.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
                     Configuration.UI_MODE_NIGHT_YES
                 drawn = runCatching {
-                    AlertGlassLens.renderMenu(canvas, view, frame.bitmap, frame.area, contour(view), opacity,
+                    AlertGlassLens.renderMenu(canvas, view, frame.bitmap, frame.area, contour(view, style.menuCornerPercent), opacity,
                         withDarkening(style, dark))
                 }.onFailure { error ->
                     GlassLogger.limited(TAG, "menu-render-error") {

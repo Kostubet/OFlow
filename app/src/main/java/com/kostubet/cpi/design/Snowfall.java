@@ -84,7 +84,7 @@ final class Snowfall extends View {
 
         paint.setColorFilter(dark ? null : LIGHT_FLAKES);
         for (Flake flake : flakes) drawFlake(canvas, flake, elapsed);
-        postInvalidateOnAnimation();
+        postInvalidateDelayed(50L);
     }
 
     private void spawn(Flake flake, boolean initial) {

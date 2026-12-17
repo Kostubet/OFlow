@@ -2,6 +2,8 @@
 
 package com.cosmod.launcherglass.haptic
 
+import android.provider.Settings
+import androidx.activity.viewModels
 import android.content.Context
 import android.content.Intent
 import android.media.RingtoneManager
@@ -112,6 +114,10 @@ import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+internal class PendingRingtone : androidx.lifecycle.ViewModel() {
+    var project: HapticPattern? = null
+}
+
 class HapticStudioActivity : ComponentActivity() {
     private enum class Page { HOME, GENERATOR, EDITOR, LAB, LIBRARY, HARDWARE }
     private enum class EditorTool { POINTS, EFFECTS, RANGE, PATTERN }
@@ -191,6 +197,22 @@ class HapticStudioActivity : ComponentActivity() {
     private val ru get() = resources.configuration.locales[0].language == "ru"
     private fun t(en: String, russian: String) = if (ru) russian else en
 
+    private val pendingTone by viewModels<PendingRingtone>()
+    private var installingTone by mutableStateOf(false)
+    private val writeSettings = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        val project = pendingTone.project ?: return@registerForActivityResult
+        pendingTone.project = null
+        if (Settings.System.canWrite(this)) applyTone(project)
+        else message(t("Ringtone unchanged. System settings access was not granted.",
+            "Рингтон не изменён. Нет разрешения менять системные настройки."))
+    }
+    private val chooseTone = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri ?: return@registerForActivityResult
+        runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        audio = uri
+        changePattern(pattern.copy(audio = uri.toString(), ringtoneVibration = false))
+        requestTone(pattern)
+    }
     private val openAudio = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@registerForActivityResult
         runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -236,7 +258,8 @@ class HapticStudioActivity : ComponentActivity() {
 
         motor = HapticMotor(this)
         store = HapticLibrary(this)
-        pattern = HapticPattern.empty(t("Untitled pattern", "Новый паттерн"))
+        pattern = pendingTone.project ?: HapticPattern.empty(t("Untitled pattern", "Новый паттерн"))
+        audio = pattern.audio?.let(Uri::parse)
         player = HapticPreview(
             this,
             motor,
@@ -543,6 +566,7 @@ class HapticStudioActivity : ComponentActivity() {
                 else -> t("Enable Telecom in LSPosed.", "Включи область Telecom в LSPosed.")
             }
             CardListGroup {
+                item("calls-install") { ApplyRingtoneButton() }
                 item("calls-enable") {
                     SwitchPreference(
                         title = t("Use current vibration settings", "Использовать паттерны студии"),
@@ -621,6 +645,8 @@ class HapticStudioActivity : ComponentActivity() {
                 }
             }
         }
+
+        if (audio != null) studioCard("gen-apply-tone") { ApplyRingtoneButton() }
 
         studioCategory(t("Generation", "Генерация"))
         studioCard("gen-style", insideMargin = PaddingValues(bottom = 12.dp)) {
@@ -737,6 +763,8 @@ class HapticStudioActivity : ComponentActivity() {
                 )
             }
         }
+
+        studioCard("ed-install-tone") { ApplyRingtoneButton() }
 
         item(key = "ed-segments") {
             val labels = listOf(
@@ -1240,6 +1268,7 @@ class HapticStudioActivity : ComponentActivity() {
         studioCategory(t("Current pattern", "Текущий паттерн"))
         studioCard("lib-current") {
             CardListGroup {
+                item("lib-apply-tone") { ApplyRingtoneButton() }
                 item("lib-cur-info") {
                     BasicComponent(title = pattern.name, summary = "${clock(pattern.length)} · ${pattern.points.size} " + t("points", "точек"))
                 }
@@ -2095,6 +2124,82 @@ class HapticStudioActivity : ComponentActivity() {
             }
             if (audio == uri) waveform = decoded.track
             ready()
+        }
+    }
+
+    @Composable
+    private fun ApplyRingtoneButton() {
+        TextButton(
+            text = if (installingTone) t("Applying…", "Применение…")
+                else t("Apply as ringtone", "Применить как рингтон"),
+            onClick = {
+                if (!busy && !installingTone) {
+                    player.stop()
+                    isPlaying = false
+                    val source = audio?.toString() ?: pattern.audio
+                    if (source == null) {
+                        chooseTone.launch(arrayOf("audio/*"))
+                    } else requestTone(pattern.copy(audio = source))
+                }
+            },
+            colors = ButtonDefaults.textButtonColorsPrimary(),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+
+    private fun requestTone(project: HapticPattern) {
+        if (Settings.System.canWrite(this)) {
+            applyTone(project)
+            return
+        }
+        pendingTone.project = project
+        message(t("Allow OFlow to change system settings, then return to Studio.",
+            "Разреши OFlow изменять системные настройки и вернись в студию."))
+        runCatching {
+            writeSettings.launch(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")))
+        }.onFailure {
+            pendingTone.project = null
+            message(t("Open Change system settings for OFlow.", "Открой разрешение «Изменение системных настроек» для OFlow."))
+        }
+    }
+
+    private fun applyTone(project: HapticPattern) {
+        if (installingTone) return
+        installingTone = true
+        val amplitude = motor.amplitude
+        val app = applicationContext
+        work.submit {
+            val result = runCatching {
+                val effect = HapticWaveform.sample(project, 0, project.length, amplitude)
+                if (effect.levels.none { it > 0 }) return@runCatching false
+                HapticRingtoneInstaller.install(app, project, effect)
+                true
+            }
+            runOnUiThread {
+                if (isDestroyed || isFinishing) return@runOnUiThread
+                installingTone = false
+                result.onSuccess { installed ->
+                    if (!installed) {
+                        message(t("Add vibration to the pattern first.", "Сначала добавь вибрацию в паттерн."))
+                        return@onSuccess
+                    }
+                    refreshCallState()
+                    val master = getSharedPreferences(SettingsProvider.PREFS_NAME, MODE_PRIVATE)
+                        .getBoolean(SettingsProvider.KEY_ENABLED, true)
+                    val notice = when {
+                        !master -> t("Ringtone set. Enable OFlow for the pattern.", "Рингтон установлен. Для паттерна включи OFlow.")
+                        callAdapterStatus == "unsupported" -> t("Ringtone set. This firmware uses system vibration.",
+                            "Рингтон установлен. На этой прошивке используется системная вибрация.")
+                        callAdapterStatus == null -> t("Ringtone set and pattern saved. Check Telecom in LSPosed.",
+                            "Рингтон установлен, паттерн сохранён. Проверь область Telecom в LSPosed.")
+                        else -> t("Ringtone and vibration pattern applied", "Рингтон и паттерн вибрации применены")
+                    }
+                    Toast.makeText(this, notice, Toast.LENGTH_LONG).show()
+                }.onFailure {
+                    message(t("Could not set ringtone. Check the audio file and system settings access.",
+                        "Не удалось установить рингтон. Проверь аудиофайл и разрешение менять системные настройки."))
+                }
+            }
         }
     }
 

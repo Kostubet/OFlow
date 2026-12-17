@@ -1,5 +1,6 @@
 package com.cosmod.launcherglass.xposed
 
+import com.cosmod.launcherglass.haptic.RingtoneIdentity
 import android.content.Context
 import android.database.ContentObserver
 import android.media.Ringtone
@@ -26,12 +27,12 @@ import de.robv.android.xposed.XposedHelpers
 /** Only substitutes an effect at a verified ringtone-vibration call site. */
 internal object HapticTelecom {
     const val PACKAGE = "com.android.server.telecom"
-    private const val COLOROS_VERSION = 17_007_010L
+    private val colorOsVersions = setOf(17_007_010L, 17_008_017L)
     private data class Binding(val uri: Uri?, val effect: VibrationEffect)
     private data class State(val defaultUri: Uri?, val bindings: Map<String, Binding>) {
         fun match(uri: Uri?, slot: Int): Binding? {
             val actual = if (uri == RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)) defaultUri else uri
-            fun matches(item: Binding) = item.uri == null || item.uri == actual
+            fun matches(item: Binding) = item.uri == null || RingtoneIdentity.same(item.uri.toString(), actual?.toString())
             val perSlot = when (slot) { 0 -> bindings["sim1"]; 1 -> bindings["sim2"]; else -> null }
             return perSlot?.takeIf(::matches) ?: bindings["default"]?.takeIf(::matches)
         }
@@ -75,7 +76,7 @@ internal object HapticTelecom {
             val adapter = runCatching {
                 val packageVersion = context.packageManager.getPackageInfo(PACKAGE, 0).longVersionCode
                 when {
-                    Build.VERSION.SDK_INT >= 33 && packageVersion == COLOROS_VERSION &&
+                    Build.VERSION.SDK_INT >= 33 && packageVersion in colorOsVersions &&
                         installColorOs(loader, context) -> "coloros17"
                     installAosp(loader) -> "aosp"
                     else -> "unsupported"
@@ -147,6 +148,7 @@ internal object HapticTelecom {
         ringer.getDeclaredMethod("h", Ringtone::class.java, Handler::class.java)
         val start = native.getDeclaredMethod("b", call, Uri::class.java, Int::class.javaPrimitiveType)
         val stop = native.getDeclaredMethod("d")
+        if (start.returnType != Void.TYPE || stop.returnType != Void.TYPE) return false
         val vibrator = context.getSystemService(VibratorManager::class.java)?.defaultVibrator ?: return false
         if (!vibrator.hasVibrator()) return false
         val attributes = VibrationAttributes.createForUsage(VibrationAttributes.USAGE_RINGTONE)

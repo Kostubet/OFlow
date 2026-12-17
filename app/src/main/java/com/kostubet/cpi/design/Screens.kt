@@ -13,6 +13,9 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -51,6 +54,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.cosmod.launcherglass.R
+import com.cosmod.launcherglass.ui.OpenFolderSettings
 import com.cosmod.launcherglass.ui.CommunityAccountScreen
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
@@ -173,7 +177,7 @@ internal fun RootPages(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize(),
                 userScrollEnabled = pagerState.settledPage != 1 && !searching && dialog == null && !chromeTouch.locked,
-                beyondViewportPageCount = 1,
+                beyondViewportPageCount = 0,
                 key = { rootIds[it] },
             ) { index ->
                 val pageId = rootIds[index]
@@ -182,6 +186,12 @@ internal fun RootPages(
                 val pageState = rememberLazyListState()
                 CouiPageScaffold(
                     title = rootLabels[index],
+                    pageBackground = {
+                        if (isFeatures) {
+                            val mode = settings.read(Setting("restore-coloros_feature_background", "dropdownRow", ""), 1)
+                            if (mode > 0) FeaturesGlow(Modifier.fillMaxSize(), animate = mode == 2 && active && pagerState.settledPage == 1 && !pageState.isScrollInProgress)
+                        }
+                    },
                     topBarStyle = if (refreshed) CouiTopBarStyle.Refreshed else CouiTopBarStyle.SettingsHome,
                     customTopBar = if (isFeatures) { scrollBehavior, backdrop ->
                         ModuleCatalogHeader(
@@ -233,7 +243,7 @@ internal fun RootPages(
                                         onMelody = onMelody,
                                         refreshed = refreshed,
                                         isEn = settings.isEn,
-                                        playVideo = active && pagerState.currentPage == 0,
+                                        playVideo = active && pagerState.settledPage == 0 && !pageState.isScrollInProgress,
                                     )
                                 }
                                 groups(pageGroups, settings, status, onOpen, onRowAction)
@@ -348,7 +358,7 @@ internal fun DetailPage(
             }
         },
     ) { chrome ->
-        when (page.id) {
+        when (page.id.substringBefore('/')) {
             "account" -> {
                 PageList(chrome, chrome.contentPadding, rememberLazyListState()) {
                     item(key = "account-native") {
@@ -373,6 +383,7 @@ internal fun DetailPage(
             }
             "presets" -> {
                 PresetsPageContent(
+                    scope = remember(page.id, catalog) { ProfileScope.from(page.id, catalog.byId.values) },
                     chrome = chrome,
                     settings = settings,
                     actions = actions,
@@ -382,22 +393,80 @@ internal fun DetailPage(
             }
             else -> if (tabs.isEmpty()) {
                 PageList(chrome, chrome.contentPadding, rememberLazyListState()) {
-                    groups(prepareIconStyleSections(page.id, this, catalog.groups(page.id, layout), settings, catalog), settings, status, open, onRowAction, { tintTarget = it })
+                    val prepared = prepareIconStyleSections(page.id, this, catalog.groups(page.id, layout), settings)
+                    groups(activeGlassGroups(page.id, prepared, catalog.byId, settings.isEn) { settings.read(it, it.selected) }, settings, status, open, onRowAction, { tintTarget = it })
                 }
             } else {
                 HorizontalPager(
                     state = tabState,
                     modifier = Modifier.fillMaxSize(),
-                    beyondViewportPageCount = 1,
+                    beyondViewportPageCount = 0,
                     key = { tabs[it].to ?: it.toString() },
                 ) { i ->
                     val selected = tabs[i].to?.let(catalog::get) ?: page
+                    val pageGroups = catalog.groups(selected.id, layout)
+                    val colors = selected.id.endsWith("-colors")
+                    val colorSections = remember(selected.id, pageGroups, settings.isEn) {
+                        if (colors) colorGroups(selected.id, pageGroups, settings.isEn) else emptyList()
+                    }
+                    var colorIndex by rememberSaveable(selected.id) { mutableIntStateOf(0) }
+                    val visibleGroups = if (selected.id == "folders") {
+                        val mode = pageGroups.firstNotNullOfOrNull { group ->
+                            group.rows.find { it.id == "folders-ui_open_folder_material" }
+                        }
+                        if (mode != null && settings.read(mode, mode.selected) == OpenFolderSettings.CUSTOM) pageGroups
+                        else pageGroups.filterNot { it.rows.firstOrNull()?.id == "folders-open-style" }
+                    } else pageGroups
                     PageList(
                         chrome, chrome.contentPadding, rememberLazyListState(),
                         tailSpace = if (showBannerTest) 82.dp else 18.dp,
                     ) {
-                        groups(prepareIconStyleSections(selected.id, this, catalog.groups(selected.id, layout), settings, catalog), settings, status, open, onRowAction, { tintTarget = it })
+                        val prepared = prepareIconStyleSections(selected.id, this, visibleGroups, settings)
+                        if (colorSections.size > 1) {
+                            item(key = "color-group") {
+                                Card(Modifier.fillMaxWidth().padding(horizontal = pageGutter(refreshed), vertical = 6.dp)) {
+                                    OverlayDropdownPreference(
+                                        title = if (settings.isEn) "Colour settings" else "Группа настроек цвета",
+                                        items = colorSections.map { it.title },
+                                        selectedIndex = colorIndex.coerceIn(colorSections.indices),
+                                        onSelectedIndexChange = { colorIndex = it },
+                                        renderInRootScaffold = false,
+                                    )
+                                }
+                            }
+                        }
+                        val shownGroups = when {
+                            colorSections.size > 1 -> listOf(colorSections[colorIndex.coerceIn(colorSections.indices)])
+                            else -> activeGlassGroups(selected.id, prepared, catalog.byId, settings.isEn) { settings.read(it, it.selected) }
+                        }
+                        groups(shownGroups, settings, status, open, onRowAction, { tintTarget = it })
                     }
+                }
+            }
+        }
+        if (page.id in setOf("import-config", "export-config", "presets")) {
+            actions.filePreview?.let { preview ->
+                val metadata = preview.document.metadata
+                val export = preview.exportJson != null
+                val en = settings.isEn
+                OverlayDialog(
+                    show = true,
+                    title = metadata.title.ifBlank { if (en) "Configuration preview" else "Предпросмотр конфигурации" },
+                    renderInRootScaffold = false,
+                    onDismissRequest = actions::closePreview,
+                ) {
+                    Column(Modifier.heightIn(max = 350.dp).verticalScroll(rememberScrollState())) {
+                        if (metadata.description.isNotBlank()) BasicComponent(title = metadata.description)
+                        com.cosmod.launcherglass.ui.CommunityConfigPreview(preview.document)
+                        if (export) BasicComponent(title = stringResource(R.string.ui_share_settings),
+                            onClick = { actions.sharePreview(preview) })
+                    }
+                    DialogButtonBar(
+                        negative = DialogButtonBarAction(if (en) "Cancel" else "Отмена", onClick = actions::closePreview),
+                        positive = DialogButtonBarAction(
+                            if (export) stringResource(R.string.ui_export_settings) else if (en) "Apply" else "Применить",
+                            recommended = true, onClick = { actions.acceptPreview(preview) }),
+                    )
                 }
             }
         }
@@ -408,6 +477,7 @@ internal fun DetailPage(
 
 @Composable
 private fun PresetsPageContent(
+    scope: ProfileScope,
     chrome: CouiPageContentScope,
     settings: Settings,
     actions: ModuleActions,
@@ -417,7 +487,10 @@ private fun PresetsPageContent(
     val isEn = settings.isEn
     var nameInput by rememberSaveable { mutableStateOf("") }
     var profilesRevision by remember { mutableIntStateOf(0) }
-    val profiles = remember(profilesRevision, settings.profilesRevision) { actions.loadLocalProfiles() }
+    var applying by remember { mutableStateOf<String?>(null) }
+    var reset by remember { mutableStateOf(false) }
+    var backup by remember { mutableStateOf("") }
+    val profiles = remember(scope, profilesRevision, settings.profilesRevision) { actions.loadLocalProfiles(scope) }
     val gutter = pageGutter(refreshed)
     val colors = COUITheme.colorScheme
     val corner = if (refreshed) 24.dp else CardDefaults.CornerRadius
@@ -427,43 +500,44 @@ private fun PresetsPageContent(
     val emptySummary = stringResource(R.string.ui_saved_settings_name)
     val deleteLabel = stringResource(R.string.ui_saved_settings_delete)
 
-    PageList(chrome, chrome.contentPadding, rememberLazyListState()) {
-        item(key = "presets-create") {
-            Box(Modifier.fillMaxWidth().padding(horizontal = gutter).padding(bottom = 16.dp)) {
-                Card(Modifier.fillMaxWidth(), cornerRadius = corner, colors = CardDefaults.defaultColors(color = colors.cardBackground)) {
-                    CardListGroup {
-                        item(key = "preset-name") {
-                            InputPreference(
-                                title = if (isEn) "Preset name" else "Название конфига",
-                                hint = if (isEn) "Enter profile name" else "Введите название профиля",
-                                value = nameInput,
-                                onValueChange = { nameInput = it },
-                            )
-                        }
-                        item(key = "preset-save-local") {
-                            BasicComponent(
-                                title = saveLabel,
-                                onClick = {
-                                    if (actions.saveLocalProfile(nameInput)) {
-                                        nameInput = ""
-                                        profilesRevision++
-                                    }
-                                },
-                            )
-                        }
-                        item(key = "preset-export-file") {
-                            BasicComponent(
-                                title = exportLabel,
-                                onClick = {
-                                    settings.write(Setting("presets-2-0", "inputRow", ""), nameInput)
-                                    onRowAction(Setting("presets-3-0", "button", saveLabel))
-                                },
-                            )
-                        }
-                    }
-                }
-            }
+    if (reset) {
+        OverlayDialog(show = true, title = stringResource(R.string.ui_reset_section),
+            summary = stringResource(R.string.ui_reset_section_confirm), renderInRootScaffold = false,
+            onDismissRequest = { reset = false }) {
+            DialogButtonBar(
+                negative = DialogButtonBarAction(if (isEn) "Cancel" else "Отмена", onClick = { reset = false }),
+                positive = DialogButtonBarAction(if (isEn) "Reset" else "Сбросить", onClick = {
+                    actions.resetSection(scope)
+                    reset = false
+                }),
+            )
         }
+    }
+    applying?.let { name ->
+        OverlayDialog(show = true, title = name, renderInRootScaffold = false,
+            summary = if (isEn) "Enter a new name to save current settings before applying, or leave blank."
+                else "Чтобы сохранить текущие настройки перед применением, введите имя профиля. Можно оставить поле пустым.",
+            onDismissRequest = { applying = null }) {
+            if (scope.name == "ALL") {
+                BasicComponent(title = stringResource(R.string.ui_share_settings), onClick = {
+                    profiles[name]?.let { actions.shareJson(it, name) }
+                })
+            }
+            InputPreference(title = if (isEn) "Backup name" else "Имя копии",
+                hint = if (isEn) "Optional" else "Необязательно", value = backup, onValueChange = { backup = it })
+            DialogButtonBar(
+                negative = DialogButtonBarAction(if (isEn) "Cancel" else "Отмена", onClick = { applying = null }),
+                positive = DialogButtonBarAction(if (isEn) "Apply" else "Применить", recommended = true, onClick = {
+                    if (backup.isBlank() || actions.saveLocalProfile(backup, scope)) {
+                        actions.applyLocalProfile(name, scope)
+                        profilesRevision++
+                        applying = null
+                    }
+                }),
+            )
+        }
+    }
+    PageList(chrome, chrome.contentPadding, rememberLazyListState()) {
         item(key = "presets-saved-list") {
             PreferenceCategory(title = presetsCategory)
             Box(Modifier.fillMaxWidth().padding(horizontal = gutter).padding(bottom = 16.dp)) {
@@ -481,14 +555,13 @@ private fun PresetsPageContent(
                                         title = profileName,
                                         summary = if (isEn) "Tap to apply" else "Нажмите, чтобы применить",
                                         onClick = {
-                                            if (actions.applyLocalProfile(profileName)) {
-                                                profilesRevision++
-                                            }
+                                            backup = ""
+                                            applying = profileName
                                         },
                                         endActions = {
                                             IconButton(
                                                 onClick = {
-                                                    if (actions.deleteLocalProfile(profileName)) {
+                                                    if (actions.deleteLocalProfile(profileName, scope)) {
                                                         profilesRevision++
                                                     }
                                                 },
@@ -504,6 +577,49 @@ private fun PresetsPageContent(
                                     )
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+        item(key = "presets-create") {
+            Box(Modifier.fillMaxWidth().padding(horizontal = gutter).padding(bottom = 16.dp)) {
+                Card(Modifier.fillMaxWidth(), cornerRadius = corner, colors = CardDefaults.defaultColors(color = colors.cardBackground)) {
+                    CardListGroup {
+                        item(key = "preset-name") {
+                            InputPreference(
+                                title = if (isEn) "Preset name" else "Название конфига",
+                                hint = if (isEn) "Enter profile name" else "Введите название профиля",
+                                value = nameInput,
+                                onValueChange = { nameInput = it },
+                            )
+                        }
+                        item(key = "preset-save-local") {
+                            BasicComponent(
+                                title = saveLabel,
+                                onClick = {
+                                    if (actions.saveLocalProfile(nameInput, scope)) {
+                                        nameInput = ""
+                                        profilesRevision++
+                                    }
+                                },
+                            )
+                        }
+                        if (scope.name != "ALL") item(key = "reset-section") {
+                            BasicComponent(title = stringResource(R.string.ui_reset_section), onClick = { reset = true })
+                        }
+                        if (scope.name == "ALL") item(key = "preset-share") {
+                            BasicComponent(title = stringResource(R.string.ui_share_settings),
+                                onClick = { actions.shareCurrent(nameInput) })
+                        }
+                        if (scope.name == "ALL") item(key = "preset-export-file") {
+                            BasicComponent(
+                                title = exportLabel,
+                                onClick = {
+                                    settings.write(Setting("presets-2-0", "inputRow", ""), nameInput)
+                                    onRowAction(Setting("presets-3-0", "button", saveLabel))
+                                },
+                            )
                         }
                     }
                 }
@@ -836,7 +952,7 @@ private fun BannerVideoBackground(
                                 mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
                             }
                             mp.setSurface(s)
-                            mp.isLooping = true
+                            mp.isLooping = false
                             mp.setVolume(0f, 0f)
                             mp.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING)
                             mp.setOnVideoSizeChangedListener { _, vw, vh ->

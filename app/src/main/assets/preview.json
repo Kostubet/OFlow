@@ -275,7 +275,7 @@
           {
             "id": "features-11-1",
             "kind": "arrowRow",
-            "label": "Сохранить текущие настройки",
+            "label": "Сохранённые настройки",
             "icon": "Bookmark",
             "to": "presets"
           },
@@ -512,6 +512,46 @@
             "kind": "switchRow",
             "label": "Мини-иконки в папках: 30 FPS",
             "checked": true
+          }
+        ]
+      },
+      {
+        "caption": "Оформление и обработка",
+        "items": [
+          {
+            "id": "restore-coloros_feature_background",
+            "kind": "dropdownRow",
+            "label": "Фон раздела «Функции»",
+            "tabs": [
+              {
+                "label": "Выключен"
+              },
+              {
+                "label": "Классический"
+              },
+              {
+                "label": "Переливающийся"
+              }
+            ]
+          },
+          {
+            "id": "restore-blur_color_depth_stage",
+            "kind": "dropdownRow",
+            "label": "Этап ограничения глубины цвета",
+            "tabs": [
+              {
+                "label": "До размытия"
+              },
+              {
+                "label": "После размытия"
+              },
+              {
+                "label": "После преломления"
+              },
+              {
+                "label": "Готовое изображение"
+              }
+            ]
           }
         ]
       }
@@ -808,7 +848,7 @@
   },
   {
     "id": "presets",
-    "title": "Ваши настройки",
+    "title": "Сохранённые настройки",
     "sections": [
       {
         "caption": "",
@@ -857,17 +897,18 @@
             "checked": true
           },
           {
-            "id": "icons-3-2",
-            "kind": "switchRow",
-            "label": "Дизайн иконок",
-            "checked": true
-          },
-          {
             "id": "icons-3-1",
             "kind": "sliderRow",
             "label": "Размер иконок и папок",
             "supporting": "100% — текущий размер ColorOS. Максимум зависит от сетки и места под подписи.",
             "value": 37.5,
+            "end": "100%"
+          },
+          {
+            "id": "icons-logo-size",
+            "kind": "sliderRow",
+            "label": "Размер логотипов приложений",
+            "value": 50,
             "end": "100%"
           }
         ]
@@ -880,20 +921,6 @@
             "kind": "switchRow",
             "label": "Блюр иконок в меню приложений",
             "checked": false
-          },
-          {
-            "id": "icons-ui_drawer_folders_title",
-            "kind": "arrowRow",
-            "label": "Карточки категорий приложений",
-            "to": "drawer-folders",
-            "icon": "Folder"
-          },
-          {
-            "id": "icons-ui_app_menu_title",
-            "kind": "arrowRow",
-            "label": "Контекстное меню приложений",
-            "to": "app-menu",
-            "icon": "Tune"
           }
         ]
       },
@@ -957,7 +984,7 @@
           {
             "id": "icons-4-0",
             "kind": "arrowRow",
-            "label": "Ваши настройки",
+            "label": "Сохранённые настройки",
             "to": "presets"
           }
         ]
@@ -970,6 +997,55 @@
             "kind": "arrowRow",
             "label": "Варианты перезапуска",
             "to": "restarts"
+          }
+        ]
+      },
+      {
+        "caption": "Дизайн иконок",
+        "items": [
+          {
+            "id": "icons-3-2",
+            "kind": "switchRow",
+            "label": "Дизайн иконок",
+            "checked": true
+          },
+          {
+            "id": "light-ui_logo_outline",
+            "kind": "switchRow",
+            "label": "Окантовка логотипов",
+            "checked": true
+          },
+          {
+            "id": "light-ui_logo_outline_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность окантовки",
+            "value": 100,
+            "end": "100%"
+          },
+          {
+            "id": "light-ui_logo_outline_width",
+            "kind": "sliderRow",
+            "label": "Толщина окантовки",
+            "value": 16,
+            "end": "16%"
+          },
+          {
+            "id": "light-ui_logo_outline_brightness",
+            "kind": "sliderRow",
+            "label": "Яркость окантовки",
+            "value": 90,
+            "end": "90%"
+          },
+          {
+            "id": "icons-style-volume",
+            "kind": "switchRow",
+            "label": "Объём логотипа"
+          },
+          {
+            "id": "icons-style-ui_glass_glow",
+            "kind": "sliderRow",
+            "label": "Сила объёма",
+            "value": 50
           }
         ]
       }
@@ -1010,6 +1086,16 @@
             "label": "Яркость блюра",
             "value": 50,
             "end": "50%"
+          },
+          {
+            "id": "icons-colors-blur_tone_enabled",
+            "kind": "switchRow",
+            "label": "Цветокоррекция размытия"
+          },
+          {
+            "id": "icons-colors-blur_vibrancy",
+            "kind": "sliderRow",
+            "label": "Красочность размытия"
           }
         ]
       },
@@ -1089,6 +1175,59 @@
             "end": "50%"
           }
         ]
+      },
+      {
+        "caption": "Тень под логотипом",
+        "items": [
+          {
+            "id": "icons-colors-shadow",
+            "kind": "switchRow",
+            "label": "Тень логотипа"
+          },
+          {
+            "id": "icons-colors-shadow-color",
+            "kind": "sliderRow",
+            "label": "Цвет тени"
+          },
+          {
+            "id": "icons-colors-shadow-opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность тени"
+          },
+          {
+            "id": "icons-colors-shadow-blur",
+            "kind": "sliderRow",
+            "label": "Радиус размытия"
+          },
+          {
+            "id": "icons-colors-shadow-x",
+            "kind": "sliderRow",
+            "label": "Смещение по горизонтали"
+          },
+          {
+            "id": "icons-colors-shadow-y",
+            "kind": "sliderRow",
+            "label": "Смещение по вертикали"
+          }
+        ]
+      },
+      {
+        "caption": "Оформление подложки",
+        "items": [
+          {
+            "id": "restore-icon_appearance",
+            "kind": "dropdownRow",
+            "label": "Стиль окрашивания",
+            "tabs": [
+              {
+                "label": "CLEAR"
+              },
+              {
+                "label": "COLOR"
+              }
+            ]
+          }
+        ]
       }
     ],
     "selectedTab": 1,
@@ -1161,23 +1300,9 @@
             "end": "50%"
           },
           {
-            "id": "icons-style-ui_glass_glow",
-            "kind": "sliderRow",
-            "label": "Прозрачность снизу",
-            "value": 50,
-            "end": "50%"
-          },
-          {
             "id": "icons-style-ui_liquid_distortion",
             "kind": "sliderRow",
             "label": "Сила преломления",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "icons-style-ui_glass_rim",
-            "kind": "sliderRow",
-            "label": "Стеклянная кромка",
             "value": 50,
             "end": "50%"
           },
@@ -1187,6 +1312,31 @@
             "label": "Ширина зоны преломления",
             "value": 50,
             "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Новый движок и мягкий свет",
+        "items": [
+          {
+            "id": "icons-style-glass_engine_icons_power",
+            "kind": "sliderRow",
+            "label": "Сила линзы"
+          },
+          {
+            "id": "icons-style-glass_engine_icons_soft_width",
+            "kind": "sliderRow",
+            "label": "Ширина преломления «Мягкого света»"
+          },
+          {
+            "id": "icons-style-glass_engine_icons_lens_height",
+            "kind": "sliderRow",
+            "label": "Высота линзы"
+          },
+          {
+            "id": "icons-style-glass_engine_icons_backdrop_brightness",
+            "kind": "sliderRow",
+            "label": "Яркость фона стекла"
           }
         ]
       }
@@ -1240,6 +1390,115 @@
         ]
       },
       {
+        "caption": "Открытие папки",
+        "items": [
+          {
+            "id": "folders-ui_folder_centered",
+            "kind": "switchRow",
+            "label": "Бесшовное открытие папок",
+            "checked": false,
+            "supporting": "Стекло плавно раскрывается из папки. Иконки движутся как в ColorOS."
+          },
+          {
+            "id": "folders-workspace-blur",
+            "kind": "sliderRow",
+            "label": "Размытие фона за папкой"
+          },
+          {
+            "id": "folders-ui_open_folder_material",
+            "kind": "dropdownRow",
+            "label": "Фон открытой папки",
+            "tabs": [
+              {
+                "label": "Как у закрытых папок"
+              },
+              {
+                "label": "Системный"
+              },
+              {
+                "label": "Отдельное стекло"
+              }
+            ],
+            "selected": 0
+          }
+        ]
+      },
+      {
+        "caption": "Стекло открытой папки",
+        "items": [
+          {
+            "id": "folders-open-style",
+            "kind": "dropdownRow",
+            "label": "Материал открытой папки",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Жидкое стекло (Новый движок)"
+              },
+              {
+                "label": "Мягкий свет"
+              }
+            ],
+            "selected": 1
+          },
+          {
+            "id": "folders-open-blur",
+            "kind": "sliderRow",
+            "label": "Радиус размытия"
+          },
+          {
+            "id": "folders-open-blur-opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность размытия"
+          },
+          {
+            "id": "folders-open-opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность стекла"
+          },
+          {
+            "id": "folders-open-width",
+            "kind": "sliderRow",
+            "label": "Ширина зоны преломления"
+          },
+          {
+            "id": "folders-open-distortion",
+            "kind": "sliderRow",
+            "label": "Сила преломления"
+          },
+          {
+            "id": "folders-open-dispersion",
+            "kind": "sliderRow",
+            "label": "Дисперсия"
+          },
+          {
+            "id": "folders-glass_engine_open_folder_power",
+            "kind": "sliderRow",
+            "label": "Сила линзы"
+          },
+          {
+            "id": "folders-glass_engine_open_folder_lens_height",
+            "kind": "sliderRow",
+            "label": "Высота линзы"
+          },
+          {
+            "id": "folders-glass_engine_open_folder_backdrop_brightness",
+            "kind": "sliderRow",
+            "label": "Яркость фона стекла"
+          },
+          {
+            "id": "folders-glass_engine_open_folder_soft_width",
+            "kind": "sliderRow",
+            "label": "Ширина преломления «Мягкого света»"
+          }
+        ]
+      },
+      {
         "caption": "Настройки раздела",
         "items": [
           {
@@ -1249,23 +1508,61 @@
             "checked": true
           },
           {
-            "id": "folders-ui_folder_centered",
-            "kind": "switchRow",
-            "label": "Раскрытие папки по центру",
-            "checked": false
-          },
-          {
             "id": "folders-ui_folder_rounding",
             "kind": "sliderRow",
             "label": "Скругление закрытых папок",
             "value": 0,
             "end": "-1%"
+          }
+        ]
+      },
+      {
+        "caption": "Стекло больших папок",
+        "items": [
+          {
+            "id": "folders-large_folder_glass_style",
+            "kind": "dropdownRow",
+            "label": "Тип стекла больших папок",
+            "tabs": [
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Жидкое стекло (Новый движок)"
+              },
+              {
+                "label": "Мягкий свет"
+              }
+            ],
+            "selected": 1
           },
           {
-            "id": "folders-ui_open_folder_material",
-            "kind": "basicRow",
-            "label": "Фон папки",
-            "end": "—"
+            "id": "folders-large_folder_glass_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность"
+          },
+          {
+            "id": "folders-large_folder_glass_width",
+            "kind": "sliderRow",
+            "label": "Ширина зоны преломления"
+          },
+          {
+            "id": "folders-large_folder_glass_strength",
+            "kind": "sliderRow",
+            "label": "Сила преломления"
+          },
+          {
+            "id": "folders-glass_engine_large_folders_blur_radius",
+            "kind": "sliderRow",
+            "label": "Радиус размытия"
+          },
+          {
+            "id": "folders-glass_engine_large_folders_blur_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность размытия"
           }
         ]
       },
@@ -1275,7 +1572,7 @@
           {
             "id": "folders-4-0",
             "kind": "arrowRow",
-            "label": "Ваши настройки",
+            "label": "Сохранённые настройки",
             "to": "presets"
           }
         ]
@@ -1328,6 +1625,16 @@
             "label": "Яркость блюра",
             "value": 50,
             "end": "50%"
+          },
+          {
+            "id": "folders-colors-folder_blur_tone_enabled",
+            "kind": "switchRow",
+            "label": "Цветокоррекция размытия"
+          },
+          {
+            "id": "folders-colors-folder_blur_vibrancy",
+            "kind": "sliderRow",
+            "label": "Красочность размытия"
           }
         ]
       },
@@ -1449,9 +1756,8 @@
           {
             "id": "folders-style-ui_glass_glow",
             "kind": "sliderRow",
-            "label": "Прозрачность снизу",
-            "value": 50,
-            "end": "50%"
+            "label": "Высота линзы",
+            "value": 50
           },
           {
             "id": "folders-style-ui_liquid_distortion",
@@ -1461,18 +1767,56 @@
             "end": "50%"
           },
           {
-            "id": "folders-style-ui_glass_rim",
-            "kind": "sliderRow",
-            "label": "Стеклянная кромка",
-            "value": 50,
-            "end": "50%"
-          },
-          {
             "id": "folders-style-ui_liquid_width",
             "kind": "sliderRow",
             "label": "Ширина зоны преломления",
             "value": 50,
             "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Новый движок и мягкий свет",
+        "items": [
+          {
+            "id": "folders-style-glass_engine_folders_power",
+            "kind": "sliderRow",
+            "label": "Сила линзы"
+          },
+          {
+            "id": "folders-style-glass_engine_folders_soft_width",
+            "kind": "sliderRow",
+            "label": "Ширина преломления «Мягкого света»"
+          },
+          {
+            "id": "folders-style-glass_engine_folders_backdrop_brightness",
+            "kind": "sliderRow",
+            "label": "Яркость фона стекла"
+          }
+        ]
+      },
+      {
+        "caption": "Оптика больших папок",
+        "items": [
+          {
+            "id": "folders-style-glass_engine_large_folders_power",
+            "kind": "sliderRow",
+            "label": "Сила линзы"
+          },
+          {
+            "id": "folders-style-glass_engine_large_folders_soft_width",
+            "kind": "sliderRow",
+            "label": "Ширина преломления «Мягкого света»"
+          },
+          {
+            "id": "folders-style-glass_engine_large_folders_lens_height",
+            "kind": "sliderRow",
+            "label": "Высота линзы"
+          },
+          {
+            "id": "folders-style-glass_engine_large_folders_backdrop_brightness",
+            "kind": "sliderRow",
+            "label": "Яркость фона стекла"
           }
         ]
       }
@@ -1586,7 +1930,7 @@
           {
             "id": "widgets-4-0",
             "kind": "arrowRow",
-            "label": "Ваши настройки",
+            "label": "Сохранённые настройки",
             "to": "presets"
           }
         ]
@@ -1855,18 +2199,65 @@
             "end": "50%"
           },
           {
-            "id": "widgets-style-ui_glass_rim",
-            "kind": "sliderRow",
-            "label": "Стеклянная кромка",
-            "value": 50,
-            "end": "50%"
-          },
-          {
             "id": "widgets-style-ui_liquid_width",
             "kind": "sliderRow",
             "label": "Ширина зоны преломления",
             "value": 50,
             "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Рамка и градиент",
+        "items": [
+          {
+            "id": "widgets-style-photo_widget_style",
+            "kind": "dropdownRow",
+            "label": "Рамка виджета",
+            "tabs": [
+              {
+                "label": "Оригинальная"
+              },
+              {
+                "label": "Своя"
+              }
+            ],
+            "selected": 0
+          },
+          {
+            "id": "widgets-style-photo_widget_shade",
+            "kind": "sliderRow",
+            "label": "Затемнение рамки"
+          },
+          {
+            "id": "widgets-style-photo_widget_fade_height",
+            "kind": "sliderRow",
+            "label": "Высота градиента"
+          },
+          {
+            "id": "widgets-style-photo_widget_fade_smoothness",
+            "kind": "sliderRow",
+            "label": "Плавность градиента"
+          }
+        ]
+      },
+      {
+        "caption": "Новый движок и мягкий свет",
+        "items": [
+          {
+            "id": "widgets-style-glass_engine_widgets_power",
+            "kind": "sliderRow",
+            "label": "Сила линзы"
+          },
+          {
+            "id": "widgets-style-glass_engine_widgets_soft_width",
+            "kind": "sliderRow",
+            "label": "Ширина преломления «Мягкого света»"
+          },
+          {
+            "id": "widgets-style-glass_engine_widgets_lens_height",
+            "kind": "sliderRow",
+            "label": "Высота линзы"
           }
         ]
       }
@@ -1965,7 +2356,16 @@
                 "label": "Системный"
               },
               {
-                "label": "Стекло"
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Жидкое стекло (Новый движок)"
+              },
+              {
+                "label": "Мягкий свет"
               }
             ],
             "selected": 0
@@ -1975,6 +2375,41 @@
             "kind": "switchRow",
             "label": "Всегда показывать индикатор страниц",
             "checked": true
+          },
+          {
+            "id": "dock-indicator_glass_blur",
+            "kind": "sliderRow",
+            "label": "Размытие индикатора"
+          },
+          {
+            "id": "dock-glass_engine_indicator_blur_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность размытия"
+          },
+          {
+            "id": "dock-indicator_glass_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность индикатора"
+          },
+          {
+            "id": "dock-indicator_glass_corner",
+            "kind": "sliderRow",
+            "label": "Скругление индикатора"
+          },
+          {
+            "id": "dock-indicator_glass_width",
+            "kind": "sliderRow",
+            "label": "Ширина зоны преломления"
+          },
+          {
+            "id": "dock-indicator_glass_distortion",
+            "kind": "sliderRow",
+            "label": "Сила преломления"
+          },
+          {
+            "id": "dock-indicator_glass_dispersion",
+            "kind": "sliderRow",
+            "label": "Дисперсия"
           }
         ]
       },
@@ -1984,7 +2419,7 @@
           {
             "id": "dock-4-0",
             "kind": "arrowRow",
-            "label": "Ваши настройки",
+            "label": "Сохранённые настройки",
             "to": "presets"
           }
         ]
@@ -2089,6 +2524,36 @@
             "end": "100%"
           }
         ]
+      },
+      {
+        "caption": "Индикатор страниц",
+        "items": [
+          {
+            "id": "dock-colors-surface_12_tint_enabled",
+            "kind": "switchRow",
+            "label": "Цвет индикатора"
+          },
+          {
+            "id": "dock-colors-surface_12_tint_wallpaper",
+            "kind": "switchRow",
+            "label": "Цвета обоев"
+          },
+          {
+            "id": "dock-colors-surface_12_tint_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность цвета"
+          },
+          {
+            "id": "dock-colors-surface_12_tint_lightness",
+            "kind": "sliderRow",
+            "label": "Светлота тона"
+          },
+          {
+            "id": "dock-colors-surface_12_tint_hue",
+            "kind": "sliderRow",
+            "label": "Цветовой тон"
+          }
+        ]
       }
     ],
     "selectedTab": 1,
@@ -2170,9 +2635,8 @@
           {
             "id": "dock-style-ui_glass_glow",
             "kind": "sliderRow",
-            "label": "Прозрачность снизу",
-            "value": 50,
-            "end": "50%"
+            "label": "Высота линзы",
+            "value": 50
           },
           {
             "id": "dock-style-ui_liquid_distortion",
@@ -2182,18 +2646,51 @@
             "end": "50%"
           },
           {
-            "id": "dock-style-ui_glass_rim",
-            "kind": "sliderRow",
-            "label": "Стеклянная кромка",
-            "value": 50,
-            "end": "50%"
-          },
-          {
             "id": "dock-style-ui_liquid_width",
             "kind": "sliderRow",
             "label": "Ширина зоны преломления",
             "value": 50,
             "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Новый движок и мягкий свет",
+        "items": [
+          {
+            "id": "dock-style-glass_engine_dock_power",
+            "kind": "sliderRow",
+            "label": "Сила линзы"
+          },
+          {
+            "id": "dock-style-glass_engine_dock_soft_width",
+            "kind": "sliderRow",
+            "label": "Ширина преломления «Мягкого света»"
+          }
+        ]
+      },
+      {
+        "caption": "Оптика индикатора страниц",
+        "items": [
+          {
+            "id": "dock-style-glass_engine_indicator_power",
+            "kind": "sliderRow",
+            "label": "Сила линзы"
+          },
+          {
+            "id": "dock-style-glass_engine_indicator_soft_width",
+            "kind": "sliderRow",
+            "label": "Ширина преломления «Мягкого света»"
+          },
+          {
+            "id": "dock-style-glass_engine_indicator_lens_height",
+            "kind": "sliderRow",
+            "label": "Высота линзы"
+          },
+          {
+            "id": "dock-style-glass_engine_indicator_backdrop_brightness",
+            "kind": "sliderRow",
+            "label": "Яркость фона стекла"
           }
         ]
       }
@@ -2230,6 +2727,36 @@
         ]
       },
       {
+        "caption": "Анимация баннеров",
+        "items": [
+          {
+            "id": "banners-banner_glass_motion",
+            "kind": "switchRow",
+            "label": "Анимация появления и скрытия"
+          },
+          {
+            "id": "banners-banner_motion_soft",
+            "kind": "switchRow",
+            "label": "Мягкое движение"
+          },
+          {
+            "id": "banners-banner_open_speed",
+            "kind": "sliderRow",
+            "label": "Скорость появления"
+          },
+          {
+            "id": "banners-banner_close_speed",
+            "kind": "sliderRow",
+            "label": "Скорость скрытия"
+          },
+          {
+            "id": "banners-banner_motion_blur",
+            "kind": "sliderRow",
+            "label": "Размытие в движении"
+          }
+        ]
+      },
+      {
         "caption": "",
         "items": [
           {
@@ -2246,7 +2773,7 @@
           {
             "id": "banners-4-0",
             "kind": "arrowRow",
-            "label": "Ваши настройки",
+            "label": "Сохранённые настройки",
             "to": "presets"
           }
         ]
@@ -2446,18 +2973,51 @@
             "end": "50%"
           },
           {
-            "id": "banners-style-ui_glass_rim",
-            "kind": "sliderRow",
-            "label": "Стеклянная кромка",
-            "value": 50,
-            "end": "50%"
-          },
-          {
             "id": "banners-style-ui_liquid_width",
             "kind": "sliderRow",
             "label": "Ширина зоны преломления",
             "value": 50,
             "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Тень",
+        "items": [
+          {
+            "id": "banners-style-banner_shadow_strength",
+            "kind": "sliderRow",
+            "label": "Интенсивность тени"
+          },
+          {
+            "id": "banners-style-banner_shadow_size",
+            "kind": "sliderRow",
+            "label": "Размер тени"
+          }
+        ]
+      },
+      {
+        "caption": "Новый движок и мягкий свет",
+        "items": [
+          {
+            "id": "banners-style-glass_engine_banners_power",
+            "kind": "sliderRow",
+            "label": "Сила линзы"
+          },
+          {
+            "id": "banners-style-glass_engine_banners_soft_width",
+            "kind": "sliderRow",
+            "label": "Ширина преломления «Мягкого света»"
+          },
+          {
+            "id": "banners-style-glass_engine_banners_lens_height",
+            "kind": "sliderRow",
+            "label": "Высота линзы"
+          },
+          {
+            "id": "banners-style-glass_engine_banners_backdrop_brightness",
+            "kind": "sliderRow",
+            "label": "Яркость фона стекла"
           }
         ]
       }
@@ -2499,7 +3059,7 @@
           {
             "id": "live-4-0",
             "kind": "arrowRow",
-            "label": "Ваши настройки",
+            "label": "Сохранённые настройки",
             "to": "presets"
           }
         ]
@@ -2680,9 +3240,8 @@
           {
             "id": "live-style-ui_glass_glow",
             "kind": "sliderRow",
-            "label": "Прозрачность снизу",
-            "value": 50,
-            "end": "50%"
+            "label": "Смешивание стекла",
+            "value": 50
           },
           {
             "id": "live-style-ui_liquid_distortion",
@@ -2699,18 +3258,31 @@
             "end": "50%"
           },
           {
-            "id": "live-style-ui_glass_rim",
-            "kind": "sliderRow",
-            "label": "Стеклянная кромка",
-            "value": 50,
-            "end": "50%"
-          },
-          {
             "id": "live-style-ui_liquid_width",
             "kind": "sliderRow",
             "label": "Ширина зоны преломления",
             "value": 50,
             "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Новый движок и мягкий свет",
+        "items": [
+          {
+            "id": "live-style-glass_engine_live_power",
+            "kind": "sliderRow",
+            "label": "Сила линзы"
+          },
+          {
+            "id": "live-style-glass_engine_live_soft_width",
+            "kind": "sliderRow",
+            "label": "Ширина преломления «Мягкого света»"
+          },
+          {
+            "id": "live-style-glass_engine_live_lens_height",
+            "kind": "sliderRow",
+            "label": "Высота линзы"
           }
         ]
       }
@@ -2763,7 +3335,7 @@
           {
             "id": "volume-4-0",
             "kind": "arrowRow",
-            "label": "Ваши настройки",
+            "label": "Сохранённые настройки",
             "to": "presets"
           }
         ]
@@ -2944,9 +3516,8 @@
           {
             "id": "volume-style-ui_glass_glow",
             "kind": "sliderRow",
-            "label": "Прозрачность снизу",
-            "value": 50,
-            "end": "50%"
+            "label": "Высота панели",
+            "value": 50
           },
           {
             "id": "volume-style-ui_liquid_distortion",
@@ -2958,16 +3529,8 @@
           {
             "id": "volume-style-ui_glass_corner",
             "kind": "sliderRow",
-            "label": "Скругление",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "volume-style-ui_glass_rim",
-            "kind": "sliderRow",
-            "label": "Интенсивность блика по краю",
-            "value": 50,
-            "end": "50%"
+            "label": "Высота линзы",
+            "value": 50
           },
           {
             "id": "volume-style-ui_liquid_width",
@@ -2975,6 +3538,21 @@
             "label": "Ширина зоны преломления",
             "value": 50,
             "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Новый движок и мягкий свет",
+        "items": [
+          {
+            "id": "volume-style-glass_engine_volume_power",
+            "kind": "sliderRow",
+            "label": "Сила линзы"
+          },
+          {
+            "id": "volume-style-glass_engine_volume_soft_width",
+            "kind": "sliderRow",
+            "label": "Ширина преломления «Мягкого света»"
           }
         ]
       }
@@ -3042,6 +3620,41 @@
             "kind": "basicRow",
             "label": "System UI",
             "end": "—"
+          },
+          {
+            "id": "lock-lock_aod_blur_radius",
+            "kind": "sliderRow",
+            "label": "Радиус размытия AOD"
+          }
+        ]
+      },
+      {
+        "caption": "Анимация разблокировки",
+        "items": [
+          {
+            "id": "lock-lock_unlock_speed",
+            "kind": "sliderRow",
+            "label": "Скорость разблокировки"
+          },
+          {
+            "id": "lock-lock_unlock_smoothness",
+            "kind": "sliderRow",
+            "label": "Плавность"
+          },
+          {
+            "id": "lock-lock_unlock_travel",
+            "kind": "sliderRow",
+            "label": "Расстояние"
+          },
+          {
+            "id": "lock-lock_unlock_impulse",
+            "kind": "sliderRow",
+            "label": "Импульс"
+          },
+          {
+            "id": "lock-lock_unlock_blur",
+            "kind": "sliderRow",
+            "label": "Размытие при разблокировке"
           }
         ]
       },
@@ -3171,13 +3784,6 @@
             "end": "50%"
           },
           {
-            "id": "lock-soft_glass_response",
-            "kind": "sliderRow",
-            "label": "Чувствительность к наклону",
-            "value": 50,
-            "end": "50%"
-          },
-          {
             "id": "lock-soft_glass_width",
             "kind": "sliderRow",
             "label": "Ширина зоны преломления",
@@ -3192,7 +3798,7 @@
           {
             "id": "lock-4-0",
             "kind": "arrowRow",
-            "label": "Ваши настройки",
+            "label": "Сохранённые настройки",
             "to": "presets"
           }
         ]
@@ -3205,6 +3811,41 @@
             "kind": "arrowRow",
             "label": "Варианты перезапуска",
             "to": "restarts"
+          }
+        ]
+      },
+      {
+        "caption": "Мягкий свет уведомлений",
+        "items": [
+          {
+            "id": "restore-lock_notifications_soft_refraction",
+            "kind": "sliderRow",
+            "label": "Преломление света"
+          },
+          {
+            "id": "restore-lock_notifications_soft_dimming",
+            "kind": "sliderRow",
+            "label": "Затемнение"
+          },
+          {
+            "id": "restore-lock_notifications_soft_warmth",
+            "kind": "sliderRow",
+            "label": "Температура цвета"
+          },
+          {
+            "id": "restore-lock_notifications_soft_saturation",
+            "kind": "sliderRow",
+            "label": "Насыщенность"
+          },
+          {
+            "id": "restore-lock_notifications_soft_exposure",
+            "kind": "sliderRow",
+            "label": "Экспозиция"
+          },
+          {
+            "id": "restore-lock_notifications_soft_contrast",
+            "kind": "sliderRow",
+            "label": "Контрастность"
           }
         ]
       }
@@ -3235,14 +3876,14 @@
           {
             "id": "lock-colors-4-0",
             "kind": "sliderRow",
-            "label": "Насыщенность",
+            "label": "Насыщенность · Все элементы",
             "value": 65,
             "end": "65%"
           },
           {
             "id": "lock-colors-4-1",
             "kind": "sliderRow",
-            "label": "Яркость блюра",
+            "label": "Яркость блюра · Все элементы",
             "value": 50,
             "end": "50%"
           }
@@ -3254,40 +3895,40 @@
           {
             "id": "lock-colors-ui_background_color",
             "kind": "switchRow",
-            "label": "Цвет подложки",
+            "label": "Цвет подложки · Все элементы",
             "checked": false
           },
           {
             "id": "lock-colors-ui_coloring_wallpaper",
             "kind": "switchRow",
-            "label": "Цвета обоев",
+            "label": "Цвета обоев · Все элементы",
             "checked": false
           },
           {
             "id": "lock-colors-ui_plate_opacity",
             "kind": "sliderRow",
-            "label": "Непрозрачность подложки",
+            "label": "Непрозрачность подложки · Все элементы",
             "value": 50,
             "end": "50%"
           },
           {
             "id": "lock-colors-ui_tint_transparency",
             "kind": "sliderRow",
-            "label": "Яркость тона",
+            "label": "Яркость тона · Все элементы",
             "value": 50,
             "end": "50%"
           },
           {
             "id": "lock-colors-ui_tint_lightness",
             "kind": "sliderRow",
-            "label": "Светлота тона",
+            "label": "Светлота тона · Все элементы",
             "value": 50,
             "end": "50%"
           },
           {
             "id": "lock-colors-ui_hue",
             "kind": "sliderRow",
-            "label": "Цветовой тон",
+            "label": "Цветовой тон · Все элементы",
             "value": 50,
             "end": "50%"
           }
@@ -3406,6 +4047,176 @@
             "end": "50%"
           }
         ]
+      },
+      {
+        "caption": "Виджеты экрана блокировки",
+        "items": [
+          {
+            "id": "lock-colors-lock_widgets_wallpaper_tint",
+            "kind": "switchRow",
+            "label": "Цвет обоев"
+          },
+          {
+            "id": "lock-colors-lock_widgets_tint_saturation",
+            "kind": "sliderRow",
+            "label": "Насыщенность цвета обоев"
+          },
+          {
+            "id": "lock-colors-lock_widgets_tint_transparency",
+            "kind": "sliderRow",
+            "label": "Прозрачность цвета обоев"
+          }
+        ]
+      },
+      {
+        "caption": "Кнопки PIN",
+        "items": [
+          {
+            "id": "restore-surface_6_tint_enabled",
+            "kind": "switchRow",
+            "label": "Тонировка"
+          },
+          {
+            "id": "restore-surface_6_tint_wallpaper",
+            "kind": "switchRow",
+            "label": "Цвета обоев"
+          },
+          {
+            "id": "restore-surface_6_tint_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность"
+          },
+          {
+            "id": "restore-surface_6_tint_lightness",
+            "kind": "sliderRow",
+            "label": "Светлота"
+          }
+        ]
+      },
+      {
+        "caption": "Цифры часов",
+        "items": [
+          {
+            "id": "restore-surface_7_tint_enabled",
+            "kind": "switchRow",
+            "label": "Тонировка"
+          },
+          {
+            "id": "restore-surface_7_tint_wallpaper",
+            "kind": "switchRow",
+            "label": "Цвета обоев"
+          },
+          {
+            "id": "restore-surface_7_tint_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность"
+          },
+          {
+            "id": "restore-surface_7_tint_lightness",
+            "kind": "sliderRow",
+            "label": "Светлота"
+          }
+        ]
+      },
+      {
+        "caption": "Уведомления",
+        "items": [
+          {
+            "id": "restore-surface_8_tint_enabled",
+            "kind": "switchRow",
+            "label": "Тонировка"
+          },
+          {
+            "id": "restore-surface_8_tint_wallpaper",
+            "kind": "switchRow",
+            "label": "Цвета обоев"
+          },
+          {
+            "id": "restore-surface_8_tint_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность"
+          },
+          {
+            "id": "restore-surface_8_tint_lightness",
+            "kind": "sliderRow",
+            "label": "Светлота"
+          }
+        ]
+      },
+      {
+        "caption": "Нижние ярлыки",
+        "items": [
+          {
+            "id": "restore-surface_9_tint_enabled",
+            "kind": "switchRow",
+            "label": "Тонировка"
+          },
+          {
+            "id": "restore-surface_9_tint_wallpaper",
+            "kind": "switchRow",
+            "label": "Цвета обоев"
+          },
+          {
+            "id": "restore-surface_9_tint_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность"
+          },
+          {
+            "id": "restore-surface_9_tint_lightness",
+            "kind": "sliderRow",
+            "label": "Светлота"
+          }
+        ]
+      },
+      {
+        "caption": "Виджеты",
+        "items": [
+          {
+            "id": "restore-surface_10_tint_enabled",
+            "kind": "switchRow",
+            "label": "Тонировка"
+          },
+          {
+            "id": "restore-surface_10_tint_wallpaper",
+            "kind": "switchRow",
+            "label": "Цвета обоев"
+          },
+          {
+            "id": "restore-surface_10_tint_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность"
+          },
+          {
+            "id": "restore-surface_10_tint_lightness",
+            "kind": "sliderRow",
+            "label": "Светлота"
+          }
+        ]
+      },
+      {
+        "caption": "Капсула счётчика",
+        "items": [
+          {
+            "id": "restore-surface_11_tint_enabled",
+            "kind": "switchRow",
+            "label": "Тонировка"
+          },
+          {
+            "id": "restore-surface_11_tint_wallpaper",
+            "kind": "switchRow",
+            "label": "Цвета обоев"
+          },
+          {
+            "id": "restore-surface_11_tint_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность"
+          },
+          {
+            "id": "restore-surface_11_tint_lightness",
+            "kind": "sliderRow",
+            "label": "Светлота"
+          }
+        ]
       }
     ],
     "selectedTab": 1,
@@ -3434,7 +4245,7 @@
           {
             "id": "lock-style-3-0",
             "kind": "dropdownRow",
-            "label": "Тип стекла",
+            "label": "Тип стекла · Все элементы",
             "tabs": [
               {
                 "label": "Frosted"
@@ -3454,14 +4265,14 @@
           {
             "id": "lock-style-3-1",
             "kind": "sliderRow",
-            "label": "Радиус размытия",
+            "label": "Радиус размытия · Все элементы",
             "value": 52,
             "end": "52%"
           },
           {
             "id": "lock-style-3-2",
             "kind": "sliderRow",
-            "label": "Резкость размытия",
+            "label": "Резкость размытия · Все элементы",
             "value": 50,
             "end": "50%"
           }
@@ -3473,49 +4284,41 @@
           {
             "id": "lock-style-ui_glass_dispersion",
             "kind": "sliderRow",
-            "label": "Дисперсия по краям",
+            "label": "Дисперсия по краям · Все элементы",
             "value": 50,
             "end": "50%"
           },
           {
             "id": "lock-style-ui_glass_opacity",
             "kind": "sliderRow",
-            "label": "Непрозрачность оттенка",
+            "label": "Непрозрачность оттенка · Все элементы",
             "value": 50,
             "end": "50%"
           },
           {
             "id": "lock-style-ui_glass_glow",
             "kind": "sliderRow",
-            "label": "Прозрачность снизу",
+            "label": "Прозрачность снизу · Все элементы",
             "value": 50,
             "end": "50%"
           },
           {
             "id": "lock-style-ui_liquid_distortion",
             "kind": "sliderRow",
-            "label": "Сила преломления",
+            "label": "Сила преломления · Все элементы",
             "value": 50,
             "end": "50%"
           },
           {
             "id": "lock-style-ui_glass_corner",
             "kind": "sliderRow",
-            "label": "Скругление",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "lock-style-ui_glass_rim",
-            "kind": "sliderRow",
-            "label": "Стеклянная кромка",
-            "value": 50,
-            "end": "50%"
+            "label": "Скругление уведомлений",
+            "value": 50
           },
           {
             "id": "lock-style-ui_liquid_width",
             "kind": "sliderRow",
-            "label": "Ширина зоны преломления",
+            "label": "Ширина зоны преломления · Все элементы",
             "value": 50,
             "end": "50%"
           }
@@ -3712,6 +4515,296 @@
             "end": "50%"
           }
         ]
+      },
+      {
+        "caption": "Новый движок и мягкий свет",
+        "items": [
+          {
+            "id": "lock-style-lock_notifications_new_engine_power",
+            "kind": "sliderRow",
+            "label": "Сила линзы · Все элементы"
+          },
+          {
+            "id": "lock-style-lock_notifications_new_engine_soft_width",
+            "kind": "sliderRow",
+            "label": "Ширина преломления «Мягкого света» · Все элементы"
+          }
+        ]
+      },
+      {
+        "caption": "Кнопки PIN",
+        "items": [
+          {
+            "id": "restore-lock_pin_width",
+            "kind": "sliderRow",
+            "label": "Ширина зоны преломления"
+          },
+          {
+            "id": "restore-lock_pin_distortion",
+            "kind": "sliderRow",
+            "label": "Сила преломления"
+          },
+          {
+            "id": "restore-lock_pin_dispersion",
+            "kind": "sliderRow",
+            "label": "Дисперсия"
+          },
+          {
+            "id": "restore-lock_pin_new_engine_power",
+            "kind": "sliderRow",
+            "label": "Сила линзы"
+          },
+          {
+            "id": "restore-lock_pin_new_engine_lens_height",
+            "kind": "sliderRow",
+            "label": "Высота линзы"
+          },
+          {
+            "id": "restore-lock_pin_new_engine_backdrop_brightness",
+            "kind": "sliderRow",
+            "label": "Яркость фона стекла"
+          },
+          {
+            "id": "restore-lock_pin_new_engine_blur_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность размытия"
+          },
+          {
+            "id": "restore-lock_pin_new_engine_soft_width",
+            "kind": "sliderRow",
+            "label": "Ширина мягкого света"
+          }
+        ]
+      },
+      {
+        "caption": "Цифры часов",
+        "items": [
+          {
+            "id": "restore-lock_clock_width",
+            "kind": "sliderRow",
+            "label": "Ширина зоны преломления"
+          },
+          {
+            "id": "restore-lock_clock_distortion",
+            "kind": "sliderRow",
+            "label": "Сила преломления"
+          },
+          {
+            "id": "restore-lock_clock_dispersion",
+            "kind": "sliderRow",
+            "label": "Дисперсия"
+          },
+          {
+            "id": "restore-lock_clock_new_engine_power",
+            "kind": "sliderRow",
+            "label": "Сила линзы"
+          },
+          {
+            "id": "restore-lock_clock_new_engine_lens_height",
+            "kind": "sliderRow",
+            "label": "Высота линзы"
+          },
+          {
+            "id": "restore-lock_clock_new_engine_backdrop_brightness",
+            "kind": "sliderRow",
+            "label": "Яркость фона стекла"
+          },
+          {
+            "id": "restore-lock_clock_new_engine_blur_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность размытия"
+          },
+          {
+            "id": "restore-lock_clock_new_engine_soft_width",
+            "kind": "sliderRow",
+            "label": "Ширина мягкого света"
+          }
+        ]
+      },
+      {
+        "caption": "Уведомления",
+        "items": [
+          {
+            "id": "restore-lock_notifications_width",
+            "kind": "sliderRow",
+            "label": "Ширина зоны преломления"
+          },
+          {
+            "id": "restore-lock_notifications_distortion",
+            "kind": "sliderRow",
+            "label": "Сила преломления"
+          },
+          {
+            "id": "restore-lock_notifications_dispersion",
+            "kind": "sliderRow",
+            "label": "Дисперсия"
+          },
+          {
+            "id": "restore-lock_notifications_new_engine_power",
+            "kind": "sliderRow",
+            "label": "Сила линзы"
+          },
+          {
+            "id": "restore-lock_notifications_new_engine_lens_height",
+            "kind": "sliderRow",
+            "label": "Высота линзы"
+          },
+          {
+            "id": "restore-lock_notifications_new_engine_backdrop_brightness",
+            "kind": "sliderRow",
+            "label": "Яркость фона стекла"
+          },
+          {
+            "id": "restore-lock_notifications_new_engine_blur_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность размытия"
+          },
+          {
+            "id": "restore-lock_notifications_new_engine_soft_width",
+            "kind": "sliderRow",
+            "label": "Ширина мягкого света"
+          }
+        ]
+      },
+      {
+        "caption": "Нижние ярлыки",
+        "items": [
+          {
+            "id": "restore-lock_left_width",
+            "kind": "sliderRow",
+            "label": "Ширина зоны преломления"
+          },
+          {
+            "id": "restore-lock_left_distortion",
+            "kind": "sliderRow",
+            "label": "Сила преломления"
+          },
+          {
+            "id": "restore-lock_left_dispersion",
+            "kind": "sliderRow",
+            "label": "Дисперсия"
+          },
+          {
+            "id": "restore-lock_left_new_engine_power",
+            "kind": "sliderRow",
+            "label": "Сила линзы"
+          },
+          {
+            "id": "restore-lock_left_new_engine_lens_height",
+            "kind": "sliderRow",
+            "label": "Высота линзы"
+          },
+          {
+            "id": "restore-lock_left_new_engine_backdrop_brightness",
+            "kind": "sliderRow",
+            "label": "Яркость фона стекла"
+          },
+          {
+            "id": "restore-lock_left_new_engine_blur_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность размытия"
+          },
+          {
+            "id": "restore-lock_left_new_engine_soft_width",
+            "kind": "sliderRow",
+            "label": "Ширина мягкого света"
+          }
+        ]
+      },
+      {
+        "caption": "Виджеты",
+        "items": [
+          {
+            "id": "restore-lock_widgets_corner",
+            "kind": "sliderRow",
+            "label": "Скругление виджетов"
+          },
+          {
+            "id": "restore-lock_widgets_width",
+            "kind": "sliderRow",
+            "label": "Ширина зоны преломления"
+          },
+          {
+            "id": "restore-lock_widgets_distortion",
+            "kind": "sliderRow",
+            "label": "Сила преломления"
+          },
+          {
+            "id": "restore-lock_widgets_dispersion",
+            "kind": "sliderRow",
+            "label": "Дисперсия"
+          },
+          {
+            "id": "restore-lock_widgets_new_engine_power",
+            "kind": "sliderRow",
+            "label": "Сила линзы"
+          },
+          {
+            "id": "restore-lock_widgets_new_engine_lens_height",
+            "kind": "sliderRow",
+            "label": "Высота линзы"
+          },
+          {
+            "id": "restore-lock_widgets_new_engine_backdrop_brightness",
+            "kind": "sliderRow",
+            "label": "Яркость фона стекла"
+          },
+          {
+            "id": "restore-lock_widgets_new_engine_blur_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность размытия"
+          },
+          {
+            "id": "restore-lock_widgets_new_engine_soft_width",
+            "kind": "sliderRow",
+            "label": "Ширина мягкого света"
+          }
+        ]
+      },
+      {
+        "caption": "Капсула счётчика",
+        "items": [
+          {
+            "id": "restore-lock_capsule_width",
+            "kind": "sliderRow",
+            "label": "Ширина зоны преломления"
+          },
+          {
+            "id": "restore-lock_capsule_distortion",
+            "kind": "sliderRow",
+            "label": "Сила преломления"
+          },
+          {
+            "id": "restore-lock_capsule_dispersion",
+            "kind": "sliderRow",
+            "label": "Дисперсия"
+          },
+          {
+            "id": "restore-lock_capsule_new_engine_power",
+            "kind": "sliderRow",
+            "label": "Сила линзы"
+          },
+          {
+            "id": "restore-lock_capsule_new_engine_lens_height",
+            "kind": "sliderRow",
+            "label": "Высота линзы"
+          },
+          {
+            "id": "restore-lock_capsule_new_engine_backdrop_brightness",
+            "kind": "sliderRow",
+            "label": "Яркость фона стекла"
+          },
+          {
+            "id": "restore-lock_capsule_new_engine_blur_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность размытия"
+          },
+          {
+            "id": "restore-lock_capsule_new_engine_soft_width",
+            "kind": "sliderRow",
+            "label": "Ширина мягкого света"
+          }
+        ]
       }
     ],
     "selectedTab": 2,
@@ -3788,7 +4881,7 @@
           {
             "id": "glass-4-0",
             "kind": "arrowRow",
-            "label": "Ваши настройки",
+            "label": "Сохранённые настройки",
             "to": "presets"
           }
         ]
@@ -3954,13 +5047,6 @@
             "end": "50%"
           },
           {
-            "id": "glass-style-ui_glass_rim",
-            "kind": "sliderRow",
-            "label": "Стеклянная кромка",
-            "value": 50,
-            "end": "50%"
-          },
-          {
             "id": "glass-style-ui_liquid_width",
             "kind": "sliderRow",
             "label": "Ширина зоны преломления",
@@ -4026,12 +5112,6 @@
         "caption": "Стекло «Мягкий свет»",
         "items": [
           {
-            "id": "shade-5-2",
-            "kind": "switchRow",
-            "label": "Блик реагирует на наклон",
-            "checked": false
-          },
-          {
             "id": "shade-5-1",
             "kind": "sliderRow",
             "label": "Размытие стекла",
@@ -4068,13 +5148,6 @@
       {
         "caption": "Мягкий свет",
         "items": [
-          {
-            "id": "shade-soft_glass_response",
-            "kind": "sliderRow",
-            "label": "Чувствительность к наклону",
-            "value": 50,
-            "end": "50%"
-          },
           {
             "id": "shade-soft_glass_width",
             "kind": "sliderRow",
@@ -4125,6 +5198,24 @@
             "label": "Гибкая сетка",
             "to": "flex-grid",
             "icon": "Tune"
+          },
+          {
+            "id": "shade-component-radius",
+            "label": "Радиус размытия элемента",
+            "kind": "sliderRow",
+            "supporting": "Для режима «Свои параметры»"
+          },
+          {
+            "id": "shade-component-opacity",
+            "label": "Непрозрачность элемента",
+            "kind": "sliderRow",
+            "supporting": "Для режима «Свои параметры»"
+          },
+          {
+            "id": "shade-component-blur_opacity",
+            "label": "Непрозрачность размытия элемента",
+            "kind": "sliderRow",
+            "supporting": "Для режима «Свои параметры»"
           }
         ]
       },
@@ -4217,23 +5308,9 @@
             "end": "50%"
           },
           {
-            "id": "shade-shade_glass_highlight_opacity",
-            "kind": "sliderRow",
-            "label": "Непрозрачность блика",
-            "value": 50,
-            "end": "50%"
-          },
-          {
             "id": "shade-shade_glass_opacity",
             "kind": "sliderRow",
             "label": "Непрозрачность стекла",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "shade-shade_glass_rim",
-            "kind": "sliderRow",
-            "label": "Подсветка краёв",
             "value": 50,
             "end": "50%"
           },
@@ -4247,9 +5324,8 @@
           {
             "id": "shade-shade_glass_radius",
             "kind": "sliderRow",
-            "label": "Радиус размытия",
-            "value": 50,
-            "end": "50%"
+            "label": "Радиус размытия панели · обычный движок",
+            "value": 50
           },
           {
             "id": "shade-shade_glass_corner",
@@ -4262,27 +5338,6 @@
             "id": "shade-shade_glass_strength",
             "kind": "sliderRow",
             "label": "Сила преломления",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "shade-shade_glass_highlight_width",
-            "kind": "sliderRow",
-            "label": "Ширина блика",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "shade-shade_glass_outline_width",
-            "kind": "sliderRow",
-            "label": "Ширина контура",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "shade-shade_glass_highlight_brightness",
-            "kind": "sliderRow",
-            "label": "Яркость блика",
             "value": 50,
             "end": "50%"
           },
@@ -4308,6 +5363,116 @@
             "id": "shade-shade_glass_reset",
             "kind": "button",
             "label": "Сбросить настройки панели"
+          }
+        ]
+      },
+      {
+        "caption": "Свет и цвет",
+        "items": [
+          {
+            "id": "restore-shade_glass_control_soft_release_035",
+            "kind": "switchRow",
+            "label": "Стекло версии 0.3.5"
+          },
+          {
+            "id": "restore-shade_glass_control_soft_refraction",
+            "kind": "sliderRow",
+            "label": "Преломление света"
+          },
+          {
+            "id": "restore-shade_glass_control_soft_dimming",
+            "kind": "sliderRow",
+            "label": "Затемнение"
+          },
+          {
+            "id": "restore-shade_glass_control_soft_warmth",
+            "kind": "sliderRow",
+            "label": "Температура цвета"
+          },
+          {
+            "id": "restore-shade_glass_control_soft_keep_white",
+            "kind": "switchRow",
+            "label": "Сохранять белый цвет"
+          }
+        ]
+      },
+      {
+        "caption": "Оптика нового движка",
+        "items": [
+          {
+            "id": "restore-shade_glass_control_kyant_engine_power",
+            "kind": "sliderRow",
+            "label": "Сила линзы"
+          },
+          {
+            "id": "restore-shade_glass_control_kyant_engine_lens_height",
+            "kind": "sliderRow",
+            "label": "Высота линзы"
+          },
+          {
+            "id": "restore-shade_glass_control_kyant_engine_backdrop_brightness",
+            "kind": "sliderRow",
+            "label": "Яркость фона стекла"
+          },
+          {
+            "id": "restore-shade_glass_control_kyant_engine_blur_radius",
+            "kind": "sliderRow",
+            "label": "Радиус размытия нового движка"
+          }
+        ]
+      },
+      {
+        "caption": "Фон центра управления",
+        "items": [
+          {
+            "id": "restore-shade_glass_disable_backdrop_zoom",
+            "kind": "switchRow",
+            "label": "Отключить увеличение фона"
+          },
+          {
+            "id": "restore-shade_glass_control_background_radius",
+            "kind": "sliderRow",
+            "label": "Радиус размытия"
+          },
+          {
+            "id": "restore-shade_glass_control_background_blur_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность размытия"
+          },
+          {
+            "id": "restore-shade_glass_control_background_brightness",
+            "kind": "sliderRow",
+            "label": "Яркость фона"
+          }
+        ]
+      },
+      {
+        "caption": "Оформление плиток",
+        "items": [
+          {
+            "id": "restore-shade_glass_control_tile_blur_radius",
+            "kind": "sliderRow",
+            "label": "Радиус размытия плиток"
+          },
+          {
+            "id": "restore-shade_glass_control_tile_hue",
+            "kind": "sliderRow",
+            "label": "Цветовой тон плиток"
+          },
+          {
+            "id": "restore-shade_glass_control_tile_saturation",
+            "kind": "sliderRow",
+            "label": "Насыщенность плиток"
+          },
+          {
+            "id": "restore-shade_glass_control_tile_brightness",
+            "kind": "sliderRow",
+            "label": "Яркость плиток"
+          },
+          {
+            "id": "restore-shade_glass_control_tile_tint_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность цвета"
           }
         ]
       }
@@ -4364,12 +5529,6 @@
         "caption": "Стекло «Мягкий свет»",
         "items": [
           {
-            "id": "notifications-5-2",
-            "kind": "switchRow",
-            "label": "Блик реагирует на наклон",
-            "checked": false
-          },
-          {
             "id": "notifications-5-1",
             "kind": "sliderRow",
             "label": "Размытие стекла",
@@ -4388,13 +5547,6 @@
       {
         "caption": "Мягкий свет",
         "items": [
-          {
-            "id": "notifications-soft_glass_response",
-            "kind": "sliderRow",
-            "label": "Чувствительность к наклону",
-            "value": 50,
-            "end": "50%"
-          },
           {
             "id": "notifications-soft_glass_width",
             "kind": "sliderRow",
@@ -4429,6 +5581,24 @@
               }
             ],
             "selected": 0
+          },
+          {
+            "id": "notifications-component-radius",
+            "label": "Радиус размытия элемента",
+            "kind": "sliderRow",
+            "supporting": "Для режима «Свои параметры»"
+          },
+          {
+            "id": "notifications-component-opacity",
+            "label": "Непрозрачность элемента",
+            "kind": "sliderRow",
+            "supporting": "Для режима «Свои параметры»"
+          },
+          {
+            "id": "notifications-component-blur_opacity",
+            "label": "Непрозрачность размытия элемента",
+            "kind": "sliderRow",
+            "supporting": "Для режима «Свои параметры»"
           }
         ]
       },
@@ -4521,23 +5691,9 @@
             "end": "50%"
           },
           {
-            "id": "notifications-shade_glass_highlight_opacity",
-            "kind": "sliderRow",
-            "label": "Непрозрачность блика",
-            "value": 50,
-            "end": "50%"
-          },
-          {
             "id": "notifications-shade_glass_opacity",
             "kind": "sliderRow",
             "label": "Непрозрачность стекла",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "notifications-shade_glass_rim",
-            "kind": "sliderRow",
-            "label": "Подсветка краёв",
             "value": 50,
             "end": "50%"
           },
@@ -4551,9 +5707,8 @@
           {
             "id": "notifications-shade_glass_radius",
             "kind": "sliderRow",
-            "label": "Радиус размытия",
-            "value": 50,
-            "end": "50%"
+            "label": "Радиус размытия панели · обычный движок",
+            "value": 50
           },
           {
             "id": "notifications-shade_glass_corner",
@@ -4566,20 +5721,6 @@
             "id": "notifications-shade_glass_strength",
             "kind": "sliderRow",
             "label": "Сила преломления",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "notifications-shade_glass_highlight_width",
-            "kind": "sliderRow",
-            "label": "Ширина блика",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "notifications-shade_glass_highlight_brightness",
-            "kind": "sliderRow",
-            "label": "Яркость блика",
             "value": 50,
             "end": "50%"
           },
@@ -4605,6 +5746,56 @@
             "id": "notifications-shade_glass_reset",
             "kind": "button",
             "label": "Сбросить настройки панели"
+          }
+        ]
+      },
+      {
+        "caption": "Свет и цвет",
+        "items": [
+          {
+            "id": "restore-shade_glass_notifications_soft_release_035",
+            "kind": "switchRow",
+            "label": "Стекло версии 0.3.5"
+          },
+          {
+            "id": "restore-shade_glass_notifications_soft_refraction",
+            "kind": "sliderRow",
+            "label": "Преломление света"
+          },
+          {
+            "id": "restore-shade_glass_notifications_soft_dimming",
+            "kind": "sliderRow",
+            "label": "Затемнение"
+          },
+          {
+            "id": "restore-shade_glass_notifications_soft_warmth",
+            "kind": "sliderRow",
+            "label": "Температура цвета"
+          }
+        ]
+      },
+      {
+        "caption": "Оптика нового движка",
+        "items": [
+          {
+            "id": "restore-shade_glass_notifications_kyant_engine_power",
+            "kind": "sliderRow",
+            "label": "Сила линзы"
+          },
+          {
+            "id": "restore-shade_glass_notifications_kyant_engine_lens_height",
+            "kind": "sliderRow",
+            "label": "Высота линзы"
+          },
+          {
+            "id": "restore-shade_glass_notifications_kyant_engine_backdrop_brightness",
+            "kind": "sliderRow",
+            "label": "Яркость фона стекла"
+          },
+          {
+            "id": "restore-shade_glass_notifications_kyant_engine_blur_radius",
+            "kind": "sliderRow",
+            "label": "Радиус размытия нового движка"
           }
         ]
       }
@@ -4654,18 +5845,65 @@
         "caption": "Мягкий свет",
         "items": [
           {
-            "id": "sidebar-soft_glass_response",
-            "kind": "sliderRow",
-            "label": "Чувствительность к наклону",
-            "value": 50,
-            "end": "50%"
-          },
-          {
             "id": "sidebar-soft_glass_width",
             "kind": "sliderRow",
             "label": "Ширина зоны преломления",
             "value": 50,
             "end": "50%"
+          }
+        ]
+      },
+      {
+        "caption": "Материал",
+        "items": [
+          {
+            "id": "restore-sidebar_soft_material",
+            "kind": "dropdownRow",
+            "label": "Тип стекла",
+            "tabs": [
+              {
+                "label": "Мягкий свет"
+              },
+              {
+                "label": "Frosted"
+              },
+              {
+                "label": "Liquid Glass"
+              },
+              {
+                "label": "Новый движок"
+              }
+            ]
+          },
+          {
+            "id": "restore-sidebar_soft_refraction",
+            "kind": "sliderRow",
+            "label": "Преломление света"
+          },
+          {
+            "id": "restore-sidebar_soft_dimming",
+            "kind": "sliderRow",
+            "label": "Затемнение"
+          },
+          {
+            "id": "restore-sidebar_soft_warmth",
+            "kind": "sliderRow",
+            "label": "Температура цвета"
+          },
+          {
+            "id": "restore-sidebar_soft_saturation",
+            "kind": "sliderRow",
+            "label": "Насыщенность"
+          },
+          {
+            "id": "restore-sidebar_soft_exposure",
+            "kind": "sliderRow",
+            "label": "Экспозиция"
+          },
+          {
+            "id": "restore-sidebar_soft_contrast",
+            "kind": "sliderRow",
+            "label": "Контрастность"
           }
         ]
       }
@@ -4676,7 +5914,32 @@
     "title": "Свет и оптика",
     "sections": [
       {
-        "caption": "",
+        "caption": "Управление освещением",
+        "items": [
+          {
+            "id": "light-feature_section_light",
+            "kind": "switchRow",
+            "label": "Включить раздел"
+          },
+          {
+            "id": "restore-edge_light_enabled",
+            "kind": "switchRow",
+            "label": "Освещение поверхностей"
+          },
+          {
+            "id": "light-edge_light_sensitivity",
+            "kind": "sliderRow",
+            "label": "Чувствительность к наклону"
+          },
+          {
+            "id": "light-edge_light_smoothing",
+            "kind": "sliderRow",
+            "label": "Сглаживание движения"
+          }
+        ]
+      },
+      {
+        "caption": "Иконки",
         "items": [
           {
             "id": "light-2-2",
@@ -4698,50 +5961,443 @@
             "label": "Направление света",
             "value": 25,
             "end": "90°"
-          }
-        ]
-      },
-      {
-        "caption": "Подсветка и контур",
-        "items": [
+          },
           {
             "id": "light-ui_dark_contour_strength",
             "kind": "switchRow",
-            "label": "Непрозрачность контура",
+            "label": "Тёмный контур",
             "checked": false
-          },
-          {
-            "id": "light-ui_logo_outline",
-            "kind": "switchRow",
-            "label": "Окантовка логотипов",
-            "checked": true
           },
           {
             "id": "light-edge_strength",
             "kind": "switchRow",
-            "label": "Сила блика",
+            "label": "Подсветка кромки",
             "checked": true
           },
           {
-            "id": "light-ui_logo_outline_opacity",
+            "id": "light-edge_strength_value",
             "kind": "sliderRow",
-            "label": "Непрозрачность окантовки",
-            "value": 100,
-            "end": "100%"
+            "label": "Сила блика"
           },
           {
-            "id": "light-ui_logo_outline_width",
+            "id": "light-edge_width",
             "kind": "sliderRow",
-            "label": "Толщина окантовки",
-            "value": 16,
-            "end": "16%"
+            "label": "Ширина блика"
           },
           {
-            "id": "light-ui_logo_outline_brightness",
+            "id": "light-edge_motion",
+            "kind": "switchRow",
+            "label": "Динамический блик"
+          },
+          {
+            "id": "light-edge_dark_opacity",
             "kind": "sliderRow",
-            "label": "Яркость окантовки",
-            "value": 90,
-            "end": "90%"
+            "label": "Непрозрачность контура"
+          },
+          {
+            "id": "light-edge_dark_width_qdp",
+            "kind": "sliderRow",
+            "label": "Толщина контура"
+          },
+          {
+            "id": "light-edge_dark_softness",
+            "kind": "sliderRow",
+            "label": "Мягкость контура"
+          },
+          {
+            "id": "light-edge_dark_overlap",
+            "kind": "switchRow",
+            "label": "Перекрытие кромки"
+          }
+        ]
+      },
+      {
+        "caption": "Папки",
+        "items": [
+          {
+            "id": "restore-edge_folders_enabled",
+            "kind": "switchRow",
+            "label": "Подсветка кромки"
+          },
+          {
+            "id": "restore-edge_folders_strength",
+            "kind": "sliderRow",
+            "label": "Сила блика"
+          },
+          {
+            "id": "restore-edge_folders_motion",
+            "kind": "switchRow",
+            "label": "Динамический блик"
+          },
+          {
+            "id": "restore-edge_folders_direction",
+            "kind": "sliderRow",
+            "label": "Направление света"
+          },
+          {
+            "id": "restore-edge_folders_width",
+            "kind": "sliderRow",
+            "label": "Ширина блика"
+          },
+          {
+            "id": "restore-edge_folders_softness",
+            "kind": "sliderRow",
+            "label": "Мягкость кромки"
+          },
+          {
+            "id": "restore-edge_folders_spread",
+            "kind": "sliderRow",
+            "label": "Длина блика"
+          },
+          {
+            "id": "restore-edge_folders_dark_enabled",
+            "kind": "switchRow",
+            "label": "Тёмный контур"
+          },
+          {
+            "id": "restore-edge_folders_dark_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность контура"
+          },
+          {
+            "id": "restore-edge_folders_dark_width_qdp",
+            "kind": "sliderRow",
+            "label": "Толщина контура"
+          },
+          {
+            "id": "restore-edge_folders_dark_softness",
+            "kind": "sliderRow",
+            "label": "Мягкость контура"
+          },
+          {
+            "id": "restore-edge_folders_dark_overlap",
+            "kind": "switchRow",
+            "label": "Перекрытие кромки"
+          }
+        ]
+      },
+      {
+        "caption": "Виджеты",
+        "items": [
+          {
+            "id": "restore-edge_photo_enabled",
+            "kind": "switchRow",
+            "label": "Подсветка кромки"
+          },
+          {
+            "id": "restore-edge_photo_strength",
+            "kind": "sliderRow",
+            "label": "Сила блика"
+          },
+          {
+            "id": "restore-edge_photo_motion",
+            "kind": "switchRow",
+            "label": "Динамический блик"
+          },
+          {
+            "id": "restore-edge_photo_direction",
+            "kind": "sliderRow",
+            "label": "Направление света"
+          },
+          {
+            "id": "restore-edge_photo_width",
+            "kind": "sliderRow",
+            "label": "Ширина блика"
+          },
+          {
+            "id": "restore-edge_photo_softness",
+            "kind": "sliderRow",
+            "label": "Мягкость кромки"
+          },
+          {
+            "id": "restore-edge_photo_spread",
+            "kind": "sliderRow",
+            "label": "Длина блика"
+          },
+          {
+            "id": "restore-edge_photo_dark_enabled",
+            "kind": "switchRow",
+            "label": "Тёмный контур"
+          },
+          {
+            "id": "restore-edge_photo_dark_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность контура"
+          },
+          {
+            "id": "restore-edge_photo_dark_width_qdp",
+            "kind": "sliderRow",
+            "label": "Толщина контура"
+          },
+          {
+            "id": "restore-edge_photo_dark_softness",
+            "kind": "sliderRow",
+            "label": "Мягкость контура"
+          },
+          {
+            "id": "restore-edge_photo_dark_overlap",
+            "kind": "switchRow",
+            "label": "Перекрытие кромки"
+          }
+        ]
+      },
+      {
+        "caption": "Док",
+        "items": [
+          {
+            "id": "restore-edge_dock_enabled",
+            "kind": "switchRow",
+            "label": "Подсветка кромки"
+          },
+          {
+            "id": "restore-edge_dock_strength",
+            "kind": "sliderRow",
+            "label": "Сила блика"
+          },
+          {
+            "id": "restore-edge_dock_motion",
+            "kind": "switchRow",
+            "label": "Динамический блик"
+          },
+          {
+            "id": "restore-edge_dock_direction",
+            "kind": "sliderRow",
+            "label": "Направление света"
+          },
+          {
+            "id": "restore-edge_dock_width",
+            "kind": "sliderRow",
+            "label": "Ширина блика"
+          },
+          {
+            "id": "restore-edge_dock_softness",
+            "kind": "sliderRow",
+            "label": "Мягкость кромки"
+          },
+          {
+            "id": "restore-edge_dock_spread",
+            "kind": "sliderRow",
+            "label": "Длина блика"
+          },
+          {
+            "id": "restore-edge_dock_dark_enabled",
+            "kind": "switchRow",
+            "label": "Тёмный контур"
+          },
+          {
+            "id": "restore-edge_dock_dark_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность контура"
+          },
+          {
+            "id": "restore-edge_dock_dark_width_qdp",
+            "kind": "sliderRow",
+            "label": "Толщина контура"
+          },
+          {
+            "id": "restore-edge_dock_dark_softness",
+            "kind": "sliderRow",
+            "label": "Мягкость контура"
+          },
+          {
+            "id": "restore-edge_dock_dark_overlap",
+            "kind": "switchRow",
+            "label": "Перекрытие кромки"
+          }
+        ]
+      },
+      {
+        "caption": "Баннеры",
+        "items": [
+          {
+            "id": "restore-edge_banners_enabled",
+            "kind": "switchRow",
+            "label": "Подсветка кромки"
+          },
+          {
+            "id": "restore-edge_banners_strength",
+            "kind": "sliderRow",
+            "label": "Сила блика"
+          },
+          {
+            "id": "restore-edge_banners_motion",
+            "kind": "switchRow",
+            "label": "Динамический блик"
+          },
+          {
+            "id": "restore-edge_banners_direction",
+            "kind": "sliderRow",
+            "label": "Направление света"
+          },
+          {
+            "id": "restore-edge_banners_width",
+            "kind": "sliderRow",
+            "label": "Ширина блика"
+          },
+          {
+            "id": "restore-edge_banners_softness",
+            "kind": "sliderRow",
+            "label": "Мягкость кромки"
+          },
+          {
+            "id": "restore-edge_banners_spread",
+            "kind": "sliderRow",
+            "label": "Длина блика"
+          },
+          {
+            "id": "restore-edge_banners_dark_enabled",
+            "kind": "switchRow",
+            "label": "Тёмный контур"
+          },
+          {
+            "id": "restore-edge_banners_dark_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность контура"
+          },
+          {
+            "id": "restore-edge_banners_dark_width_qdp",
+            "kind": "sliderRow",
+            "label": "Толщина контура"
+          },
+          {
+            "id": "restore-edge_banners_dark_softness",
+            "kind": "sliderRow",
+            "label": "Мягкость контура"
+          },
+          {
+            "id": "restore-edge_banners_dark_overlap",
+            "kind": "switchRow",
+            "label": "Перекрытие кромки"
+          }
+        ]
+      },
+      {
+        "caption": "Живые уведомления",
+        "items": [
+          {
+            "id": "restore-edge_live_enabled",
+            "kind": "switchRow",
+            "label": "Подсветка кромки"
+          },
+          {
+            "id": "restore-edge_live_strength",
+            "kind": "sliderRow",
+            "label": "Сила блика"
+          },
+          {
+            "id": "restore-edge_live_motion",
+            "kind": "switchRow",
+            "label": "Динамический блик"
+          },
+          {
+            "id": "restore-edge_live_direction",
+            "kind": "sliderRow",
+            "label": "Направление света"
+          },
+          {
+            "id": "restore-edge_live_width",
+            "kind": "sliderRow",
+            "label": "Ширина блика"
+          },
+          {
+            "id": "restore-edge_live_softness",
+            "kind": "sliderRow",
+            "label": "Мягкость кромки"
+          },
+          {
+            "id": "restore-edge_live_spread",
+            "kind": "sliderRow",
+            "label": "Длина блика"
+          },
+          {
+            "id": "restore-edge_live_dark_enabled",
+            "kind": "switchRow",
+            "label": "Тёмный контур"
+          },
+          {
+            "id": "restore-edge_live_dark_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность контура"
+          },
+          {
+            "id": "restore-edge_live_dark_width_qdp",
+            "kind": "sliderRow",
+            "label": "Толщина контура"
+          },
+          {
+            "id": "restore-edge_live_dark_softness",
+            "kind": "sliderRow",
+            "label": "Мягкость контура"
+          },
+          {
+            "id": "restore-edge_live_dark_overlap",
+            "kind": "switchRow",
+            "label": "Перекрытие кромки"
+          }
+        ]
+      },
+      {
+        "caption": "Индикатор страниц",
+        "items": [
+          {
+            "id": "restore-edge_page_indicator_enabled",
+            "kind": "switchRow",
+            "label": "Подсветка кромки"
+          },
+          {
+            "id": "restore-edge_page_indicator_strength",
+            "kind": "sliderRow",
+            "label": "Сила блика"
+          },
+          {
+            "id": "restore-edge_page_indicator_motion",
+            "kind": "switchRow",
+            "label": "Динамический блик"
+          },
+          {
+            "id": "restore-edge_page_indicator_direction",
+            "kind": "sliderRow",
+            "label": "Направление света"
+          },
+          {
+            "id": "restore-edge_page_indicator_width",
+            "kind": "sliderRow",
+            "label": "Ширина блика"
+          },
+          {
+            "id": "restore-edge_page_indicator_softness",
+            "kind": "sliderRow",
+            "label": "Мягкость кромки"
+          },
+          {
+            "id": "restore-edge_page_indicator_spread",
+            "kind": "sliderRow",
+            "label": "Длина блика"
+          },
+          {
+            "id": "restore-edge_page_indicator_dark_enabled",
+            "kind": "switchRow",
+            "label": "Тёмный контур"
+          },
+          {
+            "id": "restore-edge_page_indicator_dark_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность контура"
+          },
+          {
+            "id": "restore-edge_page_indicator_dark_width_qdp",
+            "kind": "sliderRow",
+            "label": "Толщина контура"
+          },
+          {
+            "id": "restore-edge_page_indicator_dark_softness",
+            "kind": "sliderRow",
+            "label": "Мягкость контура"
+          },
+          {
+            "id": "restore-edge_page_indicator_dark_overlap",
+            "kind": "switchRow",
+            "label": "Перекрытие кромки"
           }
         ]
       }
@@ -4751,6 +6407,16 @@
     "id": "performance",
     "title": "Производительность",
     "sections": [
+      {
+        "caption": "",
+        "items": [
+          {
+            "id": "performance-feature_section_performance",
+            "kind": "switchRow",
+            "label": "Включить раздел"
+          }
+        ]
+      },
       {
         "caption": "",
         "items": [
@@ -5383,15 +7049,7 @@
             "id": "app-menu-ui_glass_corner",
             "kind": "sliderRow",
             "label": "Скругление",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "app-menu-ui_glass_rim",
-            "kind": "sliderRow",
-            "label": "Стеклянная кромка",
-            "value": 50,
-            "end": "50%"
+            "value": 50
           },
           {
             "id": "app-menu-ui_liquid_width",
@@ -5415,22 +7073,19 @@
             "id": "app-menu-ui_saturation",
             "kind": "sliderRow",
             "label": "Насыщенность",
-            "value": 50,
-            "end": "50%"
+            "value": 50
           },
           {
             "id": "app-menu-ui_hue",
             "kind": "sliderRow",
             "label": "Цветовой тон",
-            "value": 50,
-            "end": "50%"
+            "value": 50
           },
           {
             "id": "app-menu-ui_brightness",
             "kind": "sliderRow",
-            "label": "Яркость",
-            "value": 50,
-            "end": "50%"
+            "label": "Яркость фона стекла",
+            "value": 50
           }
         ]
       },
@@ -5464,6 +7119,38 @@
             "kind": "arrowRow",
             "label": "Варианты перезапуска",
             "to": "restarts"
+          }
+        ]
+      },
+      {
+        "caption": "Размытие и мягкий свет",
+        "items": [
+          {
+            "id": "restore-glass_engine_app_menu_blur_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность размытия"
+          },
+          {
+            "id": "restore-glass_engine_app_menu_soft_width",
+            "kind": "sliderRow",
+            "label": "Ширина мягкого света"
+          }
+        ]
+      },
+      {
+        "caption": "Оптика линзы",
+        "items": [
+          {
+            "id": "app-menu-optics-glass_corner",
+            "kind": "sliderRow",
+            "label": "Высота линзы",
+            "value": 50
+          },
+          {
+            "id": "app-menu-optics-saturation",
+            "kind": "sliderRow",
+            "label": "Сила линзы",
+            "value": 50
           }
         ]
       }
@@ -5534,15 +7221,7 @@
             "id": "drawer-folders-ui_glass_corner",
             "kind": "sliderRow",
             "label": "Скругление",
-            "value": 50,
-            "end": "50%"
-          },
-          {
-            "id": "drawer-folders-ui_glass_rim",
-            "kind": "sliderRow",
-            "label": "Стеклянная кромка",
-            "value": 50,
-            "end": "50%"
+            "value": 50
           },
           {
             "id": "drawer-folders-ui_liquid_width",
@@ -5566,22 +7245,19 @@
             "id": "drawer-folders-ui_saturation",
             "kind": "sliderRow",
             "label": "Насыщенность",
-            "value": 50,
-            "end": "50%"
+            "value": 50
           },
           {
             "id": "drawer-folders-ui_hue",
             "kind": "sliderRow",
             "label": "Цветовой тон",
-            "value": 50,
-            "end": "50%"
+            "value": 50
           },
           {
             "id": "drawer-folders-ui_brightness",
             "kind": "sliderRow",
-            "label": "Яркость",
-            "value": 50,
-            "end": "50%"
+            "label": "Яркость фона стекла",
+            "value": 50
           }
         ]
       },
@@ -5593,6 +7269,38 @@
             "kind": "arrowRow",
             "label": "Варианты перезапуска",
             "to": "restarts"
+          }
+        ]
+      },
+      {
+        "caption": "Размытие и мягкий свет",
+        "items": [
+          {
+            "id": "restore-glass_engine_drawer_folders_blur_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность размытия"
+          },
+          {
+            "id": "restore-glass_engine_drawer_folders_soft_width",
+            "kind": "sliderRow",
+            "label": "Ширина мягкого света"
+          }
+        ]
+      },
+      {
+        "caption": "Оптика линзы",
+        "items": [
+          {
+            "id": "drawer-folders-optics-glass_corner",
+            "kind": "sliderRow",
+            "label": "Высота линзы",
+            "value": 50
+          },
+          {
+            "id": "drawer-folders-optics-saturation",
+            "kind": "sliderRow",
+            "label": "Сила линзы",
+            "value": 50
           }
         ]
       }
@@ -5641,6 +7349,11 @@
             "id": "export-config-Экспорт конфигурации",
             "kind": "button",
             "label": "Экспорт конфигурации"
+          },
+          {
+            "id": "export-config-share",
+            "kind": "button",
+            "label": "Поделиться конфигом"
           }
         ]
       }
