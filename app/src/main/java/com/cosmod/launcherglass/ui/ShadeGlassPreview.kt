@@ -59,6 +59,9 @@ internal class ShadeGlassPreview(
 
     private var cachedFrameImage: Bitmap? = null
     private var cachedFrameShader: BitmapShader? = null
+    private var appliedGlassProfile: SoftGlassSettings.Profile? = null
+    private var appliedGlassRole = Float.NaN
+    private var appliedGlassDark = false
     private val iconCache = SparseArray<Drawable>()
     private val musicLabel = context.getString(R.string.shade_glass_preview_music)
     private val wifiLabel = context.getString(R.string.shade_glass_preview_wifi)
@@ -96,6 +99,8 @@ internal class ShadeGlassPreview(
     fun release() {
         backgroundRenderer.clear()
         shader = null
+        appliedGlassProfile = null
+        appliedGlassRole = Float.NaN
         source = null
         cachedFrameImage = null
         cachedFrameShader = null
@@ -224,8 +229,16 @@ internal class ShadeGlassPreview(
             else -> if (panel == Panel.CONTROL) 1f else 0f
         }
         runCatching {
-            val effect = shader ?: RuntimeShader(SoftGlassShader.activitySource()).also { shader = it }
-            SoftGlassShader.applyProfile(effect, glass, role, dark, 1f, 320f, 212f, fullMix = true)
+            val effect = shader ?: RuntimeShader(SoftGlassShader.activitySource()).also {
+                shader = it
+                appliedGlassProfile = null
+            }
+            if (appliedGlassProfile != glass || appliedGlassRole != role || appliedGlassDark != dark) {
+                SoftGlassShader.applyProfile(effect, glass, role, dark, 1f, 320f, 212f, fullMix = true)
+                appliedGlassProfile = glass
+                appliedGlassRole = role
+                appliedGlassDark = dark
+            }
             val source = if (cachedFrameImage === frame.image && cachedFrameShader != null) {
                 cachedFrameShader!!
             } else {

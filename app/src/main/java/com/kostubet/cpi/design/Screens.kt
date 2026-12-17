@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -234,6 +235,9 @@ internal fun RootPages(
                         open(it)
                     }
                     if (!isFeatures || searchState.isContentVisible) {
+                        val bannerVisible by remember(pageState, index) {
+                            derivedStateOf { index == 0 && pageState.firstVisibleItemIndex == 0 }
+                        }
                         val modifier = if (isFeatures) Modifier.topAppBarSearchContent(searchState) else Modifier
                         FeatureCatalogContent(chrome, padding, pageState, modifier, {
                             val pageGroups = catalog.groups(pageId, layout)
@@ -243,7 +247,7 @@ internal fun RootPages(
                                         onMelody = onMelody,
                                         refreshed = refreshed,
                                         isEn = settings.isEn,
-                                        playVideo = active && pagerState.settledPage == 0 && !pageState.isScrollInProgress,
+                                        playVideo = active && pagerState.settledPage == 0 && bannerVisible && !pageState.isScrollInProgress,
                                     )
                                 }
                                 groups(pageGroups, settings, status, onOpen, onRowAction)

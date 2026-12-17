@@ -75,6 +75,24 @@ internal object AlertGlassLens {
             contour, image.generationId.toLong(), menuStyle = style)
 
 
+    internal fun computeLensMargin(
+        edge: Int,
+        distortion: Int,
+        heightScale: Float,
+        radius: Float,
+        scale: Float,
+        density: Float,
+        frosted: Boolean,
+    ): Int {
+        val rawStrength = 0.22f * distortion.coerceIn(0, 300) / 50f
+        val effectiveShift = rawStrength / (1f + 0.5f * rawStrength)
+        val warpReach = if (frosted) 0f else minOf(
+            edge * 0.36f,
+            edge * effectiveShift * maxOf(1f, heightScale),
+        )
+        return ceil(warpReach + 2.25f * radius + maxOf(4f, 2f * scale * density)).toInt()
+    }
+
     private fun renderInternal(canvas:Canvas,view:View,prefs:Bundle,image:Bitmap,area:Rect,bounds:RectF,corner:Float,opacity:Int,
         shape:AlertContour.Shape?,generation:Long,transformed:Boolean=false,
         scope:Int=if(transformed)GlassSurface.BANNERS else GlassSurface.LIVE, menuStyle:GlassStyle?=null):Boolean{
@@ -101,11 +119,16 @@ internal object AlertGlassLens {
         val hue=menuStyle?.dispersion ?: com.cosmod.launcherglass.ui.GlassDispersionSettings.strength(prefs,com.cosmod.launcherglass.ui.GlassDispersionSettings.ALERTS)
         val frosted = if (menuStyle != null) !menuStyle.liquid else
             (scope == GlassSurface.LIVE || scope == GlassSurface.BANNERS) && prefs.getInt("island_glass_style", 1) == 0
-        val warpReach=if(frosted)0f else edge*(.22f*distortion.coerceIn(0,300)/50f)*
-            maxOf(1f,opticsStyle.engineOptics.heightScale)
-        // Blur support is three radii. The lens also needs room to bend the
-        // source and sample its sharpness kernel without hitting the node edge.
-        val margin=ceil(warpReach+3f*radius+maxOf(4f,3f*scale*density)).toInt()
+        // Blur support is ~2.25 radii and soft refraction saturates below 0.36 * edge.
+        val margin = computeLensMargin(
+            edge = edge,
+            distortion = distortion,
+            heightScale = opticsStyle.engineOptics.heightScale,
+            radius = radius,
+            scale = scale,
+            density = density,
+            frosted = frosted,
+        )
         val wrapperW=w+margin*2;val wrapperH=h+margin*2
         val shapeRev=shape?.revision ?: -1
         if(!plate.matchesKey(w,h,margin,corner,lensWidth,distortion,blur,rounding,frosted,economy,

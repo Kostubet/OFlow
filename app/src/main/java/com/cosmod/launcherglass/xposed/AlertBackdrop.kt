@@ -38,12 +38,19 @@ internal object AlertBackdrop {
     private var lastCaptureWasVolume=false
     private var alertRetryAt=0L
     private var volumeRetryAt=0L
-    private val retryCapture=Runnable {nextFrame()}
+    private var retryCapturePending=false
+    private val retryCapture=Runnable {
+        retryCapturePending=false
+        nextFrame()
+    }
     private var completed=0;private var captureMs=0L
     private var skippedVsyncs=0L
     private var captureWidth=0;private var captureHeight=0
     private val intervals=LongArray(180);private var intervalCount=0;private var lastPresent=0L
     private val screenPosition=IntArray(2)
+    private val alertViewsScratch=ArrayList<View>(4)
+    private val volumeViewsScratch=ArrayList<View>(4)
+    private val visibleScratch=ArrayList<View>(4)
     fun diagnostics():String {
         val samples=intervals.take(minOf(intervalCount,intervals.size)).sorted()
         fun percentile(p:Float)=if(samples.isEmpty())0L else samples[((samples.size-1)*p).toInt()]/1_000_000
@@ -91,7 +98,7 @@ internal object AlertBackdrop {
         return frame?.takeIf {it.rotation==view.display?.rotation && SystemClock.uptimeMillis()-it.time<=180L}
     }
     private fun nextFrame(){
-        if(scheduled || busy || !enabled || failed || readers.isEmpty())return
+        if(scheduled || retryCapturePending || busy || !enabled || failed || readers.isEmpty())return
         scheduled=true
         Choreographer.getInstance().postFrameCallback(tick)
     }
@@ -109,6 +116,7 @@ internal object AlertBackdrop {
 
     private fun clearReaders(){
         main.removeCallbacks(retryCapture)
+        retryCapturePending=false
         readers.keys.weakSnapshot().forEach(AlertGlassLens::forget)
         readers.clear()
         volumeFrame=null;volumeOwner=null;alertFrame=null
@@ -140,11 +148,21 @@ internal object AlertBackdrop {
         // Skip visibility scans and lock-state IPC between capture slots.
         if(!pacing.ready(frameTime,fps,PerformancePolicy.capturePacingHz)){
             skippedVsyncs++
-            nextFrame()
+            val waitNs = com.cosmod.launcherglass.util.FramePacer.intervalNs(fps, PerformancePolicy.capturePacingHz)
+            val delayMs = (waitNs / 1_000_000L - 4L).coerceAtLeast(0L)
+            if (delayMs > 12L) {
+                main.removeCallbacks(retryCapture)
+                retryCapturePending = true
+                main.postDelayed(retryCapture, delayMs)
+            } else {
+                nextFrame()
+            }
             return
         }
-        val alertViews=ArrayList<View>()
-        val volumeViews=ArrayList<View>()
+        val alertViews=alertViewsScratch
+        val volumeViews=volumeViewsScratch
+        alertViews.clear()
+        volumeViews.clear()
         var volume:View?=null
         var volumeWindowToken:IBinder?=null
         val iterator=readers.entries.iterator()
@@ -261,7 +279,8 @@ internal object AlertBackdrop {
             return
         }
         val volumeCapture=captured.volume!=null
-        val visible=ArrayList<View>()
+        val visible=visibleScratch
+        visible.clear()
         for((view,reader) in readers){
             if(volumeCapture){
                 if(reader!=Reader.VOLUME || view.windowToken!=captured.volume)continue
@@ -298,6 +317,8 @@ internal object AlertBackdrop {
         val surface=Class.forName("android.view.ViewRootImpl").getDeclaredMethod("getSurfaceControl")
         var previous=emptyArray<SurfaceControl>()
         var volume=emptyArray<SurfaceControl>()
+        var lastExcludedAt=0L
+        val scratchList=ArrayList<SurfaceControl>(8)
     }
     private val roots by lazy {Roots()}
     private fun volumeWindow(view:View):Array<SurfaceControl> {
@@ -311,15 +332,23 @@ internal object AlertBackdrop {
 
     internal fun excludedSurfaces():Array<SurfaceControl> {
         val r=roots
+        val now=SystemClock.uptimeMillis()
+        if(now-r.lastExcludedAt<150L && r.previous.isNotEmpty() && r.previous.all {it.isValid}) {
+            return r.previous
+        }
         val names=r.names.invoke(r.global) as Array<*>
-        val surfaces=ArrayList<SurfaceControl>(names.size)
+        val surfaces=r.scratchList
+        surfaces.clear()
         for(name in names){
             val view=r.root.invoke(r.global,name) as? View ?: continue
             val impl=r.impl.invoke(view) ?: continue
             val surface=r.surface.invoke(impl) as? SurfaceControl ?: continue
             if(surface.isValid)surfaces.add(surface)
         }
-        if(surfaces.size!=r.previous.size || surfaces.indices.any {surfaces[it]!==r.previous[it]})r.previous=surfaces.toTypedArray()
+        if(surfaces.size!=r.previous.size || surfaces.indices.any {surfaces[it]!==r.previous[it]}) {
+            r.previous=surfaces.toTypedArray()
+        }
+        r.lastExcludedAt=now
         return r.previous
     }
     private class CaptureApi {

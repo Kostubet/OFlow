@@ -145,6 +145,7 @@ internal object SoftGlassNative {
         private val lock = Any()
         private class ShaderState(var applied: Applied?) {
             var everApplied = applied != null
+            var nodesVerifiedState: Applied? = null
         }
         private val shaders = WeakHashMap<RuntimeShader, ShaderState>()
         private val effects = WeakHashMap<RenderEffect, EffectState>()
@@ -195,6 +196,7 @@ internal object SoftGlassNative {
         private val main = Handler(Looper.getMainLooper())
         private val legacyActivities = WeakHashMap<View, Unit>()
         private val ownerRoles = WeakHashMap<Class<*>, OwnerRole>()
+        private val isHeadsUpMethods = WeakHashMap<Class<*>, Method?>()
         private enum class OwnerRole { SKIP, ACTIVITY, LOCK_MEDIA, ROW, ROW_BACKGROUND, CONTROL, SHADE, PARENT }
         private var tiltX = 0f
         private var tiltY = 0f
@@ -351,7 +353,12 @@ internal object SoftGlassNative {
                     OwnerRole.LOCK_MEDIA -> if (onLockscreen) return Surface.LOCK
                     OwnerRole.ROW, OwnerRole.ROW_BACKGROUND -> {
                         val row = if (role == OwnerRole.ROW) child else child.parent
-                        if (row != null && NativeIconAccess.call(row, "isHeadsUp") == true) return null
+                        if (row != null) {
+                            val method = isHeadsUpMethods[row.javaClass] ?: runCatching {
+                                row.javaClass.getMethod("isHeadsUp").apply { isAccessible = true }
+                            }.getOrNull().also { if (!isHeadsUpMethods.containsKey(row.javaClass)) isHeadsUpMethods[row.javaClass] = it }
+                            if (method != null && runCatching { method.invoke(row) == true }.getOrDefault(false)) return null
+                        }
                         return if (onLockscreen) Surface.LOCK else Surface.SHADE
                     }
                     OwnerRole.CONTROL -> return Surface.CONTROL
@@ -466,18 +473,21 @@ internal object SoftGlassNative {
                         val state = if (profiles.isEmpty()) null else state(view, target, tile)
                         if (state == null && !tracked.everApplied) return
                         val stateChanged = tracked.applied != state
-                        if (stateChanged) apply(shader, state)
-                        val scratchNodes = pendingNodes.get()!!
-                        scratchNodes.clear()
-                        for (field in nodeFields) {
-                            val node = field.get(plate) as? RenderNode ?: continue
-                            scratchNodes.add(node)
+                        if (stateChanged) {
+                            apply(shader, state)
+                            tracked.nodesVerifiedState = null
                         }
-                        val outNodes = rebindNodes.get()!!
-                        val outBindings = rebindTargets.get()!!
-                        outNodes.clear()
-                        outBindings.clear()
-                        if (stateChanged || scratchNodes.isNotEmpty()) {
+                        if (stateChanged || tracked.nodesVerifiedState != state || !tracked.everApplied) {
+                            val scratchNodes = pendingNodes.get()!!
+                            scratchNodes.clear()
+                            for (field in nodeFields) {
+                                val node = field.get(plate) as? RenderNode ?: continue
+                                scratchNodes.add(node)
+                            }
+                            val outNodes = rebindNodes.get()!!
+                            val outBindings = rebindTargets.get()!!
+                            outNodes.clear()
+                            outBindings.clear()
                             synchronized(lock) {
                                 if (stateChanged) {
                                     tracked.applied = state
@@ -491,14 +501,15 @@ internal object SoftGlassNative {
                                         outBindings.add(binding)
                                     }
                                 }
+                                tracked.nodesVerifiedState = state
                             }
                             for (i in 0 until outNodes.size) {
                                 rebind(outNodes[i], outBindings[i], state)
                             }
+                            scratchNodes.clear()
+                            outNodes.clear()
+                            outBindings.clear()
                         }
-                        scratchNodes.clear()
-                        outNodes.clear()
-                        outBindings.clear()
                         if (state == null) drawables.remove(plate)
                         else {
                             drawables[plate] = state
@@ -567,7 +578,10 @@ internal object SoftGlassNative {
                         synchronized(lock) {
                             val effect = (param.args[0] as? RenderEffect)?.let(effects::get)
                             if (effect == null) nodes.remove(node)
-                            else nodes[node] = Binding(effect, setter, param.args.getOrNull(1) as? Int)
+                            else {
+                                nodes[node] = Binding(effect, setter, param.args.getOrNull(1) as? Int)
+                                shaders[effect.shader]?.nodesVerifiedState = null
+                            }
                         }
                     }
                 })

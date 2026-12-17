@@ -308,6 +308,7 @@ object WallpaperHelper {
 
 
     @Volatile private var lastLiveFingerprint = 0L
+    @Volatile private var fingerprintIntervalMs = 240L
     // Accessed by the single wallpaper worker. Keep previous auxiliary
     // textures alive while processing the next primary frame.
     private var liveBackdrops: Backdrops? = null
@@ -319,6 +320,7 @@ object WallpaperHelper {
     }
     fun resetLiveFrameSignature() {
         lastLiveFingerprint = 0L
+        fingerprintIntervalMs = 240L
         liveFrameSignature = null
     }
 
@@ -339,13 +341,19 @@ object WallpaperHelper {
                     (LiveBlurEngine.isAppLaunchInProgress && !com.cosmod.launcherglass.xposed.NativeSurfaceLive.active)) return@execute
 
                 val now = SystemClock.uptimeMillis()
-                // The thumbnail reads GPU pixels back to the CPU. Only motion
-                // detection needs that readback; rendering uses the current frame.
-                if (!movingWallpaper && (PrefsHelper.idlePause || PerformancePolicy.economy) && now - lastLiveFingerprint >= 240L) {
+                // The thumbnail reads GPU pixels back to the CPU. Back off probes
+                // while a live wallpaper is actively animating to avoid stalling the GPU pipeline.
+                if (!movingWallpaper && (PrefsHelper.idlePause || PerformancePolicy.economy) &&
+                    now - lastLiveFingerprint >= fingerprintIntervalMs
+                ) {
                     lastLiveFingerprint = now
                     signature = runCatching {GpuWallpaperBlur.fingerprint(frame)}.onFailure {
                         GlassLogger.limited("WallpaperHelper","live-fingerprint") {"Live wallpaper motion probe unavailable"}
                     }.getOrNull()
+                    if (signature != null) {
+                        fingerprintIntervalMs = if (signature == liveFrameSignature) 240L
+                        else minOf(3000L, fingerprintIntervalMs * 2L)
+                    }
                 }
 
                 val radius = PrefsHelper.blurRadius.coerceIn(0, 50)
@@ -641,8 +649,6 @@ object WallpaperHelper {
 
 
 
-    @Synchronized
-
     fun getBlurredWallpaper(context: Context? = null): Bitmap? {
         val ctx = context ?: appContext ?: return blurredWallpaper?.takeUnless { it.isRecycled }
         if (appContext == null) appContext = ctx.applicationContext ?: ctx
@@ -864,55 +870,75 @@ object WallpaperHelper {
 
         try {
 
-            val heightLimit=when {
-                !live->Int.MAX_VALUE
-                PerformancePolicy.economy->(PerformancePolicy.sourceHeight*.70f).roundToInt().coerceAtLeast(360)
-                else->PerformancePolicy.sourceHeight
+            val heightLimit = if (!live) {
+                Int.MAX_VALUE
+            } else {
+                minOf(
+                    PerformancePolicy.sourceHeight,
+                    PerformancePolicy.liveTargetHeightLimit(radius),
+                )
             }
-            // Neutral surfaces can share the same GPU output when they use
-            // the same size, blur radius and opacity on this frame.
-            data class NeutralBlur(val width:Int,val height:Int,val radius:Float,val opacity:Int)
-            val neutralTextures=if(live && PrefsHelper.gpuEffects)HashMap<NeutralBlur,Bitmap>(3) else null
-            val renderNeutral:((Int,Int,Float,Int)->Bitmap)?=neutralTextures?.let { textures ->
-                { w,h,r,opacity ->
-                    textures.getOrPut(NeutralBlur(w,h,r,opacity)) {GpuWallpaperBlur.blurDock(rawBitmap,w,h,r,opacity)}
+            data class BlurCacheKey(
+                val width: Int,
+                val height: Int,
+                val radius: Float,
+                val opacity: Int,
+                val level: Int,
+                val vibrancy: Int,
+                val material: Boolean,
+            )
+            val gpuCache = if (PrefsHelper.gpuEffects) HashMap<BlurCacheKey, Bitmap>(6) else null
+            val renderNeutral: ((Int, Int, Float, Int) -> Bitmap)? = gpuCache?.let { cache ->
+                { w, h, r, opacity ->
+                    cache.getOrPut(BlurCacheKey(w, h, r, opacity, 50, 0, material = false)) {
+                        GpuWallpaperBlur.blurDock(rawBitmap, w, h, r, opacity)
+                    }
                 }
             }
-            val folderTextures=HashMap<Pair<FolderSettings.Processing,Int>,Bitmap?>(3)
-            fun renderFolder(settings:FolderSettings.Processing,opacity:Int):Bitmap? {
-                val key=settings to opacity
+            val folderTextures = HashMap<Pair<FolderSettings.Processing, Int>, Bitmap?>(3)
+            fun renderFolder(settings: FolderSettings.Processing, opacity: Int): Bitmap? {
+                val key = settings to opacity
                 return folderTextures.getOrPut(key) {
-                    runCatching {folderBackdrop(rawBitmap,heightLimit,settings,opacity)}.onFailure {
-                        GlassLogger.limited("FolderMaterial","wallpaper-processing"){"Folder backdrop unavailable: $it"}
+                    runCatching {
+                        val h = minOf(
+                            (if (PerformancePolicy.economy) 720 else 1080) + settings.quality * 12,
+                            rawBitmap.height,
+                            PerformancePolicy.sourceHeight,
+                            heightLimit,
+                        )
+                        val w = (rawBitmap.width.toFloat() * h / rawBitmap.height).roundToInt().coerceAtLeast(1)
+                        val r = settings.radius * (h / 800f) * (if (settings.liquid) .28f else 1f)
+                        gpuCache?.get(BlurCacheKey(w, h, r, opacity, settings.lightening, settings.vibrancy, material = true))
+                            ?: folderBackdrop(rawBitmap, heightLimit, settings, opacity)?.also { out ->
+                                gpuCache?.put(BlurCacheKey(w, h, r, opacity, settings.lightening, settings.vibrancy, material = true), out)
+                            }
+                    }.onFailure {
+                        GlassLogger.limited("FolderMaterial", "wallpaper-processing") { "Folder backdrop unavailable: $it" }
                     }.getOrNull()
                 }
             }
-            fun withSurfaces(icons:Bitmap?):Backdrops {
-                val openFolder=FolderSettings.openStyle?.takeIf {!live || openFolderVisible}?.let { style ->
-                    renderFolder(FolderSettings.Processing(style.radius,0,0,50,false),style.engineOptics.blur.opacity)
+            fun withSurfaces(icons: Bitmap?): Backdrops {
+                val openFolder = FolderSettings.openStyle?.takeIf { !live || openFolderVisible }?.let { style ->
+                    renderFolder(FolderSettings.Processing(style.radius, 0, 0, 50, false), style.engineOptics.blur.opacity)
                 }
-                val stagger=previous!=null && icons!=null
-                val widgets=if(stagger && auxiliaryFrame!=0)previous.widgets else
-                    runCatching {widgetBackdrop(rawBitmap,PrefsHelper.widgets,heightLimit,renderNeutral)}.onFailure {
-                        GlassLogger.limited("PhotoWidget","backdrop") {"Widget wallpaper processing failed: $it"}
-                    }.getOrNull()
-                val neutral=if(stagger && auxiliaryFrame!=1)previous.neutral else
-                    NeutralBackdrop.prepare(rawBitmap,heightLimit,reuseStatic,renderNeutral)
-                if(icons==null || !PrefsHelper.folderBlurEnabled || !PrefsHelper.enabled)
-                    return Backdrops(icons,null,widgets,null,neutral,openFolder)
-                if(stagger && auxiliaryFrame!=2)
-                    return Backdrops(icons,previous.folder,widgets,previous.largeFolder,neutral,openFolder)
-                val folder=FolderSettings.backdrop()
-                val separate=FolderSettings.own
-                val opacity=KyantGlassEngine.optics(if(separate)GlassSurface.FOLDERS else 0).blur.opacity
-                val normal=if(separate)renderFolder(folder,opacity) else null
-                val large=FolderSettings.largeBackdrop()?.let { settings ->
-                    val largeOpacity=KyantGlassEngine.largeFolderOptics().blur.opacity
-                    if(settings==folder && largeOpacity==opacity)normal ?: icons.takeUnless { separate }
-                        ?: renderFolder(settings,largeOpacity)
-                    else renderFolder(settings,largeOpacity)
+                val widgets = runCatching { widgetBackdrop(rawBitmap, PrefsHelper.widgets, heightLimit, renderNeutral) }.onFailure {
+                    GlassLogger.limited("PhotoWidget", "backdrop") { "Widget wallpaper processing failed: $it" }
+                }.getOrNull()
+                val neutral = NeutralBackdrop.prepare(rawBitmap, heightLimit, reuseStatic, renderNeutral)
+                if (icons == null || !PrefsHelper.folderBlurEnabled || !PrefsHelper.enabled) {
+                    return Backdrops(icons, null, widgets, null, neutral, openFolder)
                 }
-                return Backdrops(icons,normal,widgets,large,neutral,openFolder)
+                val folder = FolderSettings.backdrop()
+                val separate = FolderSettings.own
+                val opacity = KyantGlassEngine.optics(if (separate) GlassSurface.FOLDERS else 0).blur.opacity
+                val normal = if (separate) renderFolder(folder, opacity) else null
+                val large = FolderSettings.largeBackdrop()?.let { settings ->
+                    val largeOpacity = KyantGlassEngine.largeFolderOptics().blur.opacity
+                    if (settings == folder && largeOpacity == opacity) normal ?: icons.takeUnless { separate }
+                        ?: renderFolder(settings, largeOpacity)
+                    else renderFolder(settings, largeOpacity)
+                }
+                return Backdrops(icons, normal, widgets, large, neutral, openFolder)
             }
             if(!PrefsHelper.blurEnabled)return withSurfaces(null).takeIf {
                 it.widgets!=null || it.neutral.indicator!=null || it.neutral.dock!=null || it.openFolder!=null
@@ -931,12 +957,24 @@ object WallpaperHelper {
 
                 val input=if(android.os.Build.VERSION.SDK_INT<33)BackdropVibrancy.applyCpu(rawBitmap,PrefsHelper.blurVibrancy)else rawBitmap
                 val gpu=try {GpuWallpaperBlur.blur(input, targetW, targetH, effectRadius)}finally{if(input!==rawBitmap)input.recycle()}
-
-                return (if(ShadowTone.gpuSupported)gpu else ShadowTone.applyCpu(gpu,PrefsHelper.blurLightening).also {
-
+                val finalIcons = if(ShadowTone.gpuSupported) gpu else ShadowTone.applyCpu(gpu,PrefsHelper.blurLightening).also {
                     if(it !== gpu)gpu.recycle()
-
-                }).let(::withSurfaces)
+                }
+                if (ShadowTone.gpuSupported) {
+                    gpuCache?.put(
+                        BlurCacheKey(
+                            targetW,
+                            targetH,
+                            effectRadius,
+                            PrefsHelper.iconWallpaperBlurOpacity,
+                            PrefsHelper.blurLightening,
+                            PrefsHelper.blurVibrancy,
+                            material = true,
+                        ),
+                        finalIcons,
+                    )
+                }
+                return withSurfaces(finalIcons)
 
             } catch (t: Throwable) {
 
@@ -1013,7 +1051,11 @@ object WallpaperHelper {
         // A screen-sized screenshot has already discarded the sides that
         // become visible during a page swipe. Keep the full crop when the
         // static wallpaper file still contains that horizontal travel.
-        if(!systemEffect){
+        val staticWideAllowed = !systemEffect || runCatching {
+            WallpaperManager.getInstance(context).wallpaperInfo == null &&
+                Settings.Secure.getInt(context.contentResolver, "is_desktop_wallpaper_blur_enable", 0) == 0
+        }.getOrDefault(false)
+        if(staticWideAllowed){
             val manager=WallpaperManager.getInstance(context)
             val metrics=context.resources.displayMetrics
             val dimensions=BitmapFactory.Options().apply {inJustDecodeBounds=true}

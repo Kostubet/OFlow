@@ -123,6 +123,7 @@ object LauncherWallpaperCapture {
     private var motionState = WallpaperMotionState()
     @Volatile private var motionEpoch = 0L
     private val frameBusy = AtomicBoolean(false)
+    private val pendingLiveFrame = AtomicReference<Bitmap?>()
     @Volatile private var lastFrameMs = 0L
     private var watchStartedMs = 0L
     private var surfaceRetries = 0
@@ -197,6 +198,7 @@ object LauncherWallpaperCapture {
             return
         }
         motionEpoch++
+        pendingLiveFrame.getAndSet(null)?.let { if (!it.isRecycled) it.recycle() }
         main.removeCallbacks(settleCheck)
         motionFactory?.let {
             try { captureApi?.stop?.invoke(it,true) } catch (_: Throwable) {}
@@ -256,33 +258,22 @@ object LauncherWallpaperCapture {
                         val frame = args?.firstOrNull { it is Bitmap } as? Bitmap
                         val time = SystemClock.uptimeMillis()
                         if (epoch == motionEpoch && frame != null && !frame.isRecycled &&
-                            frameBusy.compareAndSet(false, true)) {
-                            if (!pacing.ready(System.nanoTime(),PerformancePolicy.wallpaperCaptureFps(),PerformancePolicy.capturePacingHz)) {
-                                frameBusy.set(false)
-                                return@newProxyInstance null
-                            }
+                            pacing.ready(System.nanoTime(), PerformancePolicy.wallpaperCaptureFps(), PerformancePolicy.capturePacingHz)) {
                             if(lastFrameMs==0L)GlassLogger.i("WallpaperCapture","First motion frame received in ${time-watchStartedMs}ms")
                             lastFrameMs = time
-                            try {
-                                val copy = frame.copy(Bitmap.Config.HARDWARE, false)
-                                if (copy == null) frameBusy.set(false)
-                                else WallpaperHelper.processLiveFrame(copy, LiveBlurEngine.hasRecentMotion, { epoch == motionEpoch }) { signature ->
-                                    frameBusy.set(false)
-                                    if (signature != null) main.post {
-                                        if (epoch == motionEpoch && motionFactory != null) {
-                                            val now = SystemClock.uptimeMillis()
-                                            if (LiveBlurEngine.hasRecentMotion) motionState.wake(now)
-                                            motionState.observe(signature, now)
-                                            if ((PrefsHelper.idlePause || PerformancePolicy.economy) &&
-                                                !LiveBlurEngine.hasRecentMotion &&
-                                                motionState.isSettled(now)
-                                            ) {
-                                                stopMotionWatch()
-                                            }
-                                        }
+                            val copy = runCatching { frame.copy(Bitmap.Config.HARDWARE, false) }.getOrNull()
+                            if (copy != null) {
+                                if (frameBusy.compareAndSet(false, true)) {
+                                    submitLiveFrame(copy, epoch)
+                                } else {
+                                    pendingLiveFrame.getAndSet(copy)?.let { stale -> if (!stale.isRecycled) stale.recycle() }
+                                    if (epoch == motionEpoch && frameBusy.compareAndSet(false, true)) {
+                                        val queued = pendingLiveFrame.getAndSet(null)
+                                        if (queued != null && !queued.isRecycled) submitLiveFrame(queued, epoch)
+                                        else frameBusy.set(false)
                                     }
                                 }
-                            } catch (_: Throwable) { frameBusy.set(false) }
+                            }
                         }
                         null
                     }
@@ -298,6 +289,35 @@ object LauncherWallpaperCapture {
         } catch (t: Throwable) {
             stopMotionWatch()
             GlassLogger.e("WallpaperCapture", "Failed to watch live wallpaper", t)
+        }
+    }
+
+    private fun submitLiveFrame(copy: Bitmap, epoch: Long) {
+        try {
+            WallpaperHelper.processLiveFrame(copy, LiveBlurEngine.hasRecentMotion, { epoch == motionEpoch }) { signature ->
+                val queued = if (epoch == motionEpoch) pendingLiveFrame.getAndSet(null) else null
+                if (queued != null && !queued.isRecycled) {
+                    submitLiveFrame(queued, epoch)
+                } else {
+                    pendingLiveFrame.getAndSet(null)?.let { stale -> if (!stale.isRecycled) stale.recycle() }
+                    frameBusy.set(false)
+                }
+                if (signature != null) main.post {
+                    if (epoch == motionEpoch && motionFactory != null) {
+                        val now = SystemClock.uptimeMillis()
+                        if (LiveBlurEngine.hasRecentMotion) motionState.wake(now)
+                        motionState.observe(signature, now)
+                        if ((PrefsHelper.idlePause || PerformancePolicy.economy) &&
+                            !LiveBlurEngine.hasRecentMotion &&
+                            motionState.isSettled(now)
+                        ) {
+                            stopMotionWatch()
+                        }
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+            frameBusy.set(false)
         }
     }
 

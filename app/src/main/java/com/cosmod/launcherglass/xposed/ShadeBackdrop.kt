@@ -9,6 +9,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.DisplayMetrics
+import android.view.Choreographer
 import android.view.Display
 import android.view.View
 import com.cosmod.launcherglass.util.GlassLogger
@@ -36,6 +37,7 @@ internal class ShadeBackdrop(context: Context, private val onHidden: (View) -> U
     private val visibleRect = Rect()
     private val metrics = DisplayMetrics()
     private val tick = Runnable { runCatching(::sample).onFailure(onFailure) }
+    private val choreoTick = Choreographer.FrameCallback { runCatching(::sample).onFailure(onFailure) }
     private var frame: Frame? = null
     private var stale = false
     private var rotation = -1
@@ -61,7 +63,7 @@ internal class ShadeBackdrop(context: Context, private val onHidden: (View) -> U
         if (display.displayId != Display.DEFAULT_DISPLAY) return null
         val reader = readers[view]?.takeIf { it.visible === visible && it.controlTrack == controlTrack }
             ?: Reader(visible, controlTrack).also { readers[view] = it }
-        if (reader.bounds != bounds) {
+        if (reader.bounds != bounds || frame != null) {
             movingUntil = SystemClock.uptimeMillis() + 220L
         }
         reader.padding = padding
@@ -77,6 +79,7 @@ internal class ShadeBackdrop(context: Context, private val onHidden: (View) -> U
     fun clear() {
         epoch++
         main.removeCallbacks(tick)
+        Choreographer.getInstance().removeFrameCallback(choreoTick)
         queued = false
         val notify = if (frame != null) readers.keys.weakSnapshot() else emptyList()
         readers.clear()
@@ -97,7 +100,11 @@ internal class ShadeBackdrop(context: Context, private val onHidden: (View) -> U
         val now = SystemClock.uptimeMillis()
         val remaining = clock.remainingNs(System.nanoTime(), captureFps(now))
         val delay = (remaining + 999_999L) / 1_000_000L
-        main.postAtTime(tick, maxOf(now + delay, retryAt))
+        if (delay <= 16L && now >= retryAt) {
+            Choreographer.getInstance().postFrameCallback(choreoTick)
+        } else {
+            main.postAtTime(tick, maxOf(now + delay, retryAt))
+        }
     }
 
     private fun isVisible(view: View): Boolean {
@@ -211,7 +218,7 @@ internal class ShadeBackdrop(context: Context, private val onHidden: (View) -> U
                     rotation = requestedRotation
                     captures++
                     retryAt = 0L
-                    for (view in readers.keys) view.postInvalidateOnAnimation()
+                    for (view in readers.keys) view.invalidate()
                 } else result.getOrNull()?.recycle()
                 schedule()
             }

@@ -45,21 +45,28 @@ object PerformancePolicy {
     private fun budget()=CaptureBudget(economy,sourceHeight,alertWidth,lightDrawer)
     val economy get()=settings.profile==2 || saver || thermal>=PowerManager.THERMAL_STATUS_SEVERE || (settings.profile==0 && small)
     private val balanced get()=settings.profile==3 || batteryWarm || (settings.profile==0 && thermal>=PowerManager.THERMAL_STATUS_MODERATE)
+    internal val isBalanced get() = balanced
     private val quality get()=settings.profile==1 && !economy && !batteryWarm
     val lightDrawer get()=settings.lightDrawer || economy
     val transitionGlass get()=settings.transitionGlass && !economy && !batteryWarm && thermal<PowerManager.THERMAL_STATUS_MODERATE
     val sourceHeight get()=(when { economy->720; balanced->1000; quality->1800; else->1440 })
+    fun liveTargetHeightLimit(radius: Int, eco: Boolean = economy, bal: Boolean = balanced): Int = when {
+        radius >= 8 -> if (eco) 360 else if (bal) 480 else 540
+        radius >= 1 -> if (eco) 480 else if (bal) 600 else 720
+        else -> if (eco) 540 else if (bal) 720 else 900
+    }
     val alertWidth get()=(when { economy->384; balanced->640; quality->1080; else->840 })
     val alertFps:Int get()=captureFps()
-    val sensorMicros get()=if(economy || balanced)40000 else 20000
+    val sensorMicros get()=if(economy || balanced)50000 else 33333
     private fun refreshLimit()=if(displayHz>0f)kotlin.math.round(displayHz).toInt().coerceAtLeast(1) else 120
     fun fps(requested:Int)=minOf(requested,when {economy->30;balanced->45;else->120},refreshLimit()).coerceAtLeast(1)
     fun glassFps()=minOf(120,refreshLimit())
     fun panelCaptureFps(moving: Boolean): Int {
         val limit = captureFps()
         if (!economy && !balanced && (quality || settings.highRefreshPacing)) return limit
-        if (!moving && settings.idlePacing) return minOf(limit, if (economy || batteryWarm) 12 else 24)
-        return minOf(limit, if (economy || balanced) 24 else 30)
+        if (moving) return minOf(limit, if (economy) 30 else if (balanced) 45 else 60)
+        if (settings.idlePacing) return minOf(limit, if (economy) 24 else if (balanced) 36 else 48)
+        return minOf(limit, if (economy) 30 else if (balanced) 45 else 60)
     }
     fun wallpaperCaptureFps() = captureFps()
     // Limit copied backdrop frames separately. Compositor-driven glass and

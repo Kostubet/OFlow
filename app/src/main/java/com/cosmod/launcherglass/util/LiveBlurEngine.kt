@@ -38,14 +38,15 @@ object LiveBlurEngine {
     @Volatile private var computedWallpaperOffset:Float?=null
     @Volatile private var nativeWallpaperAt=0L
     @Volatile private var computedWallpaperAt=0L
-    val wallpaperScrollRatio:Float get() {
-        val native=nativeWallpaperOffset
-        val computed=computedWallpaperOffset
-        // During a swipe the launcher publishes its new position before the system callback.
-        if(computed!=null && isWorkspaceScrolling && SystemClock.uptimeMillis()-computedWallpaperAt<=24L)return computed
-        return if(native!=null && nativeWallpaperAt>=computedWallpaperAt)native
-            else computed ?: native ?: workspaceOffset
-    }
+    val wallpaperScrollRatio:Float get() = WallpaperScrollMath.selectRatio(
+        nowMs = SystemClock.uptimeMillis(),
+        scrolling = isWorkspaceScrolling,
+        computed = computedWallpaperOffset,
+        computedAt = computedWallpaperAt,
+        native = nativeWallpaperOffset,
+        nativeAt = nativeWallpaperAt,
+        workspaceOffset = workspaceOffset,
+    )
 
     fun onLauncherWallpaperOffset(offset:Float){
         if(!offset.isFinite() || offset !in 0f..1f)return
@@ -59,13 +60,17 @@ object LiveBlurEngine {
 
     fun onWallpaperOffset(offset:Float){
         if(!offset.isFinite() || offset !in 0f..1f)return
-        nativeWallpaperAt=SystemClock.uptimeMillis()
+        val now=SystemClock.uptimeMillis()
+        nativeWallpaperAt=now
         if(nativeWallpaperOffset==offset)return
         nativeWallpaperOffset=offset
+        lastWorkspaceScrollMs=now
+        lastMotionTimeMs=now
         onMainThread {
             if(PrefsHelper.enabled && isResumed && !isAppLaunchInProgress){
-                lastWorkspaceScrollMs=SystemClock.uptimeMillis()
-                lastMotionTimeMs=lastWorkspaceScrollMs
+                val updateNow=SystemClock.uptimeMillis()
+                lastWorkspaceScrollMs=updateNow
+                lastMotionTimeMs=updateNow
                 IconGlassHook.requestLiveFrame(immediate=true)
             }
         }
@@ -85,7 +90,7 @@ object LiveBlurEngine {
                 isWallpaperMoving || transitionVisible()
         }
     val isWorkspaceScrolling: Boolean
-        get() = lastWorkspaceScrollMs > 0L && SystemClock.uptimeMillis() - lastWorkspaceScrollMs < 90L
+        get() = WallpaperScrollMath.isScrolling(SystemClock.uptimeMillis(), lastWorkspaceScrollMs)
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val isTickerRunning = AtomicBoolean(false)
@@ -481,5 +486,32 @@ object LiveBlurEngine {
 
     fun getLiveBlurBitmap(context: Context?, hostView: View?): Bitmap? {
         return WallpaperHelper.getBlurredWallpaper(context)
+    }
+}
+
+internal object WallpaperScrollMath {
+    const val SCROLL_WINDOW_MS = 240L
+    const val COMPUTED_PRIORITY_WINDOW_MS = 120L
+    const val NATIVE_LEAD_MS = 16L
+
+    fun isScrolling(nowMs: Long, lastScrollMs: Long): Boolean =
+        lastScrollMs > 0L && nowMs - lastScrollMs < SCROLL_WINDOW_MS
+
+    fun selectRatio(
+        nowMs: Long,
+        scrolling: Boolean,
+        computed: Float?,
+        computedAt: Long,
+        native: Float?,
+        nativeAt: Long,
+        workspaceOffset: Float,
+    ): Float {
+        if (computed != null && scrolling && nowMs - computedAt <= COMPUTED_PRIORITY_WINDOW_MS &&
+            nativeAt <= computedAt + NATIVE_LEAD_MS
+        ) {
+            return computed
+        }
+        return if (native != null && nativeAt >= computedAt) native
+        else computed ?: native ?: workspaceOffset
     }
 }

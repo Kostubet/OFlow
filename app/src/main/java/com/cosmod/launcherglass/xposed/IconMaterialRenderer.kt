@@ -302,12 +302,16 @@ object IconMaterialRenderer {
         return false
     }
 
+    private val folderTransformScratch = ThreadLocal.withInitial { Matrix() }
+    private val folderDestScratch = ThreadLocal.withInitial { RectF() }
+    private val folderCropScratch = ThreadLocal.withInitial { RectF() }
+
     @androidx.annotation.RequiresApi(33)
     private fun recordFolderSample(sampler:Sampler,view:View,style:GlassStyle):Boolean {
         val previous = sampler.folderPanel
         if (previous != null && sampler.node.hasDisplayList() && sampler.appliedStyle == style &&
             FolderMaterialHook.holdMovingSample(view, previous)) return true
-        val crop=RectF(sampler.local)
+        val crop=folderCropScratch.get()!!.apply { set(sampler.local) }
         val panel=FolderMaterialHook.backdrop(view,crop)
         if(panel!=null && !crop.isEmpty){
             val finish=opticalKey()
@@ -316,8 +320,9 @@ object IconMaterialRenderer {
             val width=sampler.node.width
             val height=sampler.node.height
             val mask=sampler.material.mask ?: return false
-            val transform=Matrix().apply {
-                setRectToRect(crop,RectF(0f,0f,width.toFloat(),height.toFloat()),Matrix.ScaleToFit.FILL)
+            val dest = folderDestScratch.get()!!.apply { set(0f, 0f, width.toFloat(), height.toFloat()) }
+            val transform=folderTransformScratch.get()!!.apply {
+                setRectToRect(crop, dest, Matrix.ScaleToFit.FILL)
             }
             val lens=if(style.liquid)LiquidGlassShader.lifted()?.updateLifted(mask,width,height,0f,width,
                 height,style.backdropFilter,sampler.material.rounding,style)else null
@@ -336,7 +341,7 @@ object IconMaterialRenderer {
             }finally{sampler.node.endRecording()}
             sampler.node.setRenderEffect(MaterialFinish.effect(backdrop))
             sampler.folderPanel=panel
-            sampler.folderCrop=crop
+            sampler.folderCrop?.set(crop) ?: run { sampler.folderCrop = RectF(crop) }
             sampler.finishKey=finish
             sampler.appliedStyle=style
             sampler.source=null
@@ -354,21 +359,23 @@ object IconMaterialRenderer {
             val previous=sampler.source
             // Skip imperceptible texture movement. The crop stays at the last
             // rendered position so successive subpixels still accumulate.
-            if(previous!=null && kotlin.math.abs(previous.left-source.left)<.28f &&
-                kotlin.math.abs(previous.top-source.top)<.28f &&
-                kotlin.math.abs(previous.right-source.right)<.28f &&
-                kotlin.math.abs(previous.bottom-source.bottom)<.28f)return true
+            if(previous!=null && kotlin.math.abs(previous.left-source.left)<.06f &&
+                kotlin.math.abs(previous.top-source.top)<.06f &&
+                kotlin.math.abs(previous.right-source.right)<.06f &&
+                kotlin.math.abs(previous.bottom-source.bottom)<.06f)return true
         }
         // Keep mini previews and the dense drawer on the lower budget.
         // Full-size folder plates can use the requested wallpaper cadence.
         val drawer=view?.let(IconGlassHook::isDrawerIcon)==true
-        val constrained=(sampler.mini && PrefsHelper.optimizeMiniIcons) || drawer
-        val fps=MiniIconRefresh.fps(PrefsHelper.liveFps,sampler.mini,PrefsHelper.optimizeMiniIcons).let {if(constrained)minOf(it,30)else it}
         val motion=com.cosmod.launcherglass.util.LiveBlurEngine
+        val wallpaperChanged=sampler.wallpaper!==wallpaper
         val geometryMoved=sampler.source!=source && motion.hasRecentMotion
         val syncWorkspace=geometryMoved && motion.isWorkspaceScrolling && !drawer
+        val syncLiveFrame=wallpaperChanged && !drawer
+        val constrained=((sampler.mini && PrefsHelper.optimizeMiniIcons && !syncWorkspace && !syncLiveFrame) || drawer)
+        val fps=MiniIconRefresh.fps(PrefsHelper.liveFps,sampler.mini,PrefsHelper.optimizeMiniIcons).let {if(constrained)minOf(it,30)else it}
         if(!force && sampler.source!=null && sampler.appliedStyle==style && sampler.finishKey==finishKey &&
-            !syncWorkspace && (constrained || !geometryMoved)){
+            !syncWorkspace && !syncLiveFrame && (constrained || !geometryMoved)){
             val remaining=sampler.clock.remainingNs(nowNs,fps)
             if(remaining>0L){scheduleSampleRefresh(view,remaining);return false}
         }
@@ -426,7 +433,18 @@ object IconMaterialRenderer {
         }
         var restored = false
         var changed = false
-        var folderImage:Bitmap?=null
+        var folderImage: Bitmap? = null
+        var folderChecked = false
+        var largeFolderImage: Bitmap? = null
+        var largeFolderChecked = false
+        var openFolderImage: Bitmap? = null
+        var openFolderChecked = false
+        var neutralImage: Bitmap? = null
+        var neutralChecked = false
+        var widgetImage: Bitmap? = null
+        var widgetChecked = false
+        var indicatorImage: Bitmap? = null
+        var indicatorChecked = false
         val motion = com.cosmod.launcherglass.util.LiveBlurEngine
         val scroll = motion.wallpaperScrollRatio
         val drawer = (motion.isUnlockMotion || motion.holdHomeGlassGeometry) && IconGlassHook.isDrawerIcon(view)
@@ -440,15 +458,23 @@ object IconMaterialRenderer {
             if (folder) continue
             if(sampler.style.folderBackdrop)continue
             val image=if(sampler.style.surfaceScope==GlassSurface.PAGE_INDICATOR){
-                PageIndicatorGlass.wallpaper(view) ?: continue
+                if (!indicatorChecked) { indicatorImage = PageIndicatorGlass.wallpaper(view); indicatorChecked = true }
+                indicatorImage ?: continue
             }else if(sampler.style.surfaceScope==GlassSurface.WIDGETS){
-                com.cosmod.launcherglass.util.WallpaperHelper.getWidgetWallpaper(view.context) ?: continue
+                if (!widgetChecked) { widgetImage = com.cosmod.launcherglass.util.WallpaperHelper.getWidgetWallpaper(view.context); widgetChecked = true }
+                widgetImage ?: continue
             }else if(sampler.style.openFolderBackdrop){
-                com.cosmod.launcherglass.util.WallpaperHelper.getOpenFolderWallpaper(view.context) ?: continue
-            }else if(sampler.style.neutral){com.cosmod.launcherglass.util.WallpaperHelper.getNeutralWallpaper(view.context) ?: wallpaper}else if(sampler.style.largeFolderBackdrop){
-                com.cosmod.launcherglass.util.WallpaperHelper.getFolderWallpaper(view.context,large=true) ?: wallpaper
+                if (!openFolderChecked) { openFolderImage = com.cosmod.launcherglass.util.WallpaperHelper.getOpenFolderWallpaper(view.context); openFolderChecked = true }
+                openFolderImage ?: continue
+            }else if(sampler.style.neutral){
+                if (!neutralChecked) { neutralImage = com.cosmod.launcherglass.util.WallpaperHelper.getNeutralWallpaper(view.context); neutralChecked = true }
+                neutralImage ?: wallpaper
+            }else if(sampler.style.largeFolderBackdrop){
+                if (!largeFolderChecked) { largeFolderImage = com.cosmod.launcherglass.util.WallpaperHelper.getFolderWallpaper(view.context, large = true); largeFolderChecked = true }
+                largeFolderImage ?: wallpaper
             }else if(sampler.style.folder){
-                folderImage ?: (com.cosmod.launcherglass.util.WallpaperHelper.getFolderWallpaper(view.context) ?: wallpaper).also {folderImage=it}
+                if (!folderChecked) { folderImage = com.cosmod.launcherglass.util.WallpaperHelper.getFolderWallpaper(view.context); folderChecked = true }
+                folderImage ?: wallpaper
             }else wallpaper
             if(image==null)continue
             val holdUnlock = sampler.lift == null && holdUnlockSample(sampler.style, drawer)

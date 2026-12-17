@@ -121,7 +121,8 @@ internal class ShadeGlassRenderer {
         val amount = if (liquid) heightScale*24*px*m.fraction(P.STRENGTH)*m.fraction(P.EDGE)*
             (if(newEngine)1.55f*m.engineOptics.power*.01f else 1f) else 0f
         val depth = m.fraction(P.DEPTH)
-        margin = ceil(blur*3 + amount*2 + (6 + 8*depth)*px).toInt().coerceAtLeast(2)
+        val outerShadowPad = if (m.fraction(P.OUTER_SHADOW) > 0f) (4 + 6 * depth) * px else 2 * px
+        margin = ceil(blur * 2.25f + amount * 1.5f + outerShadowPad).toInt().coerceAtLeast(2)
         val width = g.width+margin*2
         val height = g.height+margin*2
         node.setPosition(0,0,width,height)
@@ -188,6 +189,7 @@ internal class ShadeGlassRenderer {
                 float2 p=coord-margin-halfSize;
                 float d=sdRoundedRect(p,halfSize,radius);
                 if (d>aa) {
+                    if (shadow.y <= 0.0) return half4(0.0);
                     float s=sdRoundedRect(p-float2(0.0,shadow.z*.45),halfSize,radius);
                     float shade=shadow.y*.34*exp(-max(0.0,s)/shadow.z);
                     return half4(0.0,0.0,0.0,half(shade));

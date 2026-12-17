@@ -142,7 +142,15 @@ internal object LockscreenBackdrop {
         var sourceName="file"
         // System UI's wallpaper-only capture never includes the notification
         // stack, clocks or the bouncer itself.
-        val liveHeight=minOf(request.height,if(PerformancePolicy.economy)720 else 1080)
+        val hasBlur = request.radii.any { it % 100 > 0 }
+        val liveHeight=minOf(
+            request.height,
+            if (hasBlur) {
+                if (PerformancePolicy.economy) 360 else if (PerformancePolicy.isBalanced) 480 else 540
+            } else {
+                if (PerformancePolicy.economy) 540 else 720
+            },
+        )
         val liveSurface=livePackage?.let {name->
             previous?.captureSurface?.takeIf {it.isValid}
                 ?: runCatching {wallpaperSurface(request.context,request.animation,name)}.getOrNull()
@@ -172,19 +180,27 @@ internal object LockscreenBackdrop {
             return Frame(emptyMap(),color,"unavailable",tone,livePackage!=null,livePackage)
         val height=minOf(source.height,if(live!=null)liveHeight else request.height)
         val width=(source.width.toFloat()*height/source.height).roundToInt().coerceAtLeast(1)
-        val scaled=Bitmap.createScaledBitmap(source,width,height,true)
+        var scaled: Bitmap? = null
+        fun getScaled(): Bitmap {
+            scaled?.let { return it }
+            val created = if (source.width == width && source.height == height) source
+                else Bitmap.createScaledBitmap(source, width, height, true)
+            scaled = created
+            return created
+        }
         val images=LinkedHashMap<Int,Bitmap>()
         try {
             for(key in request.radii){
                 val radius=key%100
                 val opacity=if(key<100)100 else key/100
                 val amount=radius*height/800f
-                val output=if(amount<1f || opacity<=0)scaled else runCatching {
-                    GpuWallpaperBlur.blurPhoto(scaled,width,height,amount,opacity)
+                val output=if(amount<1f || opacity<=0) getScaled() else runCatching {
+                    GpuWallpaperBlur.blurPhoto(source,width,height,amount,opacity)
                 }.getOrElse {
-                    val readable=if(scaled.config==Bitmap.Config.HARDWARE)scaled.copy(Bitmap.Config.ARGB_8888,false) else scaled
+                    val base = getScaled()
+                    val readable=if(base.config==Bitmap.Config.HARDWARE)base.copy(Bitmap.Config.ARGB_8888,false) else base
                     try {com.cosmod.launcherglass.util.GlassBlur.bitmap(readable,amount,opacity)}
-                    finally {if(readable!==scaled)readable.recycle()}
+                    finally {if(readable!==base)readable.recycle()}
                 }
                 images[key]=output
             }
@@ -194,7 +210,8 @@ internal object LockscreenBackdrop {
             throw t
         }finally {
             if(live==null)GpuWallpaperBlur.closePhoto()
-            if(scaled!==source && images.values.none {it===scaled})scaled.recycle()
+            val s = scaled
+            if(s != null && s!==source && images.values.none {it===s})s.recycle()
             if(images.values.none {it===source})source.recycle()
         }
         return Frame(images,color,sourceName,tone,livePackage!=null,livePackage,liveSurface.takeIf {sampled!=null})

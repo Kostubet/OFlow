@@ -297,6 +297,9 @@ internal object SoftGlassShader {
     """
     private const val OPTICS = HEIGHT_PROFILE + KyantGlassEngine.AGSL + """
         float3 onbTone(float3 color, float4 curve, float amount, float saturation, float brightness) {
+            if (amount == 0.0) {
+                return mix(float3(dot(color,float3(.2126,.7152,.0722))),color,saturation)+brightness;
+            }
             float3 rgb = toLinearSrgb(clamp(color,0.0,1.0));
             float3 cone = pow(max(float3(dot(rgb,float3(.412221,.536333,.051446)),
                 dot(rgb,float3(.211903,.680700,.107397)),dot(rgb,float3(.088302,.281719,.629979))),0.0),
@@ -520,22 +523,29 @@ internal object SoftGlassShader {
                         shine = rim * kyantDirectionalHighlight(rimNormal,angle,kyant?1.25:1.9);
                     }
                 } else {
-                float depth = onbHeight(inset/edge,3.8);
-                float slope = .5*edge*(onbHeight((inset+1.0)/edge,3.8)-onbHeight((inset-1.0)/edge,3.8));
+                float uH = clamp(inset / edge, 0.0, 1.0);
+                float rH = sqrt(uH);
+                float tH = .5 + .5 * rH;
+                float smoothH = 2.0 * tH * tH * tH * (tH * (tH * 6.0 - 15.0) + 10.0) - 1.0;
+                float qH = clamp(1.0 - smoothH, 0.0, 1.0);
+                float q28 = qH > 0.0 ? pow(qH, 2.8) : 0.0;
+                float depth = 1.0 - q28 * qH;
+                float omt = 1.0 - tH;
+                float slope = 57.0 * q28 * tH * tH * omt * omt / max(rH, sqrt(.5 / max(edge, 1.0)));
                 float3 normal = normalize(float3(direction*sign(pos)*slope,1.0));
                 float2 reflectAt = normal.xy*(2.0*normal.z) * min((workspace?175.0:266.7)*density,2.25*shortSide)*(1.0-depth);
                 float3 reflection = onbSample(uv,scale,reflectAt,original);
                 if (onbToneControls.x > 0.0) {
                     float2 ray = refract(float3(0,0,-1),normal,slider||workspace ? .3333:.25).xy;
                     float2 transmit = ray*2.0*mix(max(thickness-edge,0.0),thickness,depth);
-                    float reflectionWeight = pow(max(1.0-depth,0.0),1.0/3.8);
                     float3 centerSample = capture.rgb/max(.001,capture.a);
                     float3 refracted = onbSample(uv,scale,transmit,centerSample);
-                    color += onbToneControls.x*(mix(refracted,reflection,(workspace?.38:.68)*reflectionWeight) - centerSample);
+                    color += onbToneControls.x*(mix(refracted,reflection,(workspace?.38:.68)*qH) - centerSample);
                 }
                 color = clamp(color,0.0,1.0);
+                const float3 lumaSoft = float3(.2126,.7152,.0722);
                 color += onbOptics.w * reflection * ((workspace?.13:.21)*(1.0-depth)) *
-                    (.3+.7*clamp(1.9-2.15*dot(color,float3(.2126,.7152,.0722)),0.0,1.0));
+                    (.3+.7*clamp(1.9-2.15*dot(color,lumaSoft),0.0,1.0));
                 float3 lamp = normalize(float3(float2(-.4,-.6) + onbLampOffset,-.8));
                 float2 light = max(float2(dot(normal,lamp),dot(normal,float3(-lamp.xy,lamp.z))),0.0);
                 float2 arc = max(1.0-.602*sqrt(max(1.0-light,0.0)),0.0);
@@ -547,7 +557,8 @@ internal object SoftGlassShader {
                 }
                 }
             }
-            float luminance = dot(color,float3(.2126,.7152,.0722));
+            const float3 weights = float3(.2126,.7152,.0722);
+            float luminance = dot(color,weights);
             if (workspace) {
                 // Wallpaper-backed cards and folder previews share a neutral transmission profile.
                 float3 transmitted = mix(float3(luminance),color,.90);
@@ -571,12 +582,11 @@ internal object SoftGlassShader {
             float captureChroma = max(max(original.r,original.g),original.b)-min(min(original.r,original.g),original.b);
             float stateTint = smoothstep(.18,.50,stockChroma-captureChroma);
             if (widget) {
-                float3 weights = float3(.2126,.7152,.0722);
                 color += .70*(dot(stock,weights)-dot(color,weights));
             }
             float3 body = externalPanel ? color : mix(color,float3(stock),(folder ? 0.0 : (slider || volumeMore ? .18 : .10))+.52*stateTint);
             if (onbPanelSurface.x > .5) {
-                float localLuma = dot(body,float3(.2126,.7152,.0722));
+                float localLuma = dot(body,weights);
                 float diffuse = mix(onbPanelSurface.y,localLuma,.52);
                 float coverage = frosted ? .52 : (liquid || kyant ? .17 :
                     (onbPanelSurface.x == 2.0 || volumeMore ? .48 : (onbPanelSurface.x == 3.0 || onbPanelSurface.x == 8.0 ? .22 :
@@ -587,7 +597,7 @@ internal object SoftGlassShader {
                 body = mix(body,diffuseColor,coverage*(1.0-.65*stateTint));
             }
             body *= cpiEngineBlur.z;
-            float y = clamp(dot(body,float3(.2126,.7152,.0722)),0.0,1.0);
+            float y = clamp(dot(body,weights),0.0,1.0);
             float ambient = smoothstep(0.0,.5,y);
             float weight = smoothstep(0.0,1.0,shine)*mix(.75,.4,ambient);
             float3 highlight = min((body+mix(1.0-y,y,ambient))*weight, float3(workspace?.115:.16));
@@ -595,7 +605,6 @@ internal object SoftGlassShader {
             body += onbOptics.w*highlight;
             float bottom = smoothstep(0.0,1.0,p.y/max(1.0,u_size.y));
             body += (workspace?.009:.018)*bottom*bottom;
-            float3 weights = float3(.2126,.7152,.0722);
             if (onbLauncher && !workspace) {
                 // Preserve the adaptive tint on search/menu surfaces at the default settings.
                 body = mix(float3(stock),dot(stock,weights)+original-dot(original,weights),.08);

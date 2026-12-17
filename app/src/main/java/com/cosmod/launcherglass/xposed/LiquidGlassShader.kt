@@ -89,8 +89,13 @@ internal class LiquidGlassShader private constructor(private val shader:RuntimeS
             style.engineOptics.edgeWidth*.01f,style.engineOptics.edgeLight*.01f)
     }
     private fun colors(filter:ColorMatrixColorFilter?){
+        if (filter == null) {
+            shader.setFloatUniform("hasColorMatrix", 0f)
+            return
+        }
+        shader.setFloatUniform("hasColorMatrix", 1f)
         colorMatrix.reset()
-        filter?.getColorMatrix(colorMatrix)
+        filter.getColorMatrix(colorMatrix)
         val m=colorMatrix.array
         shader.setFloatUniform("rowR",m[0],m[1],m[2],m[3])
         shader.setFloatUniform("rowG",m[5],m[6],m[7],m[8])
@@ -141,6 +146,7 @@ internal class LiquidGlassShader private constructor(private val shader:RuntimeS
             uniform float2 softOptics;
             uniform float3 engineOptics;
             uniform float smoothCorners;
+            uniform float hasColorMatrix;
             uniform float4 rowR;
             uniform float4 rowG;
             uniform float4 rowB;
@@ -158,68 +164,46 @@ internal class LiquidGlassShader private constructor(private val shader:RuntimeS
             float2 lensNormal(float2 p,float2 halfSize,float radius) {
                 return smoothCorners>.5 ? smoothCornerNormal(p,halfSize,radius) : kyantNormal(p,halfSize,radius);
             }
-            float2 kyantOffset(float2 xy,float radius) {
-                float2 halfSize=size*.5;
-                float2 p=xy-halfSize;
+            // Returns (depth, slope, q) from a single pow() using exact (1 - depth)^(1/3.8) == q.
+            float3 onbHeightSlope(float inset, float reach) {
+                float u = clamp(inset / reach, 0.0, 1.0);
+                float r = sqrt(u);
+                float t = .5 + .5 * r;
+                float smoothHeight = 2.0 * t * t * t * (t * (t * 6.0 - 15.0) + 10.0) - 1.0;
+                float q = clamp(1.0 - smoothHeight, 0.0, 1.0);
+                float q28 = q > 0.0 ? pow(q, 2.8) : 0.0;
+                float depth = 1.0 - q28 * q;
+                float omt = 1.0 - t;
+                float slope = 57.0 * q28 * t * t * omt * omt / max(r, sqrt(.5 / max(reach, 1.0)));
+                return float3(depth, slope, q);
+            }
+            float2 kyantOffsetWith(float2 p, float2 halfSize, float radius, float d, float2 n2) {
                 float edge=min(size.x,size.y);
                 if(bevelWidth<=0.0)return float2(0.0);
                 float bevel=max(1.0,edge*clamp(bevelWidth*1.9,.035,.45));
-                float distance=-kyantSd(p,halfSize,radius);
+                float distance=-d;
                 if(distance>=bevel)return float2(0.0);
                 float roll=kyantCircularProfile(1.0-max(0.0,distance)/bevel);
-                float2 normal=lensNormal(p,halfSize,min(radius*1.5,min(halfSize.x,halfSize.y)));
                 float2 depth=.28*p/max(length(p),.001);
                 float strength=.24*distortion*engineOptics.x;
                 float shift=strength/(1.0+.85*strength);
-                return -normalize(normal+depth+float2(.0001))*roll*edge*shift;
+                return -normalize(n2+depth+float2(.0001))*roll*edge*shift;
             }
-            half4 kyantGlint(half4 pixel,float2 xy,float radius) {
-                float2 halfSize=size*.5;
-                float2 p=xy-halfSize;
-                float d=kyantSd(p,halfSize,radius);
+            half4 kyantGlintWith(half4 pixel, float d, float2 n2) {
                 if(engineOptics.y<=0.0)return pixel;
                 float width=max(.7,min(size.x,size.y)*(.008+.055*engineOptics.y));
                 float edge=1.0-smoothstep(0.0,width,-d);
-                float2 normal=lensNormal(p,halfSize,min(radius*1.5,min(halfSize.x,halfSize.y)));
-                float glint=kyantDirectionalHighlight(normal,1.36,1.25)*edge*engineOptics.z*.36;
+                float glint=kyantDirectionalHighlight(n2,1.36,1.25)*edge*engineOptics.z*.36;
                 return half4(min(pixel.rgb+half3(glint)*pixel.a,half3(pixel.a)),pixel.a);
             }
             float softGlassReach(float extent) {
                 return extent * .49 * softOptics.y / (1.0 + softOptics.y);
             }
-            float2 softGlassOffset(float2 p, float radius, bool reflected) {
-                float2 halfSize = size * .5;
-                float2 local = p - halfSize;
-                float edge = min(size.x, size.y);
-                float reach = softGlassReach(edge);
-                float inset = max(0.0, -kyantSd(local, halfSize, radius));
-                if (reach <= 0.0 || inset >= reach) return float2(0.0);
-                float depth = onbHeight(inset / reach, 3.8);
-                float slope = .5 * reach * (onbHeight((inset + 1.0) / reach, 3.8)
-                    - onbHeight((inset - 1.0) / reach, 3.8));
-                float3 normal = normalize(float3(lensNormal(local, halfSize, radius) * slope, 1.0));
-                float2 transmit = refract(float3(0.0, 0.0, -1.0), normal, .25).xy;
-                float magnitude = edge * min(distortion, 6.0);
-                if (reflected) {
-                    return normal.xy * (2.0 * normal.z) * magnitude * .47 * (1.0 - depth);
-                }
-                return transmit * magnitude * mix(.18, .53, depth);
-            }
-            float softReflection(float2 p, float radius) {
-                float edge = min(size.x, size.y);
-                float reach = softGlassReach(edge);
-                float inset = max(0.0, -kyantSd(p - size * .5, size * .5, radius));
-                if (reach <= 0.0 || inset >= reach) return 0.0;
-                return .38 * pow(1.0 - onbHeight(inset / reach, 3.8), 1.0 / 3.8);
-            }
-            half4 softGlassGlint(half4 pixel, float2 p, float radius) {
-                float reflection = softReflection(p, radius);
+            half4 softGlassGlintWith(half4 pixel, float reflection, float2 n2) {
                 if (reflection <= 0.0) return pixel;
-                float2 normal = lensNormal(p - size * .5, size * .5, radius);
-                half light = half(kyantDirectionalHighlight(normal, -2.16, 1.55) * reflection * .26);
+                half light = half(kyantDirectionalHighlight(n2, -2.16, 1.55) * reflection * .26);
                 return half4(min(pixel.rgb + light * pixel.a, half3(pixel.a)), pixel.a);
             }
-
             float2 spectrumOffset(float2 p, float r) {
                 if(dispersion<=0.0)return float2(0.0);
                 float edge=min(size.x,size.y);
@@ -236,6 +220,7 @@ internal class LiquidGlassShader private constructor(private val shader:RuntimeS
                 return normal*profile*profile*dispersion*min(edge*.042,7.0);
             }
             float2 lensSample(float2 xy) {
+                if(distortion<=0.0)return float2(0.0);
                 float edgeSize=min(size.x,size.y);
                 float2 center=xy-size*.5;
                 // Reuse the icon lens unchanged at each rounded end. The excess
@@ -285,6 +270,7 @@ internal class LiquidGlassShader private constructor(private val shader:RuntimeS
                 return -normal*(reach*.58*distortion/(1.0+distortion)*shoulder);
             }
             half4 shade(half4 sampled,half alpha) {
+                if (hasColorMatrix < .5) return half4(half3(sampled.rgb) * alpha, alpha);
                 float3 color=clamp(float3(dot(float4(sampled),rowR),dot(float4(sampled),rowG),dot(float4(sampled),rowB))+bias,0.0,1.0);
                 return half4(half3(color)*alpha,alpha);
             }
@@ -295,10 +281,41 @@ internal class LiquidGlassShader private constructor(private val shader:RuntimeS
             half4 main(float2 xy) {
                 half alpha=mask.eval(xy).a;
                 if(alpha<=.001)return half4(0.0);
-                float radius=rounding*min(size.x,size.y);
+                float edge=min(size.x,size.y);
+                float radius=rounding*edge;
                 bool soft = softOptics.x > .5;
-                float2 shift = soft ? softGlassOffset(xy, radius, false) :
-                    (kyantEngine > .5 ? kyantOffset(xy, radius) : lensSample(xy));
+                float2 halfSize=size*.5;
+                float2 local=xy-halfSize;
+                float sdf=0.0;
+                float2 n2=float2(0.0);
+                float2 shift=float2(0.0);
+                float reflection=0.0;
+                float2 reflectShift=float2(0.0);
+                if (soft) {
+                    float reach=softGlassReach(edge);
+                    sdf=kyantSd(local,halfSize,radius);
+                    float inset=max(0.0,-sdf);
+                    if(reach>0.0 && inset<reach){
+                        float3 hs=onbHeightSlope(inset,reach);
+                        n2=lensNormal(local,halfSize,radius);
+                        float3 normal=normalize(float3(n2*hs.y,1.0));
+                        float2 transmit=refract(float3(0.0,0.0,-1.0),normal,.25).xy;
+                        float magnitude=edge*min(distortion,6.0);
+                        shift=transmit*magnitude*mix(.18,.53,hs.x);
+                        reflection=.38*hs.z;
+                        reflectShift=normal.xy*(2.0*normal.z)*magnitude*.47*(1.0-hs.x);
+                    }
+                } else if (kyantEngine > .5) {
+                    sdf=kyantSd(local,halfSize,radius);
+                    float bevel=max(1.0,edge*clamp(bevelWidth*1.9,.035,.45));
+                    float glintW=engineOptics.y>0.0 ? max(.7,edge*(.008+.055*engineOptics.y)) : 0.0;
+                    if (-sdf < max(bevel, glintW)) {
+                        n2=lensNormal(local,halfSize,min(radius*1.5,min(halfSize.x,halfSize.y)));
+                        shift=kyantOffsetWith(local,halfSize,radius,sdf,n2);
+                    }
+                } else {
+                    shift=lensSample(xy);
+                }
                 float2 coord=crop.xy+(xy+lensHeight*shift)*crop.zw/size;
                 half4 pixel=backdrop.eval(coord);
                 float2 prism=lensHeight*spectrumOffset(xy,radius)*crop.zw/size;
@@ -307,15 +324,14 @@ internal class LiquidGlassShader private constructor(private val shader:RuntimeS
                     pixel.b=backdrop.eval(coord-prism).b;
                 }
                 if (soft) {
-                    float reflection = softReflection(xy, radius);
                     if (reflection > 0.0) {
-                        float2 reflected = xy + lensHeight * softGlassOffset(xy, radius, true);
+                        float2 reflected = xy + lensHeight * reflectShift;
                         pixel = mix(pixel, backdrop.eval(crop.xy + reflected * crop.zw / size), reflection);
                     }
-                    return softGlassGlint(shade(pixel, alpha), xy, radius);
+                    return softGlassGlintWith(shade(pixel, alpha), reflection, n2);
                 }
                 half4 resultColor=shade(pixel,alpha);
-                return kyantEngine>.5 ? kyantGlint(resultColor,xy,radius) : resultColor;
+                return kyantEngine>.5 ? kyantGlintWith(resultColor,sdf,n2) : resultColor;
             }
         """
         // Lifted variant: "backdrop" is the RenderEffect input of a node that
@@ -345,9 +361,38 @@ internal class LiquidGlassShader private constructor(private val shader:RuntimeS
                     ? clamp(contourRadius(p)+(smoothCorners>.5 ? 0.0 : (rounding-.30)*extent),0.0,.5*extent)
                     : opticalRadius;
                 bool soft = softOptics.x > .5;
-                float2 lens = soft ? softGlassOffset(p, radius, false) :
-                    (kyantEngine>.5 ? kyantOffset(p,radius) :
-                        (nativeContour>.5 ? softLens(p,radius,smoothCorners>.5 ? radius : opticalRadius) : lensSample(p)));
+                float2 halfSize=size*.5;
+                float2 local=p-halfSize;
+                float sdf=0.0;
+                float2 n2=float2(0.0);
+                float2 lens=float2(0.0);
+                float reflection=0.0;
+                float2 reflectShift=float2(0.0);
+                if (soft) {
+                    float reach=softGlassReach(extent);
+                    sdf=kyantSd(local,halfSize,radius);
+                    float inset=max(0.0,-sdf);
+                    if(reach>0.0 && inset<reach){
+                        float3 hs=onbHeightSlope(inset,reach);
+                        n2=lensNormal(local,halfSize,radius);
+                        float3 normal=normalize(float3(n2*hs.y,1.0));
+                        float2 transmit=refract(float3(0.0,0.0,-1.0),normal,.25).xy;
+                        float magnitude=extent*min(distortion,6.0);
+                        lens=transmit*magnitude*mix(.18,.53,hs.x);
+                        reflection=.38*hs.z;
+                        reflectShift=normal.xy*(2.0*normal.z)*magnitude*.47*(1.0-hs.x);
+                    }
+                } else if (kyantEngine > .5) {
+                    sdf=kyantSd(local,halfSize,radius);
+                    float bevel=max(1.0,extent*clamp(bevelWidth*1.9,.035,.45));
+                    float glintW=engineOptics.y>0.0 ? max(.7,extent*(.008+.055*engineOptics.y)) : 0.0;
+                    if (-sdf < max(bevel, glintW)) {
+                        n2=lensNormal(local,halfSize,min(radius*1.5,min(halfSize.x,halfSize.y)));
+                        lens=kyantOffsetWith(local,halfSize,radius,sdf,n2);
+                    }
+                } else {
+                    lens=nativeContour>.5 ? softLens(p,radius,smoothCorners>.5 ? radius : opticalRadius) : lensSample(p);
+                }
                 float2 q=clamp(xy+lensHeight*lens,float2(.5),limit-float2(.5));
                 half4 pixel=backdrop.eval(q);
                 if(pixel.a<.999)pixel+=backdrop.eval(xy)*(half(1.0)-pixel.a);
@@ -361,16 +406,15 @@ internal class LiquidGlassShader private constructor(private val shader:RuntimeS
                     if(blue.a>.01)color.b=blue.b/blue.a;
                 }
                 if (soft) {
-                    float reflection = softReflection(p, radius);
                     if (reflection > 0.0) {
-                        float2 reflected = xy + lensHeight * softGlassOffset(p, radius, true);
+                        float2 reflected = xy + lensHeight * reflectShift;
                         half4 reflectedSample = backdrop.eval(clamp(reflected, float2(.5), limit - float2(.5)));
                         if (reflectedSample.a > .01) color = mix(color, reflectedSample / reflectedSample.a, reflection * reflectedSample.a);
                     }
-                    return softGlassGlint(shade(color, alpha) * pixel.a, p, radius);
+                    return softGlassGlintWith(shade(color, alpha) * pixel.a, reflection, n2);
                 }
                 half4 resultColor=shade(color,alpha)*pixel.a;
-                return kyantEngine>.5 ? kyantGlint(resultColor,p,radius) : resultColor;
+                return kyantEngine>.5 ? kyantGlintWith(resultColor,sdf,n2) : resultColor;
             }
         """
     }

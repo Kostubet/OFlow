@@ -196,6 +196,7 @@ internal object EdgeLight:SensorEventListener {
     private var screenReceiver=false
     override fun onAccuracyChanged(sensor:Sensor?,accuracy:Int){}
     @Synchronized override fun onSensorChanged(e:SensorEvent){
+        if(views.isEmpty()){stop();return}
         val launcher=WallpaperHelper.appContext!=null
         if(launcher && (!LiveBlurEngine.isResumed || LiveBlurEngine.isAppLaunchInProgress)){stop();return}
         if(launcher && LiveBlurEngine.isDrawerTransitioning){sensorTime=0L;return}
@@ -216,7 +217,7 @@ internal object EdgeLight:SensorEventListener {
         }
         val target=315f+(x-y)*(.3f+sensitivity/100f)*140f
         val quiet=launcher && PrefsHelper.ltpoIdle && !LiveBlurEngine.hasRecentMotion
-        val threshold=if(quiet)1.30f else if(launcher).45f else .08f
+        val threshold=if(quiet)1.30f else if(launcher).45f else .35f
         if(quiet && abs(target-presentedAngle)<threshold){
             angle=presentedAngle
             lastFrame=now
