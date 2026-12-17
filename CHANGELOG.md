@@ -1,12 +1,14 @@
-# OFlow 0.4.14
+# OFlow 0.4.15
 
 [Русский](#русский) · [English](#english)
 
 ## Русский
 
-### В разработке
+### Сборка 549
 
-- Регулятор иконок и папок в OFlow использует штатный расчёт сетки ColorOS. Диапазон расширен до 150%, при 100% возвращается системный размер. Настройки телефона сохраняются.
+- Регулятор иконок и папок в OFlow использует штатный расчёт сетки ColorOS. Диапазон расширен до 150%, при 100% возвращается системный размер. Системные настройки не меняются.
+- При перелистывании рабочих столов стекло на иконках, папках, доке и виджетах обновляется по одному кадру обоев. Для живых обоев в очереди остаётся только последний кадр.
+- Оптимизированы расчёты преломления стекла и размытия живых обоев. Видео на главной странице останавливается, когда баннер уходит за пределы экрана.
 
 ### Сборка 548
 
@@ -733,9 +735,11 @@
 
 ## English
 
-### Unreleased
+### Build 549
 
 - OFlow now uses the ColorOS grid layout for icon and folder sizes up to 150%. Returning to 100% restores the original size without changing system settings.
+- Icons, folders, the dock and widgets sample the same wallpaper frame when switching home screens. Only the latest live wallpaper frame stays queued.
+- Reduced work for glass refraction and live wallpaper blur. The home page video pauses when its banner scrolls out of view.
 
 ### Build 548
 
