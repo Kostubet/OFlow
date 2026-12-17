@@ -4,6 +4,10 @@
 
 ## Русский
 
+### В разработке
+
+- Регулятор иконок и папок в OFlow использует штатный расчёт сетки ColorOS. Диапазон расширен до 150%, при 100% возвращается системный размер. Настройки телефона сохраняются.
+
 ### Сборка 534
 
 - OFlow проверяет новые уведомления при открытии и пока приложение активно. В фоне проверку планирует Android.
@@ -661,6 +665,10 @@
 - Основная конфигурация разработки — **OnePlus 13, ColorOS 17**. Набор системных эффектов зависит от версии System UI и лаунчера. Стекло обеих шторок рассчитано на ColorOS 17. Для его работы включите **System UI** в области LSPosed, а для стекла иконок выберите **Flux** в ColorOS. [Инструкция по установке](https://github.com/Kostubet/OFlow/blob/main/INSTALL.md#русский)
 
 ## English
+
+### Unreleased
+
+- OFlow now uses the ColorOS grid layout for icon and folder sizes up to 150%. Returning to 100% restores the original size without changing system settings.
 
 ### Build 534
 

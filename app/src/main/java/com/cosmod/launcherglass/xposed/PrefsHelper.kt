@@ -14,6 +14,7 @@ import com.cosmod.launcherglass.ui.SettingsDefaults
 import com.cosmod.launcherglass.ui.SettingsProvider
 import com.cosmod.launcherglass.util.GlassLogger
 import com.cosmod.launcherglass.util.IconPalette
+import com.cosmod.launcherglass.util.LauncherGridIconScale
 import com.cosmod.launcherglass.util.LiveBlurEngine
 import com.cosmod.launcherglass.util.WallpaperHelper
 import java.util.concurrent.Executors
@@ -243,7 +244,8 @@ object PrefsHelper {
             val performanceChanged=com.cosmod.launcherglass.util.PerformancePolicy.update(context,bundle)
             Ba31kAppTransitions.update(bundle)
             DockMaterial.updateUnlock(bundle)
-            launcherIconSize=bundle.getInt("launcher_icon_size",100).coerceIn(70,130)
+            launcherIconSize = bundle.getInt("launcher_icon_size", 100)
+                .coerceIn(LauncherGridIconScale.MIN_PERCENT, LauncherGridIconScale.MAX_PERCENT)
             desktopLargeIcons = bundle.getInt(DesktopAppearance.LARGE_ICONS) == 1
             val previousWallpaperDim = desktopDimWallpaper
             desktopDimWallpaper = bundle.getBoolean(SettingsProvider.KEY_ENABLED, true) &&

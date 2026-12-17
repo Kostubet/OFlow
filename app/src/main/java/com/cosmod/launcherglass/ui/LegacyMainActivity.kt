@@ -56,6 +56,7 @@ import com.cosmod.launcherglass.util.LsposedScopeStatus
 import com.cosmod.launcherglass.util.FolderPreviewKind
 import com.cosmod.launcherglass.util.CatalogSearchGeometry
 import com.cosmod.launcherglass.util.IconPalette
+import com.cosmod.launcherglass.util.LauncherGridIconScale
 import com.cosmod.launcherglass.util.SurfacePreviewKind
 import com.cosmod.launcherglass.util.WidgetPreviewKind
 import kotlinx.coroutines.Dispatchers
@@ -2035,7 +2036,8 @@ class LegacyMainActivity : AppCompatActivity() {
             glassStyleSelector(content,folder=false,colors=colorControls)
             add(content,glassDispersion(GlassDispersionSettings.ICONS){blur() && number(SettingsProvider.KEY_BLUR_STYLE)==1})
         }
-        val iconSize=slider(getString(R.string.ui_icon_size),"launcher_icon_size",70,130,"%",
+        val iconSize=slider(getString(R.string.ui_icon_size),"launcher_icon_size",
+            LauncherGridIconScale.MIN_PERCENT, LauncherGridIconScale.MAX_PERCENT, "%",
             getString(R.string.ui_icon_size_hint))
         gate(iconSize,::master)
         add(general,card(iconSize),bottom=8)

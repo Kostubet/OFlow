@@ -1,5 +1,7 @@
 package com.cosmod.launcherglass.ui
 
+import com.cosmod.launcherglass.util.LauncherGridIconScale
+
 object OpticalSettings {
     val booleans=mapOf("indicator_keep_visible" to true,"edge_light_enabled" to true,"edge_light_motion" to true,"island_glass_enabled" to false,"volume_glass_enabled" to false,
         "banner_glass_enabled" to false,"banner_glass_motion" to true,"banner_plate_enabled" to false,
@@ -64,7 +66,7 @@ object OpticalSettings {
         "photo_widget_blur_radius","island_glass_blur","island_glass_corner","banner_glass_blur","banner_glass_corner","indicator_glass_blur","indicator_glass_corner"->50
         "banner_motion_blur","banner_shadow_size"->24
         "banner_open_speed","banner_close_speed"->180
-        "launcher_icon_size"->130
+        "launcher_icon_size"->LauncherGridIconScale.MAX_PERCENT
         "dock_backdrop_saturation"->200
         "dock_width_percent","dock_height_percent"->160
         "banner_plate_hue","photo_widget_tint_hue"->360
@@ -77,7 +79,7 @@ object OpticalSettings {
         "volume_glass_height"->60
         "volume_glass_brightness","photo_widget_tint_lightness","banner_plate_lightness"->-100
         in EdgeSettings.darkWidthKeys->1
-        "launcher_icon_size"->70
+        "launcher_icon_size"->LauncherGridIconScale.MIN_PERCENT
         "dock_width_percent","dock_height_percent"->55
         else->0
     }

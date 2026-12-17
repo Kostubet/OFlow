@@ -1,48 +1,54 @@
 package com.cosmod.launcherglass.util
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LauncherGridIconScaleTest {
+    private fun size(percent: Int, stock: Int = 180, width: Int = 288, height: Int = 346,
+                     label: Int = 56, gap: Int = 4, appearance: Int = 100): Int =
+        LauncherGridIconScale.pixelSize(stock, percent, appearance, width, height, label, gap)
+
     @Test
-    fun expandedFootprintPreservesTheNativeCenter() {
-        val footprint = LauncherGridIconScale.footprint(22, 160, 240, 240, 1.2f, 4f)
-        assertEquals(6, footprint.top)
-        assertEquals(192, footprint.size)
-        assertEquals(198, footprint.bottom)
+    fun fullRangeAndRebindAlwaysUseTheStockProfile() {
+        val settings = listOf(100, 110, 110, 130, 150, 70, 100)
+        assertEquals(listOf(180, 198, 198, 234, 270, 126, 180), settings.map { size(it) })
+        assertEquals(270, size(170))
+        assertEquals(126, size(50))
     }
 
     @Test
-    fun tightGridKeepsEnlargementWithinTheLeadingInset() {
-        val footprint = LauncherGridIconScale.footprint(13, 180, 223, 243, 1.3f, 5f)
-        assertEquals(5, footprint.top)
-        assertEquals(196, footprint.size)
-        assertEquals(201, footprint.bottom)
+    fun smallTopInsetDoesNotBlockGrowth() {
+        // With the old top inset of 13 px this stopped at 196, even with 213 px available.
+        assertEquals(213, size(130, width = 223, height = 270, label = 45, gap = 5))
     }
 
     @Test
-    fun userCanKeepOrReduceTheNativeFootprint() {
-        assertEquals(LauncherGridIconScale.Footprint(22, 160),
-            LauncherGridIconScale.footprint(22, 160, 200, 240, 1f, 4f))
-        assertEquals(LauncherGridIconScale.Footprint(30, 144),
-            LauncherGridIconScale.footprint(22, 160, 200, 240, .9f, 4f))
+    fun labelAndGridLimitTheWholeProfileWithoutShrinkingStock() {
+        assertEquals(202, size(150, height = 266))
+        assertEquals(258, size(150, height = 266, label = 0))
+        assertEquals(180, size(150, width = 175))
+        assertEquals(180, size(100, height = 168))
+        assertEquals(144, size(80, height = 168))
+        assertEquals(180, size(150, height = 0))
     }
 
     @Test
-    fun keepsStretchedShortcutInsideBothCells() {
-        assertEquals(1.03f, LauncherGridIconScale.fit(1.18f, 1f, 420, 245, 210f, 119f, 392, 177, 8f), .001f)
+    fun largeDesktopComposesOnceAndRespectsTheSameCeiling() {
+        assertEquals(212, size(100, appearance = 118))
+        assertEquals(270, size(150, appearance = 118))
+        assertEquals(180, size(100))
     }
 
     @Test
-    fun checksBothAxesAroundTheExistingCenter() {
-        assertEquals(1.05f, LauncherGridIconScale.fit(1.18f, 1f, 245, 410, 113f, 212f, 200, 280, 8f), .001f)
-        assertEquals(1.18f, LauncherGridIconScale.fit(1.18f, 1f, 245, 245, 122f, 122f, 180, 180, 8f), .001f)
-    }
-
-    @Test
-    fun capsManualEnlargementButPreservesNativeAndSmallerSizes() {
-        assertEquals(.92f, LauncherGridIconScale.fit(1f, .8f, 200, 200, 100f, 100f, 200, 200, 8f), .001f)
-        assertEquals(1f, LauncherGridIconScale.fit(1.18f, 1f, 200, 200, 100f, 100f, 200, 200, 8f), .001f)
-        assertEquals(.9f, LauncherGridIconScale.fit(.9f, 1f, 200, 200, 100f, 100f, 200, 200, 8f), .001f)
+    fun everySliderStepIsMonotonicAcrossGridAndThemeChanges() {
+        for (stock in listOf(160, 224, 240)) {
+            for (width in listOf(210, 264, 320, 400)) {
+                val sizes = (70..150).map { size(it, stock, width, height = 420) }
+                assertTrue(sizes.zipWithNext().all { (a, b) -> a <= b })
+                assertTrue(sizes.all { it <= maxOf(stock, width - 8) })
+                assertEquals(stock, sizes[30])
+            }
+        }
     }
 }

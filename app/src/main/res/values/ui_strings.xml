@@ -325,7 +325,7 @@
     <string name="ui_reset_section">Reset this section</string>
     <string name="ui_reset_section_confirm">Reset section</string>
     <string name="ui_icon_size">Icon and folder size</string>
-    <string name="ui_icon_size_hint">100% uses the ColorOS size. Adjusts icons, stretched shortcuts, and regular and stretched folders.</string>
+    <string name="ui_icon_size_hint">100% uses your ColorOS size. The grid and labels limit how large icons can get.</string>
     <string name="ui_tilt_gentle">Gentle</string>
     <string name="ui_tilt_balanced">Balanced</string>
     <string name="ui_tilt_expressive">Expressive</string>

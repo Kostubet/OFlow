@@ -26,6 +26,7 @@ import com.cosmod.launcherglass.util.VolumeRim
 import com.cosmod.launcherglass.util.WallpaperHelper
 import com.cosmod.launcherglass.util.PreviewIcons
 import com.cosmod.launcherglass.util.IconPalette
+import com.cosmod.launcherglass.util.LauncherGridIconScale
 import com.cosmod.launcherglass.util.FolderPreviewKind
 import com.cosmod.launcherglass.xposed.GlassGeometry
 import com.cosmod.launcherglass.xposed.GlassStyle
@@ -300,9 +301,10 @@ internal class GlassPreview(
         val gap=12*density
         val ratios=if(iconScene)List(tiles){i->icons.getOrNull(i)?.source?.let {it.width.toFloat()/it.height}?.coerceIn(.33f,3f) ?: 1f}else emptyList()
         val iconInset = if (showWallpaper) 24 * density else 12 * density
+        val maxScale = LauncherGridIconScale.MAX_PERCENT / 100f
         val baseHeight = if (ratios.isEmpty()) 0f else
-            minOf(58 * density, height * (if (showWallpaper) .68f else .90f),
-                (width - iconInset - gap * (tiles - 1)) / (ratios.sum() * 1.24f))
+            minOf(58 * density, height * (if (showWallpaper) .94f else 1f) / maxScale,
+                (width - iconInset - gap * (tiles - 1)) / (ratios.sum() * maxScale))
                 .coerceAtLeast(0f)
         val iconHeight=baseHeight*current.iconScale/100f
         var iconLeft=(width-iconHeight*ratios.sum()-gap*(tiles-1))*.5f

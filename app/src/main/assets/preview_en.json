@@ -866,7 +866,8 @@
             "id": "icons-3-1",
             "kind": "sliderRow",
             "label": "Icon and folder size",
-            "value": 50,
+            "supporting": "100% uses your ColorOS size. The grid and labels limit how large icons can get.",
+            "value": 37.5,
             "end": "100%"
           }
         ]

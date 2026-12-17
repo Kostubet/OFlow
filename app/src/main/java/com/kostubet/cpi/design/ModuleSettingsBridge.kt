@@ -32,6 +32,7 @@ import com.cosmod.launcherglass.ui.WidgetSettings
 import com.cosmod.launcherglass.ui.WinterEffects
 import com.cosmod.launcherglass.util.Ba31kAnimationSettings
 import com.cosmod.launcherglass.util.IconPalette
+import com.cosmod.launcherglass.util.LauncherGridIconScale
 import kotlin.math.roundToInt
 
 internal sealed interface PrefBinding {
@@ -311,7 +312,8 @@ internal object ModuleSettingBindings {
         // Icons
         bool("icons-3-0", SettingsProvider.KEY_BLUR_ENABLED, alsoEnableOnTrue = listOf(FeatureSections.key("ICONS")))
         bool("icons-3-2", SettingsProvider.KEY_DESIGN_ENABLED)
-        slider("icons-3-1", "launcher_icon_size", 70, 130, "%")
+        slider("icons-3-1", "launcher_icon_size",
+            LauncherGridIconScale.MIN_PERCENT, LauncherGridIconScale.MAX_PERCENT, "%")
         bool("icons-ui_drawer_blur", SettingsProvider.KEY_DRAWER_BLUR_ENABLED)
         slider("icons-ui_icon_rounding", SettingsProvider.KEY_ICON_ROUNDING, -1, 50, "%", negativeLabelRu = "Системное", negativeLabelEn = "System")
         choice("icons-Режим оформления", DesktopAppearance.MODE, appearanceModeOut, appearanceModeIn)
