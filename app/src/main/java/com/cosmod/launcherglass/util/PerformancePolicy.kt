@@ -50,6 +50,8 @@ object PerformancePolicy {
     val lightDrawer get()=settings.lightDrawer || economy
     val transitionGlass get()=settings.transitionGlass && !economy && !batteryWarm && thermal<PowerManager.THERMAL_STATUS_MODERATE
     val sourceHeight get()=(when { economy->720; balanced->1000; quality->1800; else->1440 })
+    fun wallpaperHeightLimit(live: Boolean, radius: Int): Int =
+        if (live) minOf(sourceHeight, liveTargetHeightLimit(radius)) else sourceHeight
     fun liveTargetHeightLimit(radius: Int, eco: Boolean = economy, bal: Boolean = balanced): Int = when {
         radius >= 8 -> if (eco) 360 else if (bal) 480 else 540
         radius >= 1 -> if (eco) 480 else if (bal) 600 else 720

@@ -103,7 +103,14 @@ internal object AlertBackdrop {
         Choreographer.getInstance().postFrameCallback(tick)
     }
     private val tick=Choreographer.FrameCallback {time->
-        try {tickFrame(time)}catch(t:Throwable){captureFailed("UI setup failed",t)}
+        try {
+            tickFrame(time)
+        } catch (t: Throwable) {
+            captureFailed("UI setup failed", t)
+        } finally {
+            alertViewsScratch.clear()
+            volumeViewsScratch.clear()
+        }
     }
     private fun captureFailed(message:String,error:Throwable){
         failed=true
@@ -148,7 +155,7 @@ internal object AlertBackdrop {
         // Skip visibility scans and lock-state IPC between capture slots.
         if(!pacing.ready(frameTime,fps,PerformancePolicy.capturePacingHz)){
             skippedVsyncs++
-            val waitNs = com.cosmod.launcherglass.util.FramePacer.intervalNs(fps, PerformancePolicy.capturePacingHz)
+            val waitNs = pacing.remainingNs(System.nanoTime())
             val delayMs = (waitNs / 1_000_000L - 4L).coerceAtLeast(0L)
             if (delayMs > 12L) {
                 main.removeCallbacks(retryCapture)
@@ -161,8 +168,6 @@ internal object AlertBackdrop {
         }
         val alertViews=alertViewsScratch
         val volumeViews=volumeViewsScratch
-        alertViews.clear()
-        volumeViews.clear()
         var volume:View?=null
         var volumeWindowToken:IBinder?=null
         val iterator=readers.entries.iterator()
@@ -261,7 +266,11 @@ internal object AlertBackdrop {
                 // used for that traversal. Waiting for the next vsync adds lag.
                 main.post {
                     busy=false
-                    publish(captured)
+                    try {
+                        publish(captured)
+                    } finally {
+                        visibleScratch.clear()
+                    }
                     nextFrame()
                 }
             }catch(t:Throwable){main.post {
@@ -280,7 +289,6 @@ internal object AlertBackdrop {
         }
         val volumeCapture=captured.volume!=null
         val visible=visibleScratch
-        visible.clear()
         for((view,reader) in readers){
             if(volumeCapture){
                 if(reader!=Reader.VOLUME || view.windowToken!=captured.volume)continue
@@ -317,7 +325,6 @@ internal object AlertBackdrop {
         val surface=Class.forName("android.view.ViewRootImpl").getDeclaredMethod("getSurfaceControl")
         var previous=emptyArray<SurfaceControl>()
         var volume=emptyArray<SurfaceControl>()
-        var lastExcludedAt=0L
         val scratchList=ArrayList<SurfaceControl>(8)
     }
     private val roots by lazy {Roots()}
@@ -332,10 +339,7 @@ internal object AlertBackdrop {
 
     internal fun excludedSurfaces():Array<SurfaceControl> {
         val r=roots
-        val now=SystemClock.uptimeMillis()
-        if(now-r.lastExcludedAt<150L && r.previous.isNotEmpty() && r.previous.all {it.isValid}) {
-            return r.previous
-        }
+        // A newly attached window can appear while every previous layer is still valid.
         val names=r.names.invoke(r.global) as Array<*>
         val surfaces=r.scratchList
         surfaces.clear()
@@ -348,7 +352,6 @@ internal object AlertBackdrop {
         if(surfaces.size!=r.previous.size || surfaces.indices.any {surfaces[it]!==r.previous[it]}) {
             r.previous=surfaces.toTypedArray()
         }
-        r.lastExcludedAt=now
         return r.previous
     }
     private class CaptureApi {

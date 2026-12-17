@@ -40,14 +40,14 @@ internal object NeutralBackdrop {
         }
         return true
     }
-    fun prepare(raw:Bitmap,heightLimit:Int,reuseStatic:Boolean,renderGpu:((Int,Int,Float,Int)->Bitmap)?=null):Images {
+    fun prepare(raw:Bitmap,live:Boolean,reuseStatic:Boolean,renderGpu:((Int,Int,Float,Int)->Bitmap)?=null):Images {
         if(!PrefsHelper.enabled)return Images()
         val indicator=PageIndicatorGlass.profile
         val input=StaticInput(
             dock=SurfaceBlur(if(PrefsHelper.dockGlassEnabled)PrefsHelper.dockStyle else 0,
                 PrefsHelper.dockBlur,KyantGlassEngine.optics(GlassSurface.DOCK).blur.opacity),
             indicator=SurfaceBlur(indicator.mode,indicator.blur,indicator.style.engineOptics.blur.opacity),
-            height=minOf(raw.height,PerformancePolicy.sourceHeight,heightLimit),
+            height=minOf(raw.height,PerformancePolicy.sourceHeight),
             gpu=PrefsHelper.gpuEffects,
         )
         val generation=raw.generationId
@@ -57,7 +57,8 @@ internal object NeutralBackdrop {
         fun render(surface:SurfaceBlur):Bitmap? {
             if(surface.mode==0)return null
             return runCatching {
-                blur(raw,surface.radius,surface.mode==2,input.height,surface.opacity,input.gpu,renderGpu)
+                val height = minOf(input.height, PerformancePolicy.wallpaperHeightLimit(live, surface.radius))
+                blur(raw,surface.radius,surface.mode==2,height,surface.opacity,input.gpu,renderGpu)
             }.onFailure {
                 GlassLogger.limited("NeutralBackdrop","wallpaper-processing"){"Neutral glass backdrop unavailable: $it"}
             }.getOrNull()

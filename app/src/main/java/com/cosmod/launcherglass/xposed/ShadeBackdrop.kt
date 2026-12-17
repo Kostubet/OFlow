@@ -63,7 +63,7 @@ internal class ShadeBackdrop(context: Context, private val onHidden: (View) -> U
         if (display.displayId != Display.DEFAULT_DISPLAY) return null
         val reader = readers[view]?.takeIf { it.visible === visible && it.controlTrack == controlTrack }
             ?: Reader(visible, controlTrack).also { readers[view] = it }
-        if (reader.bounds != bounds || frame != null) {
+        if (reader.bounds != bounds) {
             movingUntil = SystemClock.uptimeMillis() + 220L
         }
         reader.padding = padding

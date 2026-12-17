@@ -370,10 +370,11 @@ object IconMaterialRenderer {
         val motion=com.cosmod.launcherglass.util.LiveBlurEngine
         val wallpaperChanged=sampler.wallpaper!==wallpaper
         val geometryMoved=sampler.source!=source && motion.hasRecentMotion
-        val syncWorkspace=geometryMoved && motion.isWorkspaceScrolling && !drawer
-        val syncLiveFrame=wallpaperChanged && !drawer
-        val constrained=((sampler.mini && PrefsHelper.optimizeMiniIcons && !syncWorkspace && !syncLiveFrame) || drawer)
-        val fps=MiniIconRefresh.fps(PrefsHelper.liveFps,sampler.mini,PrefsHelper.optimizeMiniIcons).let {if(constrained)minOf(it,30)else it}
+        val optimizeMini = PrefsHelper.optimizeMiniIcons
+        val constrained = drawer || (sampler.mini && optimizeMini)
+        val syncWorkspace = !constrained && geometryMoved && motion.isWorkspaceScrolling
+        val syncLiveFrame = !constrained && wallpaperChanged
+        val fps = MiniIconRefresh.fps(PrefsHelper.liveFps, sampler.mini, optimizeMini).let { if (drawer) minOf(it, 30) else it }
         if(!force && sampler.source!=null && sampler.appliedStyle==style && sampler.finishKey==finishKey &&
             !syncWorkspace && !syncLiveFrame && (constrained || !geometryMoved)){
             val remaining=sampler.clock.remainingNs(nowNs,fps)

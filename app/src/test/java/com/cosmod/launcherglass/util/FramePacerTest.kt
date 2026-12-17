@@ -3,6 +3,26 @@ import com.cosmod.launcherglass.xposed.SampleFrameClock
 import org.junit.Assert.*
 import org.junit.Test
 class FramePacerTest {
+    @Test fun forcedRedrawsCannotBuildUpAFutureDeadline() {
+        val clock = SampleFrameClock()
+        val start = 1_000_000_000L
+        for (frame in 0..60) clock.record(start + frame * 1_000_000_000L / 60, 30)
+        val end = start + 1_000_000_000L
+        assertTrue(clock.remainingNs(end, 30) in 1..33_333_333L)
+        assertEquals(0L, clock.remainingNs(end + 33_333_333L, 30))
+    }
+
+    @Test fun retryWaitsOnlyForTheRestOfTheCurrentInterval() {
+        val pacer = FramePacer()
+        val start = 1_000_000_000L
+        assertTrue(pacer.ready(start, 30))
+        assertFalse(pacer.ready(start + 16_666_667L, 30))
+        assertEquals(16_666_666L, pacer.remainingNs(start + 16_666_667L))
+        assertEquals(0L, pacer.remainingNs(start + 40_000_000L))
+        pacer.reset()
+        assertEquals(0L, pacer.remainingNs(start))
+    }
+
     @Test fun displayRatesAreNotHalvedByMillisecondRounding(){
         for(display in listOf(24,30,48,60,90,120,165))for(limit in listOf(30,60,120)){
             val p=FramePacer();val frames=(0 until display*3).count {p.ready(it*1_000_000_000L/display,limit)}

@@ -28,7 +28,8 @@ internal class SampleFrameClock {
         val display=PerformancePolicy.capturePacingHz
         val changed=rate!=fps || refresh!=display
         if(changed)period=FramePacer.intervalNs(fps,display)
-        nextNs=if(changed || nextNs==0L)nowNs+period
+        // A forced early redraw starts a new period instead of borrowing the next one.
+        nextNs=if(changed || nextNs==0L || nowNs+500_000L<nextNs)nowNs+period
             else nextNs+maxOf(1L,(nowNs-nextNs)/period+1L)*period
         rate=fps;refresh=display
     }

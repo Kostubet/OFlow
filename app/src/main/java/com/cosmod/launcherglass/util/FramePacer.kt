@@ -10,6 +10,7 @@ class FramePacer {
     private var lastFps=-1
     private var lastRefreshHz=0f
     fun reset(){next=0L}
+    fun remainingNs(time: Long) = (next - time).coerceAtLeast(0L)
     fun ready(time:Long,fps:Int,refreshHz:Float=0f):Boolean {
         if(fps!=lastFps || refreshHz!=lastRefreshHz){
             period=intervalNs(fps,refreshHz)

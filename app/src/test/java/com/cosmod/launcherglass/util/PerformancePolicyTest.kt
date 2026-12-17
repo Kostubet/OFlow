@@ -1,9 +1,17 @@
 package com.cosmod.launcherglass.util
 
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PerformancePolicyTest {
+    @Test fun liveSurfacesUseTheirOwnRadiusAndStaticOnesRetainFullHeight() {
+        val sharp = PerformancePolicy.wallpaperHeightLimit(live = true, radius = 0)
+        val blurred = PerformancePolicy.wallpaperHeightLimit(live = true, radius = 25)
+        assertTrue(sharp > blurred)
+        assertEquals(PerformancePolicy.sourceHeight, PerformancePolicy.wallpaperHeightLimit(false, 25))
+        assertEquals(PerformancePolicy.sourceHeight, PerformancePolicy.wallpaperHeightLimit(false, 0))
+    }
 
     @Test
     fun `panelCaptureFps keeps stationary panels responsive above 24fps in default mode`() {
