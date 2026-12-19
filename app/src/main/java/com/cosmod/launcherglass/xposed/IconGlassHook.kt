@@ -53,7 +53,7 @@ object IconGlassHook {
         }
     }
     private data class FloatingMaterial(val source:Drawable,val native:Drawable,val palette:IconPalette,
-        val revision:Long,val material:Drawable,var foreground: FloatingForeground? = null)
+        val revision:Long,val material:Drawable,val complete: Boolean,var foreground: FloatingForeground? = null)
     private val floatingMaterials=WeakHashMap<View,FloatingMaterial>()
     private val hosts=WeakHashMap<Drawable,WeakReference<View>>()
     private val liveViews=WeakHashMap<View,WeakReference<ViewTreeObserver>?>()
@@ -117,8 +117,10 @@ object IconGlassHook {
             var recovered=0
             if(current!=null && PrefsHelper.enabled && PrefsHelper.wallpaperEffectsEnabled) {
                 val deferSampling=LiveBlurEngine.deferWorkspaceSampling
+                val wallpaperSampleDue = LiveBlurEngine.consumePendingWallpaperSample()
+                val userOrTransitionMotion = LiveBlurEngine.hasUserOrTransitionMotion || LiveBlurEngine.isWorkspaceScrolling
                 val liveSampling=!deferSampling && !LiveBlurEngine.drawerOccludesWorkspace &&
-                    (!PrefsHelper.ltpoIdle || LiveBlurEngine.hasRecentMotion) &&
+                    (!PrefsHelper.ltpoIdle || userOrTransitionMotion || wallpaperSampleDue) &&
                     (LiveBlurEngine.isWorkspaceScrolling || PrefsHelper.blurMode==com.cosmod.launcherglass.ui.SettingsProvider.BLUR_MODE_LIVE) &&
                     (LiveBlurEngine.isResumed || NativeSurfaceLive.active)
                 IconMaterialRenderer.beginFrame()
@@ -160,7 +162,7 @@ object IconGlassHook {
     }
     internal fun recoverDiscardedIcons(root:View):Int {
         var recovered=0
-        val wallpaper=if(pendingIconBackdrops.isNotEmpty() && PrefsHelper.iconBackdropBlurEnabled)
+        val wallpaper=if(pendingIconBackdrops.isNotEmpty() && PrefsHelper.iconsNeedWallpaper)
             WallpaperHelper.getBlurredWallpaper(appContext)else null
         val visible=Rect()
         val observer=root.viewTreeObserver
@@ -371,7 +373,7 @@ object IconGlassHook {
         // Icon config resets may clear drawable associations while native
         // RenderNodes keep their display lists. Keep view registration separate
         // so the next live tick can force those lists to be recorded again.
-        val wallpaper=if(PrefsHelper.iconBackdropBlurEnabled)WallpaperHelper.getBlurredWallpaper(appContext)else null
+        val wallpaper=if(PrefsHelper.iconsNeedWallpaper)WallpaperHelper.getBlurredWallpaper(appContext)else null
         val location=repaintLocation
         val visible=repaintVisible
         val world=repaintWorld
@@ -402,7 +404,7 @@ object IconGlassHook {
             // a stationary page the adjacent page's icons are permanently past
             // the edge: invalidating them in every pre-draw requested the next
             // frame forever and pinned LTPO displays at 60 Hz.
-            val forceEdge=edge && !paging && PrefsHelper.disableEdgeOptimization && LiveBlurEngine.hasRecentMotion
+            val forceEdge=edge && !paging && PrefsHelper.disableEdgeOptimization && LiveBlurEngine.hasUserOrTransitionMotion
             if(offscreen && !forceEdge)continue
             if(recoverIconBackdrop(view,wallpaper,visible)){
                 repaintStamps.remove(view)
@@ -531,7 +533,7 @@ object IconGlassHook {
                 }
             }
             try {
-                val parts = if(mono!=null && mask!=null && bgPaint!=null && glyphPaint!=null){
+                val parts = if(mono!=null && mask!=null && bgPaint!=null && glyphPaint!=null && validMono(mono, mask)){
                     val oldBackground=Paint(bgPaint);val oldGlyph=Paint(glyphPaint)
                     try {
                         bgPaint.alpha=0;glyphPaint.alpha=255;glyphPaint.colorFilter=null
@@ -576,6 +578,12 @@ object IconGlassHook {
         }
         return output
     }
+    private fun validMono(mono: Bitmap, mask: Bitmap): Boolean {
+        val logo = WallpaperHelper.forSoftwareCanvas(mono) ?: return false
+        val plate = WallpaperHelper.forSoftwareCanvas(mask) ?: return false
+        return IconBitmapProcessor.hasDistinctGlyph(logo, plate)
+    }
+
     private fun layers(drawable:Drawable):ProcessedIcon? {
         SpecialIconSupport.packageOf(drawable)?.let {pkg ->
             val bitmap=raw(drawable) ?: return null
@@ -589,7 +597,8 @@ object IconGlassHook {
             val mask=NativeIconAccess.field(drawable,"mBgBitmap") as? Bitmap
             val bg=NativeIconAccess.field(drawable,"mBgPaint") as? Paint
             val foreground=NativeIconAccess.field(drawable,"mMonoPaint") as? Paint
-            if(mono!=null && mask!=null && !mono.isRecycled && !mask.isRecycled){
+            if(mono!=null && mask!=null && !mono.isRecycled && !mask.isRecycled &&
+                validMono(mono, mask)){
                 val palette = PrefsHelper.iconPalette
                 val color = if (palette.custom) palette.background else bg?.color ?: Color.TRANSPARENT
                 val tint = palette.filter.takeIf { palette.custom || palette.whiteGlyph }
@@ -719,7 +728,7 @@ object IconGlassHook {
                         if(tint!=null && icon.artwork) {
                             val glyph=Bitmap.createBitmap(icon.glyphBitmap.width,icon.glyphBitmap.height,Bitmap.Config.ARGB_8888)
                             val paint = Paint(Paint.FILTER_BITMAP_FLAG).apply {
-                                colorFilter = shadedIconGlyph(palette.foreground, if (original != null) .72f else .32f)
+                                colorFilter = shadedIconGlyph(palette.foreground, .72f)
                             }
                             Canvas(glyph).drawBitmap(icon.glyphBitmap,0f,0f,paint)
                             icon.copy(glyphBitmap=glyph,bgColor=color)
@@ -821,7 +830,7 @@ object IconGlassHook {
         val compatible=wallpaper?.takeUnless {it.isRecycled}?.let {WallpaperHelper.forCanvas(it,canvas)}
         // A flat fallback can be recorded while a newer wallpaper is loading.
         // Existing samplers may still belong to the previous display list.
-        if(compatible==null && binding!=null && !binding.foreign && samplesWallpaper(a) &&
+        if(compatible==null && PrefsHelper.iconsNeedWallpaper && binding!=null && !binding.foreign && samplesWallpaper(a) &&
             Looper.myLooper()==Looper.getMainLooper()){
             pendingIconBackdrops[binding.view]=true
         }
@@ -893,7 +902,8 @@ object IconGlassHook {
         (a?.folder!=true || PrefsHelper.folderIconsBlurEnabled) && a?.openFolder!=true
 
     private fun wallpaper(a:Anchor?):Bitmap? =
-        if(samplesWallpaper(a))WallpaperHelper.getBlurredWallpaper(appContext)else null
+        if(samplesWallpaper(a) && PrefsHelper.iconsNeedWallpaper)
+            WallpaperHelper.getBlurredWallpaper(appContext) else null
     /** Live complete material for one native animation. No global last-app state. */
     private fun snapshot(original:Drawable,backgroundOnly:Boolean=false,explicitHost:View?=null):Drawable? {
         if(!PrefsHelper.iconsFeatureEnabled)return null
@@ -942,6 +952,8 @@ object IconGlassHook {
         }.apply {setBounds(bounds)}.also {nativeDrawables[it]=true}
     }
     /** Retain the native adaptive layer's motion while applying the same logo color as the workspace. */
+    private val emptyForeground = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+
     private class FloatingForeground(drawable: Drawable, val color: Int) : Drawable() {
         private val reference = WeakReference(drawable)
         val inner get() = reference.get()
@@ -1211,16 +1223,22 @@ object IconGlassHook {
                     val previous=floatingMaterials[view]
                     val entry = if (previous != null && previous.source === original && previous.native === background &&
                         previous.palette == PrefsHelper.iconPalette && previous.revision == revision) previous
-                    else FloatingMaterial(original, background, PrefsHelper.iconPalette, revision,
-                        snapshot(original, true, owner) ?: return).also { floatingMaterials[view] = it }
+                    else {
+                        // A flattened icon has no independent moving layer. Use the same
+                        // cached plate and logo as the desktop throughout the projection.
+                        val complete = cachedLayers(original)?.rasterized == true
+                        FloatingMaterial(original, background, PrefsHelper.iconPalette, revision,
+                            snapshot(original, !complete, owner) ?: return, complete)
+                            .also { floatingMaterials[view] = it }
+                    }
                     param.setObjectExtra("nativeBackground",background)
                     XposedHelpers.setObjectField(view,"mBackground",FloatingBackground(background,entry.material,view))
                     val palette = PrefsHelper.iconPalette
-                    if (PrefsHelper.nativeClassicIcons && (palette.custom || palette.whiteGlyph)) {
+                    if (entry.complete || palette.custom || palette.whiteGlyph) {
                         val foreground = NativeIconAccess.field(view, "mForeground") as? Drawable
                         if (foreground != null && foreground !is FloatingForeground) {
                             param.setObjectExtra("nativeForeground", foreground)
-                            val tinted = entry.foreground?.takeIf { it.inner === foreground && it.color == palette.foreground }
+                            val tinted = if (entry.complete) emptyForeground else entry.foreground?.takeIf { it.inner === foreground && it.color == palette.foreground }
                                 ?: FloatingForeground(foreground, palette.foreground).also { entry.foreground = it }
                             XposedHelpers.setObjectField(view, "mForeground", tinted)
                         }

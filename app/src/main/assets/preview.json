@@ -309,8 +309,7 @@
             "id": "about-3-2",
             "kind": "arrowRow",
             "label": "Обновления",
-            "icon": "Download",
-            "to": "updates"
+            "icon": "Download"
           },
           {
             "id": "about-3-3",
@@ -646,39 +645,6 @@
             "kind": "basicRow",
             "label": "Аппаратная платформа",
             "supporting": "@ui_device_board"
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "id": "updates",
-    "title": "Обновления",
-    "sections": [
-      {
-        "caption": "",
-        "items": [
-          {
-            "id": "updates-2-0",
-            "kind": "basicRow",
-            "label": "OFlow",
-            "supporting": "@ui_module_version_build"
-          },
-          {
-            "id": "updates-2-1",
-            "kind": "switchRow",
-            "label": "Уведомлять о новых сборках",
-            "checked": true
-          }
-        ]
-      },
-      {
-        "caption": "",
-        "items": [
-          {
-            "id": "updates-3-0",
-            "kind": "button",
-            "label": "Проверить обновления"
           }
         ]
       }
@@ -2733,6 +2699,23 @@
             "id": "banners-banner_glass_motion",
             "kind": "switchRow",
             "label": "Анимация появления и скрытия"
+          },
+          {
+            "id": "banners-banner_motion_style",
+            "kind": "dropdownRow",
+            "label": "Стиль появления",
+            "tabs": [
+              {
+                "label": "Классический"
+              },
+              {
+                "label": "Из значков уведомлений"
+              },
+              {
+                "label": "Из выреза камеры"
+              }
+            ],
+            "selected": 0
           },
           {
             "id": "banners-banner_motion_soft",
@@ -6396,6 +6379,201 @@
           },
           {
             "id": "restore-edge_page_indicator_dark_overlap",
+            "kind": "switchRow",
+            "label": "Перекрытие кромки"
+          }
+        ]
+      },
+      {
+        "caption": "Панель громкости",
+        "items": [
+          {
+            "id": "restore-edge_volume_enabled",
+            "kind": "switchRow",
+            "label": "Подсветка кромки"
+          },
+          {
+            "id": "restore-edge_volume_strength",
+            "kind": "sliderRow",
+            "label": "Сила блика"
+          },
+          {
+            "id": "restore-edge_volume_motion",
+            "kind": "switchRow",
+            "label": "Динамический блик"
+          },
+          {
+            "id": "restore-edge_volume_direction",
+            "kind": "sliderRow",
+            "label": "Направление света"
+          },
+          {
+            "id": "restore-edge_volume_width",
+            "kind": "sliderRow",
+            "label": "Ширина блика"
+          },
+          {
+            "id": "restore-edge_volume_softness",
+            "kind": "sliderRow",
+            "label": "Мягкость кромки"
+          },
+          {
+            "id": "restore-edge_volume_spread",
+            "kind": "sliderRow",
+            "label": "Длина блика"
+          },
+          {
+            "id": "restore-edge_volume_dark_enabled",
+            "kind": "switchRow",
+            "label": "Тёмный контур"
+          },
+          {
+            "id": "restore-edge_volume_dark_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность контура"
+          },
+          {
+            "id": "restore-edge_volume_dark_width_qdp",
+            "kind": "sliderRow",
+            "label": "Толщина контура"
+          },
+          {
+            "id": "restore-edge_volume_dark_softness",
+            "kind": "sliderRow",
+            "label": "Мягкость контура"
+          },
+          {
+            "id": "restore-edge_volume_dark_overlap",
+            "kind": "switchRow",
+            "label": "Перекрытие кромки"
+          }
+        ]
+      },
+      {
+        "caption": "Меню приложения",
+        "items": [
+          {
+            "id": "restore-edge_app_menu_enabled",
+            "kind": "switchRow",
+            "label": "Подсветка кромки"
+          },
+          {
+            "id": "restore-edge_app_menu_strength",
+            "kind": "sliderRow",
+            "label": "Сила блика"
+          },
+          {
+            "id": "restore-edge_app_menu_motion",
+            "kind": "switchRow",
+            "label": "Динамический блик"
+          },
+          {
+            "id": "restore-edge_app_menu_direction",
+            "kind": "sliderRow",
+            "label": "Направление света"
+          },
+          {
+            "id": "restore-edge_app_menu_width",
+            "kind": "sliderRow",
+            "label": "Ширина блика"
+          },
+          {
+            "id": "restore-edge_app_menu_softness",
+            "kind": "sliderRow",
+            "label": "Мягкость кромки"
+          },
+          {
+            "id": "restore-edge_app_menu_spread",
+            "kind": "sliderRow",
+            "label": "Длина блика"
+          },
+          {
+            "id": "restore-edge_app_menu_dark_enabled",
+            "kind": "switchRow",
+            "label": "Тёмный контур"
+          },
+          {
+            "id": "restore-edge_app_menu_dark_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность контура"
+          },
+          {
+            "id": "restore-edge_app_menu_dark_width_qdp",
+            "kind": "sliderRow",
+            "label": "Толщина контура"
+          },
+          {
+            "id": "restore-edge_app_menu_dark_softness",
+            "kind": "sliderRow",
+            "label": "Мягкость контура"
+          },
+          {
+            "id": "restore-edge_app_menu_dark_overlap",
+            "kind": "switchRow",
+            "label": "Перекрытие кромки"
+          }
+        ]
+      },
+      {
+        "caption": "Папки в списке приложений",
+        "items": [
+          {
+            "id": "restore-edge_drawer_folders_enabled",
+            "kind": "switchRow",
+            "label": "Подсветка кромки"
+          },
+          {
+            "id": "restore-edge_drawer_folders_strength",
+            "kind": "sliderRow",
+            "label": "Сила блика"
+          },
+          {
+            "id": "restore-edge_drawer_folders_motion",
+            "kind": "switchRow",
+            "label": "Динамический блик"
+          },
+          {
+            "id": "restore-edge_drawer_folders_direction",
+            "kind": "sliderRow",
+            "label": "Направление света"
+          },
+          {
+            "id": "restore-edge_drawer_folders_width",
+            "kind": "sliderRow",
+            "label": "Ширина блика"
+          },
+          {
+            "id": "restore-edge_drawer_folders_softness",
+            "kind": "sliderRow",
+            "label": "Мягкость кромки"
+          },
+          {
+            "id": "restore-edge_drawer_folders_spread",
+            "kind": "sliderRow",
+            "label": "Длина блика"
+          },
+          {
+            "id": "restore-edge_drawer_folders_dark_enabled",
+            "kind": "switchRow",
+            "label": "Тёмный контур"
+          },
+          {
+            "id": "restore-edge_drawer_folders_dark_opacity",
+            "kind": "sliderRow",
+            "label": "Непрозрачность контура"
+          },
+          {
+            "id": "restore-edge_drawer_folders_dark_width_qdp",
+            "kind": "sliderRow",
+            "label": "Толщина контура"
+          },
+          {
+            "id": "restore-edge_drawer_folders_dark_softness",
+            "kind": "sliderRow",
+            "label": "Мягкость контура"
+          },
+          {
+            "id": "restore-edge_drawer_folders_dark_overlap",
             "kind": "switchRow",
             "label": "Перекрытие кромки"
           }

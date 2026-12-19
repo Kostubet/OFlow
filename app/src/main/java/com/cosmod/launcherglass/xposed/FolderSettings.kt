@@ -41,6 +41,9 @@ internal object FolderSettings {
                 radius=engine.radius,largeFolderBackdrop=true)
         } ?: normal
     }
+    val hasLiquidStyle: Boolean
+        get() = (if (own) processing.liquid else PrefsHelper.liquidGlass) || large?.liquid == true
+
     fun backdrop() = if(own)processing else Processing(PrefsHelper.blurRadius,PrefsHelper.blurQuality,
         PrefsHelper.blurVibrancy,PrefsHelper.blurLightening,PrefsHelper.liquidGlass)
     fun largeBackdrop():Processing? {

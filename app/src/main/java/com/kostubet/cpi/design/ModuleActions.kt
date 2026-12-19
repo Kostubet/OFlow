@@ -278,7 +278,7 @@ internal class ModuleActions(
                 runCatching { BannerTestNotification.openSettings(activity) }
                     .onFailure { toast(if (settings.isEn) "Unable to open channel settings" else "Не удалось открыть настройки канала") }
             }
-            "updates-3-0" -> {
+            "about-3-2" -> {
                 runCatching { activity.startActivity(Intent(activity, CpiUpdateActivity::class.java)) }
                     .onFailure { toast(if (settings.isEn) "Unable to open updates" else "Не удалось открыть экран обновлений") }
             }

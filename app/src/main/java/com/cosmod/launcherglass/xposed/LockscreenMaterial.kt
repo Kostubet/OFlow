@@ -163,7 +163,7 @@ internal class LockscreenMaterial {
                     rim.alpha=((16+profile.opacity/3).coerceAtMost(50)*amount).roundToInt()
                     canvas.drawRoundRect(rimBounds,radius,radius,rim)
                 }
-                if(!maskOnly)EdgeLight.drawPath(canvas,path,local,view,amount,surface.edgeSurface,profile.liquid)
+                if(!maskOnly)EdgeLight.drawPath(canvas,path,local,view,amount,surface.edgeSurface)
             }
         }finally {canvas.restoreToCount(mixed)}
         return true

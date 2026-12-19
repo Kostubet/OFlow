@@ -21,6 +21,12 @@ object PerformancePolicy {
     private var watchingDisplay=false
     @Volatile private var displayHz=0f
     val capturePacingHz get()=if(settings.highRefreshPacing)displayHz else 0f
+    // Native 120 Hz callbacks are already paced even when optional display-step rounding is off.
+    internal val wallpaperPacingHz: Float
+        get() {
+            val hz = displayHz
+            return if (hz in 119f..121f || settings.highRefreshPacing) hz else 0f
+        }
     private val displayListener=object:DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId:Int){if(displayId==Display.DEFAULT_DISPLAY)readRefreshRate()}
         override fun onDisplayRemoved(displayId:Int){if(displayId==Display.DEFAULT_DISPLAY)displayHz=0f}
@@ -47,15 +53,16 @@ object PerformancePolicy {
     private val balanced get()=settings.profile==3 || batteryWarm || (settings.profile==0 && thermal>=PowerManager.THERMAL_STATUS_MODERATE)
     internal val isBalanced get() = balanced
     private val quality get()=settings.profile==1 && !economy && !batteryWarm
+    internal val wallpaperHighResolution get() = quality
     val lightDrawer get()=settings.lightDrawer || economy
     val transitionGlass get()=settings.transitionGlass && !economy && !batteryWarm && thermal<PowerManager.THERMAL_STATUS_MODERATE
     val sourceHeight get()=(when { economy->720; balanced->1000; quality->1800; else->1440 })
     fun wallpaperHeightLimit(live: Boolean, radius: Int): Int =
         if (live) minOf(sourceHeight, liveTargetHeightLimit(radius)) else sourceHeight
     fun liveTargetHeightLimit(radius: Int, eco: Boolean = economy, bal: Boolean = balanced): Int = when {
-        radius >= 8 -> if (eco) 360 else if (bal) 480 else 540
-        radius >= 1 -> if (eco) 480 else if (bal) 600 else 720
-        else -> if (eco) 540 else if (bal) 720 else 900
+        radius >= 8 -> if (eco) 300 else if (bal) 360 else 420
+        radius >= 1 -> if (eco) 360 else if (bal) 480 else 540
+        else -> if (eco) 480 else if (bal) 600 else 720
     }
     val alertWidth get()=(when { economy->384; balanced->640; quality->1080; else->840 })
     val alertFps:Int get()=captureFps()
@@ -70,7 +77,15 @@ object PerformancePolicy {
         if (settings.idlePacing) return minOf(limit, if (economy) 24 else if (balanced) 36 else 48)
         return minOf(limit, if (economy) 30 else if (balanced) 45 else 60)
     }
-    fun wallpaperCaptureFps() = captureFps()
+    // A live wallpaper can wake a 120 Hz panel currently idling at 60 Hz.
+    // Request the target independently of the current rate, then pace at the active rate.
+    fun wallpaperTargetFps(): Int = when {
+        economy -> 30
+        quality -> 120
+        settings.profile == 1 && batteryWarm -> 60
+        else -> WallpaperCadence.target(economy, balanced, thermal >= PowerManager.THERMAL_STATUS_MODERATE)
+    }
+    fun wallpaperCaptureFps() = minOf(glassFps(), wallpaperTargetFps())
     // Limit copied backdrop frames separately. Compositor-driven glass and
     // position/shape animation still follow the display refresh rate.
     fun captureFps()=minOf(glassFps(),when {

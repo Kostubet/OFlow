@@ -12,10 +12,13 @@ import kotlin.math.roundToInt
 
 /** Composites the blurred backdrop over the original at a fixed radius. */
 internal object GlassBlur {
-    fun effect(radius: Float, opacity: Int, input: RenderEffect? = null): RenderEffect? {
+    fun effect(radius: Float, opacity: Int, input: RenderEffect? = null): RenderEffect? =
+        effect(radius, opacity, input, Shader.TileMode.CLAMP)
+
+    fun effect(radius: Float, opacity: Int, input: RenderEffect?, tileMode: Shader.TileMode): RenderEffect? {
         if (radius <= 0f || opacity <= 0) return input
-        val blurred = if (input == null) RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
-            else RenderEffect.createBlurEffect(radius, radius, input, Shader.TileMode.CLAMP)
+        val blurred = if (input == null) RenderEffect.createBlurEffect(radius, radius, tileMode)
+            else RenderEffect.createBlurEffect(radius, radius, input, tileMode)
         if (opacity >= 100) return blurred
 
         val alpha = ColorMatrix().apply { setScale(1f, 1f, 1f, opacity / 100f) }

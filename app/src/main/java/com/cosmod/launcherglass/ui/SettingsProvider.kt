@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
 import android.os.Process
+import com.cosmod.launcherglass.util.WallpaperFrameExchange
 
 class SettingsProvider : ContentProvider() {
 
@@ -24,6 +25,14 @@ class SettingsProvider : ContentProvider() {
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
         val bundle = Bundle()
         when (method) {
+            WallpaperFrameExchange.REGISTER -> {
+                if (callingPackage != WallpaperFrameExchange.LAUNCHER) throw SecurityException("Launcher required")
+                WallpaperFrameExchange.registeredSource = extras?.getBinder(WallpaperFrameExchange.BINDER)
+            }
+            WallpaperFrameExchange.LOOKUP -> {
+                if (callingPackage != WallpaperFrameExchange.SYSTEM_UI) throw SecurityException("SystemUI required")
+                bundle.putBinder(WallpaperFrameExchange.BINDER, WallpaperFrameExchange.registeredSource?.takeIf { it.isBinderAlive })
+            }
             com.cosmod.launcherglass.camera.CameraZoomSettings.READ,
             com.cosmod.launcherglass.camera.CameraZoomSettings.REPORT -> {
                 val camera = com.cosmod.launcherglass.camera.CameraZoomSettings

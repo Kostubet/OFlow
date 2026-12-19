@@ -26,6 +26,8 @@ internal object PageIndicatorGlass {
         private set
     private val views=WeakHashMap<View,Boolean>()
     private val workspaceIndicators=WeakHashMap<View,Boolean>()
+    @Volatile internal var hasAttachedIndicator = false
+        private set
     private var keepVisible=true
     private var refreshVisibility:((View)->Unit)?=null
     private val bounds=Rect()
@@ -84,6 +86,7 @@ internal object PageIndicatorGlass {
                     val rect=nativeBounds.get(view) as? RectF ?: return
                     if(rect.isEmpty)return
                     views[view]=true
+                    hasAttachedIndicator = views.keys.any { it.isAttachedToWindow }
                     val settings=profile
                     rect.roundOut(bounds)
                     val radius=minOf(bounds.width(),bounds.height())*settings.corner*.01f
@@ -143,6 +146,7 @@ internal object PageIndicatorGlass {
                     val view=param.thisObject as View
                     if(folder.invoke(view)==true)return
                     workspaceIndicators[view]=true
+                    hasAttachedIndicator = workspaceIndicators.keys.any { it.isAttachedToWindow } || views.keys.any { it.isAttachedToWindow }
                     if(PrefsHelper.enabled && keepVisible){
                         view.post {if(PrefsHelper.enabled && keepVisible)refresh(view)}
                     }

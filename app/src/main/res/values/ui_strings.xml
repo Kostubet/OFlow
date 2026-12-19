@@ -184,7 +184,11 @@
     <string name="island_title">Live Alerts · Liquid Glass</string>
     <string name="banner_title">Pop-up notifications · Liquid Glass</string>
     <string name="banner_hint">ColorOS banners with live backdrop blur and refraction. Requires System UI scope in LSPosed.</string>
-    <string name="banner_motion">iOS-style banner animation</string>
+    <string name="banner_motion">Banner animation</string>
+    <string name="banner_motion_style">Entrance style</string>
+    <string name="banner_motion_classic">Classic</string>
+    <string name="banner_motion_status_icons">From notification icons</string>
+    <string name="banner_motion_camera">From camera cutout</string>
     <string name="app_tilt_title">iOS animations (Classic engine)</string>
     <string name="app_tilt_hint">The app window stretches towards its icon as it opens or closes. The effect follows the ColorOS transition.</string>
     <string name="app_tilt_open">Opening apps</string>

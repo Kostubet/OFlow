@@ -22,7 +22,26 @@ import java.util.Collections
 import java.util.WeakHashMap
 import java.util.function.BiConsumer
 
-/** Replace the folder material producer, not just the pixels above OEM blur. */
+/** 17.5.5 unregisters the drawable inside recycle(). Older controllers expose both methods. */
+internal object FolderBlurLifecycle {
+    fun retire(controller: Any): Boolean {
+        val type = controller.javaClass
+        val methods = type.methods
+        fun lifecycle(name: String) = methods.firstOrNull {
+            it.name == name && it.parameterCount == 0 && it.returnType == Void.TYPE &&
+                !java.lang.reflect.Modifier.isStatic(it.modifiers)
+        }
+        val release = lifecycle("recycle") ?: return false
+        val unregister = lifecycle("unRegisterBlurTransitionAnim")
+        if (unregister == null && type.name !=
+            "com.android.launcher3.uioverrides.states.blurdrawable.OplusBlurProperties") return false
+        unregister?.invoke(controller)
+        release.invoke(controller)
+        return true
+    }
+}
+
+/** Replaces the folder producer together with its drawable. */
 internal object FolderMaterialHook {
     private val previewBackground = ThreadLocal<View>()
     fun snapshotPreview(kind: FolderPreviewKind): Scene? {
@@ -204,7 +223,8 @@ internal object FolderMaterialHook {
     private val geometryLogs=HashSet<String>()
     private var geometryRevision=0L
     fun invalidateGeometry(){geometryRevision++;nativeShapes.evictAll()}
-    private fun enabled()=PrefsHelper.enabled && PrefsHelper.blurEnabled && PrefsHelper.folderBlurEnabled
+    private fun enabled() = PrefsHelper.enabled &&
+        PrefsHelper.blurEnabled && PrefsHelper.folderBlurEnabled
     private fun shortcut(view:View?)=view?.javaClass?.name=="com.android.launcher3.viewcontainer.ShortcutContainer"
     private fun enabled(view:View?)=if(shortcut(view))PrefsHelper.shortcutGlassEnabled else enabled()
     private fun configuredCorner(view: View?) =
@@ -614,8 +634,7 @@ internal object FolderMaterialHook {
         // Retire the producer and animation subscription before dropping its
         // drawable. A hidden native blur would still spend GPU/capture work.
         if(controller!=null){
-            XposedHelpers.callMethod(controller,"unRegisterBlurTransitionAnim")
-            XposedHelpers.callMethod(controller,"recycle")
+            if (!FolderBlurLifecycle.retire(controller)) return false
             XposedHelpers.setObjectField(owner,"mBlurProp",null)
         }
         val fallback=try {XposedHelpers.callMethod(owner,"getNormalDrawable",view.context) as? Drawable}catch(_:Throwable){null}
@@ -759,8 +778,12 @@ internal object FolderMaterialHook {
                 if(!enabled(view))return
                 try {
                     if(field(param.thisObject,"mBgDrawable") !is Material){
-                        replace(param.thisObject,view)
-                        XposedHelpers.callMethod(param.thisObject,"setBackground",view)
+                        if (replace(param.thisObject,view)) {
+                            val setter = param.thisObject.javaClass.methods.firstOrNull {
+                                it.name == "setBackground" && it.parameterCount == 1 && it.parameterTypes[0].isInstance(view)
+                            }
+                            setter?.invoke(param.thisObject, view)
+                        }
                     }
                 }catch(t:Throwable){GlassLogger.e("FolderMaterial","Folder attachment failed",t)}
             }

@@ -5,7 +5,11 @@ import android.content.SharedPreferences
 internal object EdgeSettings {
     const val LOCK_START=6
     private val surfaces=listOf("icons","folders","photo","dock","banners","live") +
-        LockscreenSettings.Surface.entries.map {"lock_"+it.id} + "page_indicator"
+        LockscreenSettings.Surface.entries.map {"lock_"+it.id} +
+        listOf("page_indicator", "volume", "app_menu", "drawer_folders")
+    val volume = surfaces.indexOf("volume")
+    val appMenu = surfaces.indexOf("app_menu")
+    val drawerFolders = surfaces.indexOf("drawer_folders")
     val count get()=surfaces.size
     fun key(surface: Int, field: String) = "edge_${surfaces[surface]}_$field"
     const val DARK_OVERLAP="dark_overlap"

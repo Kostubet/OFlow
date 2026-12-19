@@ -304,14 +304,14 @@ internal object EdgeLight:SensorEventListener {
         }
         return Optics(image,shape,paint,profile).also {cache.put(key,it)}
     }
-    @Synchronized fun drawPath(canvas:Canvas,path:Path,bounds:RectF,view:View,strengthScale:Float,surface:Int,highlight:Boolean=true){
+    @Synchronized fun drawPath(canvas:Canvas,path:Path,bounds:RectF,view:View,strengthScale:Float,surface:Int){
         if(strengthScale<=0 || bounds.isEmpty || surface !in profiles.indices)return
         val profile=profiles[surface]
         val contour=darkContours[surface]
         val density=view.resources.displayMetrics.density
         val offset=if(contour.opacity>0 && !contour.overlap)2f*contour.widthDp*density else 0f
         if(contour.overlap)drawDarkPath(canvas,path,contour,density)
-        if(highlight && profile.enabled && profile.strength>0){
+        if(profile.enabled && profile.strength>0){
             if(profile.motion)watch(view)
             val line=density*(.34f+profile.width*.008f)
             vectorPaint.shader=lighting(bounds.centerX(),bounds.centerY(),profile)
@@ -376,13 +376,13 @@ internal object EdgeLight:SensorEventListener {
         )
     }
 
-    @Synchronized fun draw(canvas:Canvas,bounds:Rect,mask:Bitmap,view:View?,liquid:Boolean,shareRim:Boolean=false,surface:Int=0,
+    @Synchronized fun draw(canvas:Canvas,bounds:Rect,mask:Bitmap,view:View?,shareRim:Boolean=false,surface:Int=0,
         displayEdge:Float=minOf(bounds.width(),bounds.height()).toFloat(),density:Float=Resources.getSystem().displayMetrics.density){
         if(bounds.isEmpty || surface !in profiles.indices)return
         val profile=profiles[surface]
         val contour=darkContours[surface]
         if(contour.overlap)drawDark(canvas,bounds,mask,contour,displayEdge,density)
-        if(profile.enabled && liquid && profile.strength>0){
+        if(profile.enabled && profile.strength>0){
             val inset=if(contour.opacity>0 && !contour.overlap)
                 (maskWidth(contour,mask,displayEdge,density)*4f).roundToInt().coerceAtLeast(1) else 0
             drawHighlight(canvas,bounds,optics(mask,profile,inset,surface==0),view,shareRim)

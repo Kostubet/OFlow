@@ -100,7 +100,19 @@ class LiquidGlassMathTest {
             .mapNotNull { it.get(null) as? String }
             .joinToString("\n")
         assertTrue(shaderFields.contains("hasColorMatrix"))
+        assertTrue("nativeBase" !in shaderFields)
+        assertTrue(shaderFields.contains("uniform float blurPx;"))
+        assertTrue("mask.eval(xy).a" in shaderFields)
+        assertTrue(shaderFields.contains("sampleBackdrop("))
+        assertTrue(shaderFields.contains("sampleBackdropFast("))
+        assertTrue(shaderFields.contains("sampleLifted("))
+        assertTrue("nativeOpticalMask" !in shaderFields)
+        assertTrue(shaderFields.contains("lensSampleWithShoulder"))
+        assertTrue(shaderFields.contains("softLensWithShoulder"))
         assertTrue(shaderFields.contains("float3 onbHeightSlope(float inset, float reach)"))
+        val plate = SoftGlassShader.activitySource()
+        assertTrue("cpiNativeLensAlpha" !in plate)
+        assertTrue("cpiEngineBlur" in plate)
         assertEquals(min(1, 2), 1)
     }
 }

@@ -621,6 +621,7 @@ internal object LauncherAppMenuGlass {
                     }
                 }.getOrDefault(false)
                 if (drawn) {
+                    EdgeLight.drawPath(canvas, shape.path, shape.bounds, view, opacity / 255f, com.cosmod.launcherglass.ui.EdgeSettings.appMenu)
                     drawSpotlight(canvas, shape)
                     menu.reportDraw(view, style)
                     return

@@ -21,7 +21,7 @@ object OpticalSettings {
         "island_glass_mix" to 100,"island_glass_rim" to 55,"photo_widget_fade_height" to 65,
         "edge_light_softness" to 65,"edge_light_spread" to 55,"photo_widget_fade_smoothness" to 90,"performance_profile" to 0,
         "banner_glass_blur" to 14,"banner_glass_distortion" to 85,"banner_glass_opacity" to 42,
-        "banner_glass_width" to 42,"banner_glass_corner" to 38,"banner_glass_rim" to 55,"banner_motion_blur" to 16,
+        "banner_glass_width" to 42,"banner_glass_corner" to 38,"banner_glass_rim" to 55,"banner_motion_blur" to 16, BannerMotionSettings.STYLE to 0,
         "banner_rim_width" to 25,"banner_rim_softness" to 65,"banner_shadow_strength" to 42,"banner_shadow_size" to 12,
         "banner_open_speed" to 100,"banner_close_speed" to 100,"banner_plate_hue" to 0,
         "banner_plate_saturation" to 0,"banner_plate_brightness" to 10,"banner_plate_opacity" to 45,
@@ -59,7 +59,7 @@ object OpticalSettings {
         in EdgeSettings.spreadKeys->EdgeSettings.MAX_SPREAD
         "performance_profile"->3
         "performance_alert_rate"->4
-        "coloros_feature_background","indicator_glass_style"->2
+        "coloros_feature_background","indicator_glass_style",BannerMotionSettings.STYLE->2
         "volume_glass_rim"->200
         "volume_glass_height"->160
         "volume_glass_blur"->32

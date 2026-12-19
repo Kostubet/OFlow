@@ -2552,8 +2552,19 @@ class LegacyMainActivity : AppCompatActivity() {
             add(general,card(preferenceLink(getString(R.string.banner_test_channel_settings),getString(R.string.banner_test_hint)){
                 BannerTestNotification.openSettings(this)
             }),bottom=8)
+            val motionStyle = BannerMotionSettings.style(number(BannerMotionSettings.STYLE))
+            val motionOptions = BannerMotionSettings.Style.entries.map { it.ordinal to it.title }
+            val animation = optionRow(getString(R.string.banner_motion_style), getString(motionStyle.title))
+            animation.setOnClickListener {
+                haptic(it)
+                choicePopup(it, motionOptions, number(BannerMotionSettings.STYLE)) { selected ->
+                    save(BannerMotionSettings.STYLE, selected)
+                }
+            }
+            gate(animation, motionEnabled)
             group(general,R.string.ui_banner_group_motion,listOf(
                 switchRow(getString(R.string.banner_motion),"banner_glass_motion"),
+                animation,
                 switchRow(getString(R.string.ui_soft_motion),"banner_motion_soft").also {gate(it,motionEnabled)},
                 range(R.string.banner_open_speed,"banner_open_speed",min=50,allowed=motionEnabled),
                 range(R.string.banner_close_speed,"banner_close_speed",min=50,allowed=motionEnabled)

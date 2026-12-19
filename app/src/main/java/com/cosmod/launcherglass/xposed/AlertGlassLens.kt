@@ -1,5 +1,6 @@
 package com.cosmod.launcherglass.xposed
 
+import android.content.res.Configuration
 import android.graphics.*
 import android.os.Bundle
 import android.view.View
@@ -9,12 +10,14 @@ import kotlin.math.*
 /** The same GPU lens as icons/folders, with a live app image as its input. */
 @android.annotation.TargetApi(33)
 internal object AlertGlassLens {
+    private const val MASK_SOURCE = """uniform float2 size;uniform float radius;
+        half4 main(float2 p){float2 q=abs(p-size*.5)-(size*.5-radius);
+        float d=length(max(q,0.0))+min(max(q.x,q.y),0.0)-radius;
+        return half4(1.0)*half(1.0-smoothstep(-.7,.7,d));}"""
+
     private class Plate {
         val node=RenderNode("CPI.liveAlertLens")
-        val mask=RuntimeShader("""uniform float2 size;uniform float radius;
-            half4 main(float2 p){float2 q=abs(p-size*.5)-(size*.5-radius);
-            float d=length(max(q,0.0))+min(max(q.x,q.y),0.0)-radius;
-            return half4(1.0)*half(1.0-smoothstep(-.7,.7,d));}""")
+        val mask = RuntimeShader(MASK_SOURCE)
         var hasKey=false
         var kw=0;var kh=0;var kmargin=0;var kcorner=0f;var klensWidth=0;var kdistortion=0;var kblur=0
         var krounding=0f;var kFrosted=false;var keconomy=false;var kShapeRev=-1;var khue=0;var kscope=0
@@ -46,6 +49,8 @@ internal object AlertGlassLens {
         val screenMatrix=Matrix()
         val screenAxes=FloatArray(4)
         val screenOrigin=FloatArray(2)
+        val workspaceCrop = RectF()
+        val workspaceMask by lazy { RuntimeShader(MASK_SOURCE) }
         val position=IntArray(2)
         var shapeMask:Shader?=null
         val cornerRadii=FloatArray(4)
@@ -53,7 +58,9 @@ internal object AlertGlassLens {
         var shapeSize=0L
     }
     private val plates=WeakHashMap<View,Plate>()
-    fun forget(view:View){plates.remove(view)}
+    fun forget(view:View){
+        plates.remove(view)
+    }
     fun draw(canvas:Canvas,view:View,prefs:Bundle,shape:AlertContour.Shape,opacity:Int):Boolean{
         if(!canvas.isHardwareAccelerated)return false
         val frame=AlertBackdrop.frame(view) ?: return false
@@ -64,8 +71,87 @@ internal object AlertGlassLens {
         renderInternal(canvas,view,prefs,image,area,bounds,corner,opacity,null,image.generationId.toLong(),scope=GlassSurface.VOLUME)
     fun renderShape(canvas:Canvas,view:View,prefs:Bundle,image:Bitmap,area:Rect,shape:AlertContour.Shape,opacity:Int):Boolean=
         renderInternal(canvas,view,prefs,image,area,shape.bounds,shape.radius,opacity,shape,image.generationId.toLong())
-    fun renderBanner(canvas: Canvas, view: View, prefs: Bundle, frame: AlertBackdrop.Frame, bounds: RectF, corner: Float): Boolean =
-        renderInternal(canvas, view, prefs, frame.bitmap, frame.area, bounds, corner, 255, null, frame.generation, true)
+    fun renderBanner(canvas: Canvas, view: View, prefs: Bundle, frame: AlertBackdrop.Frame, bounds: RectF, corner: Float): Boolean {
+        if (frame.workspaceSerial != 0L && prefs.getInt("island_glass_style", 1) != 0 &&
+            android.os.Build.VERSION.SDK_INT >= 33 && drawWorkspaceBanner(canvas, view, prefs, frame, bounds, corner)
+        ) return true
+        return renderInternal(canvas, view, prefs, frame.bitmap, frame.area, bounds, corner, 255, null, frame.generation, true)
+    }
+
+    @androidx.annotation.RequiresApi(33)
+    private fun drawWorkspaceBanner(
+        canvas: Canvas, view: View, prefs: Bundle, frame: AlertBackdrop.Frame, bounds: RectF, corner: Float,
+    ): Boolean {
+        if (!canvas.isHardwareAccelerated || bounds.isEmpty || frame.area.isEmpty) return false
+        val lens = LiquidGlassShader.shared() ?: return false
+        val plate = plates.getOrPut(view) { Plate() }
+        val world = plate.screenMatrix
+        world.reset()
+        view.transformMatrixToGlobal(world)
+        val axes = plate.screenAxes
+        axes[0] = 1f
+        axes[1] = 0f
+        axes[2] = 0f
+        axes[3] = 1f
+        world.mapVectors(axes)
+        if (axes[0] <= 0f || axes[3] <= 0f || abs(axes[1]) > .001f || abs(axes[2]) > .001f) return false
+        val origin = plate.screenOrigin
+        origin.fill(0f)
+        world.mapPoints(origin)
+        val position = plate.position
+        view.getLocationOnScreen(position)
+        val screenX = position[0] + (origin[0] - origin[0].roundToInt())
+        val screenY = position[1] + (origin[1] - origin[1].roundToInt())
+        val xScale = frame.bitmap.width.toFloat() / frame.area.width()
+        val yScale = frame.bitmap.height.toFloat() / frame.area.height()
+        val crop = plate.workspaceCrop
+        crop.set(
+            (screenX + bounds.left * axes[0] - frame.area.left) * xScale,
+            (screenY + bounds.top * axes[3] - frame.area.top) * yScale,
+            (screenX + bounds.right * axes[0] - frame.area.left) * xScale,
+            (screenY + bounds.bottom * axes[3] - frame.area.top) * yScale,
+        )
+        val width = bounds.width().roundToInt().coerceAtLeast(1)
+        val height = bounds.height().roundToInt().coerceAtLeast(1)
+        val optics = KyantGlassEngine.optics(GlassSurface.BANNERS)
+        val style = GlassStyle(
+            liquid = true,
+            width = prefs.getInt("island_glass_width", 40),
+            distortion = prefs.getInt("island_glass_distortion", 80),
+            radius = 0,
+            opacity = 0,
+            filter = null,
+            extendedLens = true,
+            dispersion = com.cosmod.launcherglass.ui.GlassDispersionSettings.strength(
+                prefs, com.cosmod.launcherglass.ui.GlassDispersionSettings.ALERTS,
+            ),
+            surfaceScope = GlassSurface.BANNERS,
+            engineOptics = optics,
+            newEngine = KyantGlassEngine.enabled(GlassSurface.BANNERS),
+        )
+        val density = view.resources.displayMetrics.density
+        val requested = prefs.getInt("island_glass_blur", 12).coerceIn(0, 50) * density * .6f
+        val blurPx = optics.blur.radius(requested) * yScale
+        val mask = plate.workspaceMask
+        mask.setFloatUniform("size", width.toFloat(), height.toFloat())
+        mask.setFloatUniform("radius", corner)
+        val paint = plate.paint
+        paint.shader = lens.update(
+            frame.bitmap, mask, crop, width, height, style.backdropFilter,
+            corner / minOf(width, height), style, blurPx = blurPx, nativeMix = optics.blur.opacity / 100f,
+        )
+        paint.alpha = prefs.getInt("island_glass_mix", 100).coerceIn(0, 100) * 255 / 100
+        val save = canvas.save()
+        try {
+            canvas.translate(bounds.left, bounds.top)
+            canvas.drawRect(0f, 0f, bounds.width(), bounds.height(), paint)
+        } finally {
+            paint.shader = null
+            paint.alpha = 255
+            canvas.restoreToCount(save)
+        }
+        return true
+    }
 
     private val menuPrefs = Bundle.EMPTY
 
@@ -119,7 +205,6 @@ internal object AlertGlassLens {
         val hue=menuStyle?.dispersion ?: com.cosmod.launcherglass.ui.GlassDispersionSettings.strength(prefs,com.cosmod.launcherglass.ui.GlassDispersionSettings.ALERTS)
         val frosted = if (menuStyle != null) !menuStyle.liquid else
             (scope == GlassSurface.LIVE || scope == GlassSurface.BANNERS) && prefs.getInt("island_glass_style", 1) == 0
-        // Blur support is ~2.25 radii and soft refraction saturates below 0.36 * edge.
         val margin = computeLensMargin(
             edge = edge,
             distortion = distortion,
@@ -162,12 +247,13 @@ internal object AlertGlassLens {
                 }
                 plate.shapeMask!!
             }
-            val sourceEffect=com.cosmod.launcherglass.util.GlassBlur.effect(radius,engine.opacity)
+            val sourceEffect = com.cosmod.launcherglass.util.GlassBlur.effect(radius, engine.opacity)
             val opticalEffect=if(frosted){
                 style.backdropFilter?.let(RenderEffect::createColorFilterEffect)
             }else{
                 val shader=LiquidGlassShader.lifted()?.updateLifted(mask,w,h,margin.toFloat(),wrapperW,wrapperH,
-                    style.backdropFilter,rounding,style,contourRadii=plate.cornerRadii.takeIf {shape!=null})
+                    style.backdropFilter,rounding,style,contourRadii=plate.cornerRadii.takeIf {shape!=null},
+                    blurPx=0f)
                     ?: return false
                 RenderEffect.createRuntimeShaderEffect(shader,"backdrop")
             }

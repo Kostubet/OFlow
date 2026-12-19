@@ -31,6 +31,13 @@ object PrefsHelper {
     @Volatile var enabled: Boolean = SettingsDefaults.boolean(SettingsProvider.KEY_ENABLED)
     @Volatile var gpuEffects: Boolean = true
         private set
+
+    internal val iconsNeedWallpaper get() = enabled && iconsFeatureEnabled && iconBackdropBlurEnabled
+    internal val foldersNeedWallpaper get() = enabled && blurEnabled && folderBlurEnabled
+    internal val dockNeedsWallpaper get() = enabled && dockStyle > 0
+    internal val indicatorNeedsWallpaper get() = enabled && PageIndicatorGlass.hasAttachedIndicator && PageIndicatorGlass.profile.mode > 0
+    internal val widgetsNeedWallpaper get() = enabled && widgets.enabled && PhotoWidgetMaterial.hasAttachedStyledHosts
+
     @Volatile var bgOpacity: Int = SettingsDefaults.integer(SettingsProvider.KEY_BG_OPACITY)
     @Volatile var blurEnabled: Boolean = SettingsDefaults.boolean(SettingsProvider.KEY_BLUR_ENABLED)
     @Volatile var iconBackdropBlurEnabled: Boolean = blurEnabled
@@ -69,10 +76,12 @@ object PrefsHelper {
     @Volatile internal var widgets=WidgetMaterialSettings.read(Bundle())
         private set
     val widgetGlassEnabled get()=widgets.enabled
-    val dockGlassEnabled get() = enabled && dockStyle > 0
-    internal val shortcutGlassEnabled get() = enabled && iconBackdropBlurEnabled && iconsFeatureEnabled
-    val wallpaperEffectsEnabled get()=(iconBackdropBlurEnabled && iconsFeatureEnabled) || (blurEnabled && folderBlurEnabled) ||
-        widgetGlassEnabled || dockGlassEnabled || PageIndicatorGlass.profile.mode>0 || FolderSettings.openStyle!=null
+    val dockGlassEnabled get() = enabled && (dockStyle > 0)
+    internal val shortcutGlassEnabled get() = enabled && iconsFeatureEnabled &&
+        (iconBackdropBlurEnabled)
+    val standardWallpaperEffectsEnabled get() = (iconBackdropBlurEnabled && iconsFeatureEnabled) || (blurEnabled && folderBlurEnabled) ||
+        widgetGlassEnabled || (dockStyle > 0 && enabled) || PageIndicatorGlass.profile.mode>0 || FolderSettings.openStyle!=null
+    val wallpaperEffectsEnabled get()=standardWallpaperEffectsEnabled
     @Volatile var blurRadius: Int = SettingsDefaults.integer(SettingsProvider.KEY_BLUR_RADIUS)
     @Volatile var blurMode: Int = SettingsDefaults.integer(SettingsProvider.KEY_BLUR_MODE)
     @Volatile var blurStyle: Int = SettingsDefaults.integer(SettingsProvider.KEY_BLUR_STYLE)
@@ -517,10 +526,12 @@ object PrefsHelper {
                 NativeFluxIconStyle.request(context)
             }
 
-            if (!redrawAppearance) GlassLogger.i(
-                "PrefsHelper",
-                "Preferences loaded: enabled=$enabled, bgOpacity=$bgOpacity%, blur=$blurEnabled(mode=$blurMode, fps=$liveFps, idlePause=$idlePause, r=$blurRadius), stroke=$iconStroke($strokeOpacity%), gradient=$gradientOpacity%, palette=$iconPalette"
-            )
+            if (!redrawAppearance) {
+                GlassLogger.i(
+                    "PrefsHelper",
+                    "Preferences loaded: enabled=$enabled, bgOpacity=$bgOpacity%, blur=$blurEnabled(mode=$blurMode, fps=$liveFps, idlePause=$idlePause, r=$blurRadius), stroke=$iconStroke($strokeOpacity%), gradient=$gradientOpacity%, palette=$iconPalette"
+                )
+            }
         } catch (t: Throwable) {
             GlassLogger.e("PrefsHelper", "Failed to load preferences", t)
         } finally {

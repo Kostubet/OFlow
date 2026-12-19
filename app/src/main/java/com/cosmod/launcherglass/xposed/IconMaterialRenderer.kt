@@ -34,6 +34,7 @@ object IconMaterialRenderer {
         var wallpaperShader: BitmapShader? = null
         var wallpaperShaderImage:Bitmap?=null
         var liquid:LiquidGlassShader?=null
+        var frosted: FrostedBackdropShader? = null
         var appliedStyle:GlassStyle?=null
         var appliedHardware:Boolean?=null
         val clock=SampleFrameClock()
@@ -80,6 +81,8 @@ object IconMaterialRenderer {
      */
     data class Binding(val view:View,val drawable:Drawable,val local:RectF,val screenW:Int,val screenH:Int,val mini:Boolean=false,val alpha:Int=255,val lift:Boolean=true,val foreign:Boolean=false,val dragPreview:Boolean=false,val drawer:Boolean=false)
     private class Sampler(val node:RenderNode,var material:Material,var local:RectF,var screenW:Int,var screenH:Int,var style:GlassStyle){
+        var directLens = false
+        val lensPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         val world=Matrix()
         var worldValid=false
         var scroll=Float.NaN
@@ -88,7 +91,9 @@ object IconMaterialRenderer {
         var source:RectF?=null
         var filter:ColorFilter?=null
         var liquid:LiquidGlassShader?=null
+        var frosted: FrostedBackdropShader? = null
         var appliedStyle:GlassStyle?=null
+        var appliedBlurPx = Float.NaN
         var mini=false
         var sampleRevision = 0L
         val clock=SampleFrameClock()
@@ -170,6 +175,7 @@ object IconMaterialRenderer {
             // In Live mode sample only in native pre-draw, after this frame's
             // animation transforms. A timer must not consume its FPS slot with
             // coordinates from the preceding display frame.
+            com.cosmod.launcherglass.util.LiveBlurEngine.markWallpaperSamplePending()
             if(PrefsHelper.blurMode!=com.cosmod.launcherglass.ui.SettingsProvider.BLUR_MODE_LIVE)
                 IconGlassHook.invalidateActiveIcons(onlyChangedDrawerSamples=true,beforeDraw=root)
             root.postInvalidateOnAnimation()
@@ -195,11 +201,20 @@ object IconMaterialRenderer {
     }
     private fun ensureContents(sampler:Sampler):Boolean {
         if(sampler.node.hasDisplayList())return false
+        if (sampler.directLens) {
+            val image = sampler.wallpaper
+            val crop = sampler.source
+            if (image != null && !image.isRecycled && crop != null && sampler.material.mask != null) {
+                // Invalidate the cache hit so foreign draws can reuse the restored lens immediately.
+                sampler.source = null
+                if (samplerEffect(sampler, image, crop, force = true)) return true
+            }
+        }
         sampler.folderPanel=null
         sampler.source=null
         sampler.worldValid=false
         val canvas=sampler.node.beginRecording(sampler.node.width,sampler.node.height)
-        canvas.drawColor(if(sampler.style.folderBackdrop)Color.TRANSPARENT else Color.BLACK)
+        canvas.drawColor(if(sampler.style.folderBackdrop || sampler.directLens)Color.TRANSPARENT else Color.BLACK)
         sampler.node.endRecording()
         GlassLogger.limited("IconMaterial","restoredSample"){"Restored discarded wallpaper sample display list"}
         return true
@@ -262,6 +277,13 @@ object IconMaterialRenderer {
         }
     }
     fun hasBindings(view:View)=synchronized(samplerLock) { samplers[view]?.isNotEmpty()==true }
+
+    fun hasWidgetSample(view: View): Boolean = synchronized(samplerLock) {
+        samplers[view]?.values?.any {
+            it.style.surfaceScope == GlassSurface.WIDGETS && it.wallpaper != null &&
+                it.sampleRevision > 0L && it.node.hasDisplayList()
+        } == true
+    }
     fun restoreDiscardedSamples(view:View):Boolean = synchronized(samplerLock) {
         val entries=samplers[view] ?: return false
         prune(entries)
@@ -339,6 +361,7 @@ object IconMaterialRenderer {
                 canvas.concat(transform)
                 canvas.drawRenderNode(panel)
             }finally{sampler.node.endRecording()}
+            sampler.directLens = false
             sampler.node.setRenderEffect(MaterialFinish.effect(backdrop))
             sampler.folderPanel=panel
             sampler.folderCrop?.set(crop) ?: run { sampler.folderCrop = RectF(crop) }
@@ -355,7 +378,12 @@ object IconMaterialRenderer {
         val style=sampler.style
         val filter=style.backdropFilter
         val finishKey=opticalKey()
-        if(sampler.wallpaper===wallpaper && sampler.filter===filter && sampler.appliedStyle==style && sampler.finishKey==finishKey){
+        val rawLive = com.cosmod.launcherglass.util.WallpaperHelper.isRawLiveBackdrop(wallpaper)
+        val blurPx = if (rawLive) LiveWallpaperOptics.radius(style.radius, wallpaper.height,
+            style.liquid && !style.openFolderBackdrop) else 0f
+        if(sampler.wallpaper===wallpaper && sampler.filter===filter && sampler.appliedStyle==style &&
+            sampler.appliedBlurPx==blurPx &&
+            sampler.finishKey==finishKey){
             val previous=sampler.source
             // Skip imperceptible texture movement. The crop stays at the last
             // rendered position so successive subpixels still accumulate.
@@ -369,13 +397,14 @@ object IconMaterialRenderer {
         val drawer=view?.let(IconGlassHook::isDrawerIcon)==true
         val motion=com.cosmod.launcherglass.util.LiveBlurEngine
         val wallpaperChanged=sampler.wallpaper!==wallpaper
-        val geometryMoved=sampler.source!=source && motion.hasRecentMotion
+        val geometryMoved=sampler.source!=source && motion.hasUserOrTransitionMotion
         val optimizeMini = PrefsHelper.optimizeMiniIcons
         val constrained = drawer || (sampler.mini && optimizeMini)
         val syncWorkspace = !constrained && geometryMoved && motion.isWorkspaceScrolling
         val syncLiveFrame = !constrained && wallpaperChanged
         val fps = MiniIconRefresh.fps(PrefsHelper.liveFps, sampler.mini, optimizeMini).let { if (drawer) minOf(it, 30) else it }
-        if(!force && sampler.source!=null && sampler.appliedStyle==style && sampler.finishKey==finishKey &&
+        if(!force && sampler.source!=null && sampler.appliedStyle==style && sampler.appliedBlurPx==blurPx &&
+            sampler.finishKey==finishKey &&
             !syncWorkspace && !syncLiveFrame && (constrained || !geometryMoved)){
             val remaining=sampler.clock.remainingNs(nowNs,fps)
             if(remaining>0L){scheduleSampleRefresh(view,remaining);return false}
@@ -383,9 +412,24 @@ object IconMaterialRenderer {
         val refracted=if(android.os.Build.VERSION.SDK_INT>=33 && style.liquid) {
             // createShaderEffect() snapshots the shader, so every sampler can
             // share one compiled lens instead of compiling SkSL per icon.
-            LiquidGlassShader.shared()?.update(wallpaper,sampler.material.mask!!,source,sampler.node.width,sampler.node.height,filter,sampler.material.rounding,style)
+            LiquidGlassShader.shared()?.update(
+                wallpaper,
+                sampler.material.mask!!,
+                source,
+                sampler.node.width,
+                sampler.node.height,
+                filter,
+                sampler.material.rounding,
+                style,
+                blurPx = blurPx,
+                rawLive = rawLive,
+            )
         }else null
-        val background=refracted ?: run {
+        val background = refracted ?: run {
+            val sharedFrosted = if (android.os.Build.VERSION.SDK_INT >= 33) {
+                FrostedBackdropShader.shared.update(wallpaper, sampler.material.mask!!, source, sampler.node.width, sampler.node.height, style, rawLive, blurPx)
+            } else null
+            sharedFrosted ?: run {
                 val shader = if (sampler.frostedWallpaper === wallpaper && sampler.frostedShader != null) {
                     sampler.frostedShader!!
                 } else {
@@ -402,13 +446,38 @@ object IconMaterialRenderer {
                     sampler.frostedComposite = it
                 }
             }
-        var effect=RenderEffect.createShaderEffect(background)
-        if(filter!=null && refracted==null)effect=RenderEffect.createColorFilterEffect(filter,effect)
-        sampler.node.setRenderEffect(if(style.neutral)effect else MaterialFinish.effect(effect))
+        }
+        val direct = android.os.Build.VERSION.SDK_INT >= 33 &&
+            (refracted != null || background is android.graphics.RuntimeShader) &&
+            (style.neutral || !MaterialFinish.needed())
+        if (direct) {
+            // Record the lens directly, avoiding one offscreen effect layer per icon.
+            if (!sampler.directLens) sampler.node.setRenderEffect(null)
+            val paint = sampler.lensPaint
+            val recording = sampler.node.beginRecording()
+            try {
+                paint.shader = background
+                paint.colorFilter = if (refracted == null) filter else null
+                recording.drawRect(0f, 0f, sampler.node.width.toFloat(), sampler.node.height.toFloat(), paint)
+            } finally {
+                paint.shader = null
+                paint.colorFilter = null
+                sampler.node.endRecording()
+            }
+        } else {
+            if (sampler.directLens) {
+                val recording = sampler.node.beginRecording()
+                try { recording.drawColor(Color.BLACK) } finally { sampler.node.endRecording() }
+            }
+            var effect=RenderEffect.createShaderEffect(background)
+            if(filter!=null && refracted==null)effect=RenderEffect.createColorFilterEffect(filter,effect)
+            sampler.node.setRenderEffect(if(style.neutral)effect else MaterialFinish.effect(effect))
+        }
+        sampler.directLens = direct
         sampler.wallpaper=wallpaper
         val previousSource=sampler.source
         if(previousSource==null)sampler.source=RectF(source) else if(previousSource!==source)previousSource.set(source)
-        sampler.filter=filter;sampler.appliedStyle=style
+        sampler.filter=filter;sampler.appliedStyle=style;sampler.appliedBlurPx=blurPx
         sampler.sampleRevision++
         sampler.finishKey=finishKey
         sampler.clock.record(nowNs,fps)
@@ -418,8 +487,9 @@ object IconMaterialRenderer {
     private val samplerFootprint = ThreadLocal.withInitial { RectF() }
     private val sampleTransform = ThreadLocal.withInitial { Matrix() }
 
-    private fun holdUnlockSample(style: GlassStyle, drawer: Boolean): Boolean {
+    private fun holdUnlockSample(style: GlassStyle, drawer: Boolean, wallpaper: Bitmap?): Boolean {
         return com.cosmod.launcherglass.util.LiveBlurEngine.isUnlockMotion && !drawer &&
+            !com.cosmod.launcherglass.util.WallpaperHelper.isRawLiveBackdrop(wallpaper) &&
             !style.openFolderBackdrop && (style.surfaceScope == 0 || style.surfaceScope == GlassSurface.DOCK ||
             style.surfaceScope == GlassSurface.FOLDERS)
     }
@@ -478,7 +548,7 @@ object IconMaterialRenderer {
                 folderImage ?: wallpaper
             }else wallpaper
             if(image==null)continue
-            val holdUnlock = sampler.lift == null && holdUnlockSample(sampler.style, drawer)
+            val holdUnlock = sampler.lift == null && holdUnlockSample(sampler.style, drawer, image)
             val hold = sampler.lift == null && (holdUnlock || motion.holdHomeGlassGeometry && !drawer)
             val samePosition = sampler.worldValid && (holdUnlock || (hold || sampler.world == world) && sampler.scroll == scroll)
             if(samePosition && sampler.wallpaper===image && sampler.appliedStyle==sampler.style && sampler.finishKey==finish)continue
@@ -547,7 +617,7 @@ object IconMaterialRenderer {
             if(binding?.foreign==true)frame.bitmap?.let {canvas.drawBitmap(it,null,bounds,outputPaint);return}
             val sampleWallpaper = wallpaper.takeIf { sampleEnabled && !style.folderBackdrop }
             var footprint = source.takeIf { sampleWallpaper != null }
-            val hold = binding?.dragPreview == false && holdUnlockSample(style, drawer)
+            val hold = binding?.dragPreview == false && holdUnlockSample(style, drawer, sampleWallpaper)
             var usedIntermediatePosition = false
             if (binding != null && sampleWallpaper != null && !binding.foreign) {
                 val previous = frame.wallpaper
@@ -674,7 +744,7 @@ object IconMaterialRenderer {
                     // live updater skips it. Retain its existing edge sample.
                     val motion=com.cosmod.launcherglass.util.LiveBlurEngine
                     val holdUnlock = !binding.dragPreview && sampler.lift == null && sampler.worldValid &&
-                        holdUnlockSample(style, drawer)
+                        holdUnlockSample(style, drawer, wallpaper)
                     val hold = (holdUnlock || motion.holdHomeGlassGeometry && !IconGlassHook.isDrawerIcon(binding.view)) &&
                         sampler.worldValid && sampler.lift == null && sampler.wallpaper === wallpaper && sampler.appliedStyle == style
                     if(!sampleFolderPanel(sampler,binding.view,style) && !style.folderBackdrop && wallpaper!=null &&
@@ -695,7 +765,7 @@ object IconMaterialRenderer {
                             }
                         }
                     }
-                    sampler.node.setAlpha(sampleAlpha / 255f)
+                    sampler.node.alpha = sampleAlpha / 255f
                     plate.drawRenderNode(liftNode(sampler,binding) ?: sampler.node)
                 }else if(wallpaper!=null && source!=null){
                     val sampleLayer = if (sampleAlpha < 255) {
@@ -705,20 +775,33 @@ object IconMaterialRenderer {
                     val nowNs=System.nanoTime()
                     val fps=MiniIconRefresh.fps(PrefsHelper.liveFps,false,false)
                     val hardware=canvas.isHardwareAccelerated
+                    val rawLive = hardware && android.os.Build.VERSION.SDK_INT >= 33 &&
+                        com.cosmod.launcherglass.util.WallpaperHelper.isRawLiveBackdrop(wallpaper)
                     val changed=material.wallpaper!==wallpaper || material.source!=source || material.appliedStyle!=style || material.appliedHardware!=hardware
                     // Software canvases are often one-shot launcher snapshots:
                     // there may be no later draw on which to repair a stale
                     // crop. Apply the current source immediately. This does
                     // not turn a baked drag bitmap into a live backdrop.
-                    if(changed && (!hardware || material.paint.shader==null || material.appliedStyle!=style || material.appliedHardware!=hardware || com.cosmod.launcherglass.util.LiveBlurEngine.hasRecentMotion || material.clock.remainingNs(nowNs,fps)==0L)){
+                    if(changed && (rawLive || !hardware || material.paint.shader==null || material.appliedStyle!=style || material.appliedHardware!=hardware || com.cosmod.launcherglass.util.LiveBlurEngine.hasUserOrTransitionMotion || material.clock.remainingNs(nowNs,fps)==0L)){
+                    val blurPx = if (rawLive) LiveWallpaperOptics.radius(style.radius, wallpaper.height,
+                        style.liquid && !style.openFolderBackdrop) else 0f
                     val refracted=if(style.liquid && !canvas.isHardwareAccelerated &&
                         !com.cosmod.launcherglass.util.PerformancePolicy.economy){
                         CpuLiquidGlass.shader(wallpaper,mask,width,height,source,material.rounding,style)
                     }else if(android.os.Build.VERSION.SDK_INT>=33 && style.liquid && canvas.isHardwareAccelerated){
                         val lens=material.liquid ?: LiquidGlassShader.create().also {material.liquid=it}
-                        lens?.update(wallpaper,material.mask!!,source,width,height,style.backdropFilter,material.rounding,style)
+                        lens?.update(wallpaper,material.mask!!,source,width,height,style.backdropFilter,material.rounding,style,
+                            blurPx = blurPx, rawLive = rawLive)
                     }else null
-                    if(refracted!=null){
+                    // A snapshot Paint outlives this call, so it cannot retain the shared mutable shader.
+                    val frost = if (refracted == null && rawLive && android.os.Build.VERSION.SDK_INT >= 33) {
+                        val shader = material.frosted ?: FrostedBackdropShader().also { material.frosted = it }
+                        shader.update(wallpaper, material.mask!!, source, width, height, style, true, blurPx)
+                    } else null
+                    if (frost != null) {
+                        material.paint.shader = frost
+                        material.paint.colorFilter = style.backdropFilter
+                    } else if(refracted!=null){
                         material.paint.shader=refracted
                         material.paint.colorFilter=if(canvas.isHardwareAccelerated)null else style.backdropFilter
                     }else{
@@ -774,7 +857,7 @@ object IconMaterialRenderer {
             plate.drawBitmap(material.overlay, 0f, 0f, outputPaint)
             if(style.surfaceScope!=GlassSurface.WIDGETS && !darkFace){
                 val edgeBounds=Rect(0,0,width,height)
-                EdgeLight.draw(plate,edgeBounds,mask,binding?.view,style.liquid,
+                EdgeLight.draw(plate,edgeBounds,mask,binding?.view,
                     shareRim=binding?.foreign==false,surface=style.surfaceScope,displayEdge=displayEdge,
                     density=binding?.view?.resources?.displayMetrics?.density ?: android.content.res.Resources.getSystem().displayMetrics.density)
             }
@@ -1019,12 +1102,11 @@ object IconMaterialRenderer {
         }
 
         // Wrapper: processed wallpaper under the blurred scene, then mask/lens.
-        val wallpaperScale=maxOf(sampler.screenW.toFloat()/wallpaper.width,sampler.screenH.toFloat()/wallpaper.height)
         val viewport=WallpaperFootprint.source(wallpaper,sampler.screenW,sampler.screenH,
             RectF(0f,0f,sampler.screenW.toFloat(),sampler.screenH.toFloat()))
         val wallpaperMatrix=Matrix()
         wallpaperMatrix.setTranslate(-viewport.left,-viewport.top)
-        wallpaperMatrix.postScale(wallpaperScale,wallpaperScale)
+        wallpaperMatrix.postScale(sampler.screenW / viewport.width(), sampler.screenH / viewport.height())
         wallpaperMatrix.postConcat(toNode)
         wallpaperMatrix.postTranslate(margin.toFloat(),margin.toFloat())
         val wrapperStamp=Stamp(values(wallpaperMatrix)+floatArrayOf(wrapperW.toFloat(),wrapperH.toFloat()),listOf(wallpaper,lift.scene))
@@ -1133,8 +1215,70 @@ object IconMaterialRenderer {
     }
 }
 
+@androidx.annotation.RequiresApi(33)
+private class FrostedBackdropShader {
+    private var shader: RuntimeShader? = null
+    private var image: Bitmap? = null
+    private var backdrop: Shader? = null
+    private var previousMask: Shader? = null
+    private var previousBlurPx = Float.NaN
+    private var failed = false
+
+    fun update(wallpaper: Bitmap, mask: Shader, source: RectF, width: Int, height: Int, style: GlassStyle, rawLive: Boolean, blurPx: Float): Shader? {
+        if (failed || width <= 0 || height <= 0) return null
+        val s = shader ?: runCatching { RuntimeShader(SOURCE).also { shader = it } }.getOrElse {
+            failed = true
+            return null
+        }
+        LiveWallpaperOptics.bind(s, style, rawLive)
+        if (image !== wallpaper) {
+            backdrop = GlassGeometry.wallpaperShader(wallpaper)
+            s.setInputShader("backdrop", backdrop!!)
+            image = wallpaper
+        } else {
+            s.setInputShader("backdrop", backdrop!!)
+        }
+        if (previousMask !== mask || mask is RuntimeShader) {
+            s.setInputShader("mask", mask)
+            previousMask = mask
+        }
+        s.setFloatUniform("size", width.toFloat(), height.toFloat())
+        s.setFloatUniform("crop", source.left, source.top, source.width(), source.height())
+        if (previousBlurPx != blurPx) {
+            s.setFloatUniform("blurPx", blurPx)
+            previousBlurPx = blurPx
+        }
+        return s
+    }
+
+    companion object {
+        val shared = FrostedBackdropShader()
+        private const val SOURCE = """
+        uniform shader backdrop;
+        uniform shader mask;
+        uniform float4 crop;
+        uniform float2 size;
+        uniform float blurPx;
+    """ + LiveWallpaperOptics.SOURCE + """
+        half4 main(float2 xy) {
+            half alpha = mask.eval(xy).a;
+            if (alpha <= .001) return half4(0.0);
+            float2 coord = crop.xy + xy * crop.zw / max(size, float2(1.0));
+            half4 pixel = liveColor(sampleBackdrop(coord));
+            return half4(pixel.rgb * alpha, alpha);
+        }
+        """
+    }
+}
+
 internal object WallpaperFootprint {
     fun source(bitmap:Bitmap,screenW:Int,screenH:Int,rect:RectF,out:RectF=RectF()):RectF {
+        if (com.cosmod.launcherglass.util.WallpaperHelper.isViewportBackdrop(bitmap)) {
+            val xScale = bitmap.width.toFloat() / screenW.coerceAtLeast(1)
+            val yScale = bitmap.height.toFloat() / screenH.coerceAtLeast(1)
+            out.set(rect.left * xScale, rect.top * yScale, rect.right * xScale, rect.bottom * yScale)
+            return out
+        }
         val scale=maxOf(screenW.toFloat()/bitmap.width,screenH.toFloat()/bitmap.height)
         val offset=(bitmap.width-screenW/scale).coerceAtLeast(0f)*com.cosmod.launcherglass.util.LiveBlurEngine.wallpaperScrollRatio
         val top=(bitmap.height-screenH/scale).coerceAtLeast(0f)*.5f

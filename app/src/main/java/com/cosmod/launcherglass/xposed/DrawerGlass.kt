@@ -273,6 +273,7 @@ internal object DrawerGlass {
                 card.paint.alpha = 255 * style.opacity / 100
                 canvas.drawPath(card.silhouette, card.paint)
             }
+            EdgeLight.drawPath(canvas, card.silhouette, bounds, view, 1f, com.cosmod.launcherglass.ui.EdgeSettings.drawerFolders)
         } finally {
             canvas.restoreToCount(saved)
         }

@@ -286,7 +286,6 @@ internal object ModuleSettingBindings {
         slider("settings-ui_color_depth_bits", SettingsProvider.KEY_COLOR_DEPTH_BITS, 8, 24, " bit")
         bool("settings-ui_disable_edge_optimization", SettingsProvider.KEY_DISABLE_EDGE_OPTIMIZATION)
         bool("settings-ui_optimize_mini_icons", SettingsProvider.KEY_OPTIMIZE_MINI_ICONS)
-        bool("updates-2-1", "cpi_update_notify", notify = false)
 
         // Section master switches (coupled with feature enable flags whose defaults are false)
         bool("icons-ui_section_enabled", FeatureSections.key("ICONS"))
@@ -680,6 +679,7 @@ internal object ModuleSettingBindings {
 
 
         bool("banners-banner_glass_motion", "banner_glass_motion")
+        choice("banners-banner_motion_style", "banner_motion_style")
         bool("banners-banner_motion_soft", "banner_motion_soft")
         slider("banners-banner_open_speed", "banner_open_speed", 50, 180, "%")
         slider("banners-banner_close_speed", "banner_close_speed", 50, 180, "%")

@@ -16,7 +16,12 @@ internal object NeutralBackdrop {
     }
 
     private data class SurfaceBlur(val mode:Int,val radius:Int,val opacity:Int)
-    private data class StaticInput(val dock:SurfaceBlur,val indicator:SurfaceBlur,val height:Int,val gpu:Boolean)
+    private data class StaticInput(
+        val dock:SurfaceBlur,
+        val indicator:SurfaceBlur,
+        val height:Int,
+        val gpu:Boolean,
+    )
     private data class StaticBlur(val source:WeakReference<Bitmap>,val generation:Int,val input:StaticInput,val images:Images)
 
     @Volatile private var staticBlur:StaticBlur?=null
@@ -40,13 +45,20 @@ internal object NeutralBackdrop {
         }
         return true
     }
-    fun prepare(raw:Bitmap,live:Boolean,reuseStatic:Boolean,renderGpu:((Int,Int,Float,Int)->Bitmap)?=null):Images {
+    fun prepare(
+        raw:Bitmap,
+        live:Boolean,
+        reuseStatic:Boolean,
+        renderGpu:((Int,Int,Float,Int)->Bitmap)?=null,
+        skipDock:Boolean=false,
+        skipIndicator:Boolean=false,
+    ):Images {
         if(!PrefsHelper.enabled)return Images()
         val indicator=PageIndicatorGlass.profile
         val input=StaticInput(
-            dock=SurfaceBlur(if(PrefsHelper.dockGlassEnabled)PrefsHelper.dockStyle else 0,
+            dock=SurfaceBlur(if(!skipDock && PrefsHelper.dockGlassEnabled)PrefsHelper.dockStyle else 0,
                 PrefsHelper.dockBlur,KyantGlassEngine.optics(GlassSurface.DOCK).blur.opacity),
-            indicator=SurfaceBlur(indicator.mode,indicator.blur,indicator.style.engineOptics.blur.opacity),
+            indicator=SurfaceBlur(if(skipIndicator) 0 else indicator.mode,indicator.blur,indicator.style.engineOptics.blur.opacity),
             height=minOf(raw.height,PerformancePolicy.sourceHeight),
             gpu=PrefsHelper.gpuEffects,
         )
@@ -71,11 +83,16 @@ internal object NeutralBackdrop {
         return result
     }
 
-    fun publish(next:Images) {
+    data class PublishChange(val dockChanged: Boolean, val indicatorChanged: Boolean)
+
+    fun publish(next:Images, notify: Boolean = true): PublishChange {
         val previous=images
         images=next
-        if(next.dock!==previous.dock)main.post {DockMaterial.onBackdropChanged()}
-        if(next.indicator!==previous.indicator)main.post {PageIndicatorGlass.onBackdropChanged()}
+        val dockChanged = next.dock!==previous.dock
+        val indicatorChanged = next.indicator!==previous.indicator
+        if(notify && dockChanged)main.post {DockMaterial.onBackdropChanged()}
+        if(notify && indicatorChanged)main.post {PageIndicatorGlass.onBackdropChanged()}
+        return PublishChange(dockChanged, indicatorChanged)
     }
 
     private fun blur(raw:Bitmap,requested:Int,liquid:Boolean,height:Int,opacity:Int,gpu:Boolean,

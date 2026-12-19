@@ -184,7 +184,11 @@
     <string name="island_title">Живые оповещения · Liquid Glass</string>
     <string name="banner_title">Всплывающие уведомления · Liquid Glass</string>
     <string name="banner_hint">Баннеры ColorOS с размытием и преломлением фона в реальном времени. Нужен доступ к System UI в LSPosed.</string>
-    <string name="banner_motion">Анимация баннера в стиле iOS</string>
+    <string name="banner_motion">Анимация баннера</string>
+    <string name="banner_motion_style">Стиль появления</string>
+    <string name="banner_motion_classic">Классический</string>
+    <string name="banner_motion_status_icons">Из значков уведомлений</string>
+    <string name="banner_motion_camera">Из выреза камеры</string>
     <string name="app_tilt_title">Анимации iOS (классический движок)</string>
     <string name="app_tilt_hint">Окно вытягивается в сторону иконки при открытии и закрытии приложения. Эффект следует за системной анимацией ColorOS.</string>
     <string name="app_tilt_open">Открытие приложений</string>

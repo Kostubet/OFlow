@@ -9,13 +9,17 @@ import android.os.*
 import android.view.*
 import com.cosmod.launcherglass.util.GlassLogger
 import com.cosmod.launcherglass.util.PerformancePolicy
+import com.cosmod.launcherglass.util.WallpaperFrameExchange
 import java.util.WeakHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
 
 /** One capture in flight. Draw the newest buffer in the next available UI traversal. */
 internal object AlertBackdrop {
-    data class Frame(val bitmap:Bitmap,val area:Rect,val time:Long,val generation:Long,val rotation:Int)
+    data class Frame(
+        val bitmap: Bitmap, val area: Rect, val time: Long, val generation: Long, val rotation: Int,
+        val workspaceSerial: Long = 0L,
+    )
     private data class Captured(val bitmap:Bitmap,val area:Rect,val time:Long,val duration:Long,val epoch:Int,
         val volume:IBinder?,val rotation:Int)
     private enum class Reader(val scope:Int) {
@@ -23,7 +27,8 @@ internal object AlertBackdrop {
     }
     private val readers=WeakHashMap<View,Reader>()
     private val worker=Executors.newSingleThreadExecutor()
-    private val main=Handler(Looper.getMainLooper())
+    // Publish a completed capture even when the next View traversal has a sync barrier.
+    private val main = Handler.createAsync(Looper.getMainLooper())
     private var power:PowerManager?=null;private var keyguard:KeyguardManager?=null
     private var lastError=""
     @Volatile private var enabled=false
@@ -36,6 +41,7 @@ internal object AlertBackdrop {
     private var volumeFrame:Frame?=null
     private var volumeOwner:IBinder?=null
     private var lastCaptureWasVolume=false
+    private val wallpaperReader = WallpaperFrameExchange.Reader()
     private var alertRetryAt=0L
     private var volumeRetryAt=0L
     private var retryCapturePending=false
@@ -151,7 +157,8 @@ internal object AlertBackdrop {
         scheduled=false
         if(!enabled || failed || busy || readers.isEmpty())return
         val now=SystemClock.uptimeMillis()
-        val fps=PerformancePolicy.captureFps()
+        val fps = if ((alertFrame?.workspaceSerial ?: 0L) != 0L) PerformancePolicy.wallpaperCaptureFps()
+            else PerformancePolicy.captureFps()
         // Skip visibility scans and lock-state IPC between capture slots.
         if(!pacing.ready(frameTime,fps,PerformancePolicy.capturePacingHz)){
             skippedVsyncs++
@@ -202,7 +209,10 @@ internal object AlertBackdrop {
             return
         }
         if(volumeOwner!=volumeWindowToken){volumeFrame=null;volumeOwner=volumeWindowToken;volumeRetryAt=0L}
-        if(alertViews.isEmpty()){alertFrame=null;alertRetryAt=0L}
+        if (alertViews.isEmpty()) {
+            alertFrame = null
+            alertRetryAt = 0L
+        }
         val volumeReady=volume!=null && now>=volumeRetryAt
         val alertsReady=alertViews.isNotEmpty() && now>=alertRetryAt
         if(!volumeReady && !alertsReady){
@@ -252,27 +262,51 @@ internal object AlertBackdrop {
             }
             volumeWindow(volumeView)
         }else excludedSurfaces()
-        if(surfaces.isEmpty() || area.isEmpty){streamUnavailable(captureVolume);return}
+        val shareWallpaper = !captureVolume && alertViews.all { readers[it] == Reader.BANNER }
+        if ((surfaces.isEmpty() || area.isEmpty) && !shareWallpaper) {
+            streamUnavailable(captureVolume)
+            return
+        }
         busy=true
-        val width=PerformancePolicy.alertWidth
-        val token=epoch;val scale=minOf(1f,width.toFloat()/area.width())
+        val width = if (shareWallpaper) minOf(720, PerformancePolicy.alertWidth) else PerformancePolicy.alertWidth
+        val token=epoch;val scale=minOf(1f,width.toFloat()/area.width().coerceAtLeast(1))
+        val context = host.context.applicationContext ?: host.context
+        val previousSerial = alertFrame?.workspaceSerial ?: 0L
         worker.execute {
             val start=SystemClock.uptimeMillis()
             try {
+                if (shareWallpaper) {
+                    when (val sample = wallpaperReader.read(context, rotation, previousSerial)) {
+                        WallpaperFrameExchange.Sample.Unavailable -> Unit
+                        WallpaperFrameExchange.Sample.Unchanged -> {
+                            main.post {
+                                busy = false
+                                nextFrame()
+                            }
+                            return@execute
+                        }
+                        is WallpaperFrameExchange.Sample.Ready -> {
+                            val frame = sample.frame
+                            val captured = Captured(
+                                frame.bitmap, Rect(0, 0, frame.width, frame.height), frame.timestamp,
+                                SystemClock.uptimeMillis() - start, token, null, frame.rotation,
+                            )
+                            deliver(captured, frame.serial)
+                            return@execute
+                        }
+                    }
+                }
+                if (surfaces.isEmpty() || area.isEmpty) {
+                    main.post {
+                        busy = false
+                        if (token == epoch) streamUnavailable(captureVolume) else nextFrame()
+                    }
+                    return@execute
+                }
                 val bitmap=capture(area,scale,surfaces)
                 val now=SystemClock.uptimeMillis()
                 val captured=Captured(bitmap,area,now,now-start,token,owner,rotation)
-                // A frame completed between vsync and traversal can still be
-                // used for that traversal. Waiting for the next vsync adds lag.
-                main.post {
-                    busy=false
-                    try {
-                        publish(captured)
-                    } finally {
-                        visibleScratch.clear()
-                    }
-                    nextFrame()
-                }
+                deliver(captured)
             }catch(t:Throwable){main.post {
                 busy=false
                 if(epoch!=token)nextFrame()
@@ -282,7 +316,19 @@ internal object AlertBackdrop {
             }}
         }
     }
-    private fun publish(captured:Captured){
+    private fun deliver(captured: Captured, serial: Long = 0L) {
+        main.post {
+            busy = false
+            try {
+                publish(captured, serial)
+            } finally {
+                visibleScratch.clear()
+            }
+            nextFrame()
+        }
+    }
+
+    private fun publish(captured: Captured, serial: Long) {
         if(!enabled || captured.epoch!=epoch){
             captured.bitmap.recycle()
             return
@@ -299,9 +345,19 @@ internal object AlertBackdrop {
             captured.bitmap.recycle()
             return
         }
-        val frame=Frame(captured.bitmap,captured.area,captured.time,++generation,captured.rotation)
-        if(volumeCapture){volumeFrame=frame;volumeOwner=captured.volume}
-        else alertFrame=frame
+        val frame = Frame(captured.bitmap, captured.area, captured.time, ++generation, captured.rotation, serial)
+        if (volumeCapture) {
+            volumeFrame = frame
+            volumeOwner = captured.volume
+        } else {
+            if (serial != 0L && (alertFrame?.workspaceSerial ?: 0L) == 0L) {
+                GlassLogger.i("AlertBackdrop", "Heads-up glass is sampling the launcher wallpaper buffer")
+            }
+            if (serial == 0L && (alertFrame?.workspaceSerial ?: 0L) != 0L) {
+                GlassLogger.i("AlertBackdrop", "Heads-up glass returned to display capture")
+            }
+            alertFrame = frame
+        }
         captureWidth=captured.bitmap.width
         captureHeight=captured.bitmap.height
         completed++
@@ -328,6 +384,17 @@ internal object AlertBackdrop {
         val scratchList=ArrayList<SurfaceControl>(8)
     }
     private val roots by lazy {Roots()}
+    internal fun statusBarRoot(): View? {
+        val lookup = roots
+        val names = lookup.names.invoke(lookup.global) as Array<*>
+        for (name in names.filterIsInstance<String>()) {
+            if (name.substringBefore('/') != "StatusBar") continue
+            val view = lookup.root.invoke(lookup.global, name) as? View ?: continue
+            if (view.isShown && view.display?.displayId == Display.DEFAULT_DISPLAY) return view
+        }
+        return null
+    }
+
     private fun volumeWindow(view:View):Array<SurfaceControl> {
         val r=roots
         val impl=r.impl.invoke(view) ?: return emptyArray()

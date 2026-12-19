@@ -123,6 +123,8 @@ internal object PhotoWidgetMaterial {
 
     private val identities=WeakHashMap<View,ColorDrawable>()
     private val hosts=WeakHashMap<View,Boolean>()
+    @Volatile internal var hasAttachedStyledHosts = false
+        private set
     internal fun appearanceHosts() = hosts.keys.weakSnapshot()
     private data class WidgetReturn(var startAfter: Long, var native: Boolean, var firstDrawAt: Long = -1L)
     private val returns=java.util.Collections.synchronizedMap(WeakHashMap<View,WidgetReturn>())
@@ -183,9 +185,12 @@ internal object PhotoWidgetMaterial {
         if(needsFrame && progress<1f)view.postInvalidateOnAnimation()
         return progress*progress*(3f-2f*progress)
     }
-    fun onBackdropChanged(){
-        for (view in hosts.keys.weakSnapshot()) {
-            if (hosts[view] == true && !IconGlassHook.isAppearanceRedrawPending(view)) view.postInvalidateOnAnimation()
+    fun onBackdropChanged(liveFrame: Boolean = false) {
+        for (host in hosts.keys.weakSnapshot()) {
+            if (hosts[host] != true || IconGlassHook.isAppearanceRedrawPending(host)) continue
+            // The pre-draw listener records the existing wallpaper RenderNode in place.
+            if (liveFrame && IconMaterialRenderer.hasWidgetSample(content(host))) continue
+            host.postInvalidateOnAnimation()
         }
     }
     fun onLauncherFocused() {
@@ -208,6 +213,7 @@ internal object PhotoWidgetMaterial {
             host.postInvalidateOnAnimation()
         }
         if(!PrefsHelper.enabled || !PrefsHelper.widgetGlassEnabled){
+            hasAttachedStyledHosts = false
             launchHost = null
             returns.clear()
             for((root,listener) in roots.strongSnapshot())if(root.viewTreeObserver.isAlive)root.viewTreeObserver.removeOnPreDrawListener(listener)
@@ -219,7 +225,9 @@ internal object PhotoWidgetMaterial {
         plateColor=Color.WHITE,extendedLens=true,neutral=true,surfaceScope=GlassSurface.WIDGETS,dispersion=settings.dispersion
     )
     private val logged=HashSet<String>()
-    private data class WidgetType(val photo:Boolean=false,val clock:Boolean=false,val search:Boolean=false)
+    private data class WidgetType(
+        val photo: Boolean = false, val clock: Boolean = false, val search: Boolean = false, val weather: Boolean = false,
+    )
     private data class PhotoHost(val info:java.lang.ref.WeakReference<Any>,val type:WidgetType)
     private val photoHosts=WeakHashMap<View,PhotoHost>()
     private val cardClasses=HashMap<Class<*>,Boolean>()
@@ -402,9 +410,15 @@ internal object PhotoWidgetMaterial {
             ?: try {resolved?.let {XposedHelpers.callMethod(it,"getTargetComponent")} as? android.content.ComponentName}catch(_:Throwable){null}
             ?: try {resolved?.let {XposedHelpers.getObjectField(it,"providerName")} as? android.content.ComponentName}catch(_:Throwable){null}
         val cardType = runCatching { NativeIconAccess.call(view, "getCardType") as? Int }.getOrNull()
-        val type=WidgetType(PhotoProviders.supports(provider?.packageName,provider?.className,cardType,true),
-            PhotoProviders.isClock(provider?.packageName,provider?.className) ||
-                content(view).javaClass.simpleName.contains("clock",ignoreCase=true))
+        val clock = PhotoProviders.isClock(provider?.packageName, provider?.className) ||
+            content(view).javaClass.simpleName.contains("clock", ignoreCase = true)
+        val photo = PhotoProviders.supports(provider?.packageName, provider?.className, cardType, true)
+        val cardTitle = resolved?.let { NativeIconAccess.field(it, "title") as? CharSequence }
+            ?: (NativeIconAccess.call(view, "getCardName") as? android.widget.TextView)?.text
+        val weather = !clock && !photo && com.cosmod.launcherglass.util.WidgetPreviewKind.classify(
+            provider?.flattenToShortString().orEmpty(), wide = false, caption = cardTitle?.toString(),
+        ) == com.cosmod.launcherglass.util.WidgetPreviewKind.WEATHER_SQUARE
+        val type = WidgetType(photo, clock, weather = weather)
         if(info!=null)photoHosts[view]=PhotoHost(java.lang.ref.WeakReference(info),type)
         return type
     }
@@ -579,6 +593,7 @@ internal object PhotoWidgetMaterial {
                 val type = if (settings.enabled) widgetType(view) else null
                 val enabled = type != null && styled(type, settings)
                 hosts[view]=enabled
+                hasAttachedStyledHosts = hosts.any { (v, active) -> active && v.isAttachedToWindow }
                 if(!enabled)return
                 val canvas=param.args.firstOrNull() as? Canvas ?: return
                 if(canvas.quickReject(0f,0f,view.width.toFloat(),view.height.toFloat()))return
@@ -597,8 +612,15 @@ internal object PhotoWidgetMaterial {
                 val customFrame = settings.customFrame
                 val nativeCard = view !is AppWidgetHostView && !customFrame && !search
                 val legacyCard = nativeCard && android.os.Build.VERSION.SDK_INT == 36
-                val cardBounds = if (legacyCard) runCatching { NativeIconAccess.call(view, "getCardBounds") as? Rect }
-                    .getOrNull()?.takeUnless(Rect::isEmpty) else null
+                val cardBounds = if (nativeCard && android.os.Build.VERSION.SDK_INT in 36..37) {
+                    // The OEM bitmap is drawn at getCardBounds() minus its one-pixel guard.
+                    // The smart child can be larger or shorter than that actual mask.
+                    runCatching { NativeIconAccess.call(view, "getCardBounds") as? Rect }
+                        .getOrNull()?.takeIf {
+                            !it.isEmpty && it.left >= 0 && it.top >= 0 &&
+                                it.right <= view.width && it.bottom <= view.height
+                        }
+                } else null
                 val bounds=if(cardBounds!=null) {
                     if(child===view)Rect(cardBounds) else Rect(0,0,cardBounds.width(),cardBounds.height())
                 }else if(search)GoogleSearchWidget.bounds(child) ?: Rect(0,0,child.width,child.height)
@@ -647,9 +669,8 @@ internal object PhotoWidgetMaterial {
                     val rightAngle=try {info!=null && XposedHelpers.getBooleanField(info,"mIsUseRightAngleCard")}catch(_:Throwable){false}
                     if(rightAngle)null else {
                         val stored=XposedHelpers.getObjectField(view,"mBitmap") as? Bitmap
-                        val cardBounds=XposedHelpers.callMethod(view,"getCardBounds") as Rect
-                        stored?.takeIf { !it.isRecycled && it.width == cardBounds.width() + 2 &&
-                            it.height == cardBounds.height() + 2 && it.width > 2 && it.height > 2 }
+                        stored?.takeIf { cardBounds != null && !it.isRecycled &&
+                            it.width == cardBounds.width() + 2 && it.height == cardBounds.height() + 2 }
                     }
                 }catch(_:Throwable){null}
                 if(search){
@@ -669,12 +690,14 @@ internal object PhotoWidgetMaterial {
                     val matrix=transform(view,child)
                     val progress=returnProgress(view,canvas)
                     val glassAlpha=kotlin.math.round(255f*progress).toInt()
+                    var glassDrawn = false
                     val save=canvas.save()
                     try {
                         if(glassAlpha>0){
                             canvas.concat(matrix)
                             val drawn = SurfaceMaterial.draw(canvas,bounds,child,identity,radius,nativePath,decorate=false,
                                 alpha=glassAlpha,style=style,nativeMask=nativeMask)
+                            glassDrawn = drawn
                             if (!drawn && settings.backgroundTint != null) {
                                 val rect = RectF(bounds)
                                 if (nativePath == null) {
@@ -712,6 +735,8 @@ internal object PhotoWidgetMaterial {
                     val contentTint=if(!settings.tint || progress<=0f)null else if(progress>=1f)settings.tintFilter
                         else com.cosmod.launcherglass.util.widgetTintFilter(settings.hue,settings.saturation,settings.lightness,
                             (100-(100-settings.tintTransparency)*progress).toInt(),settings.brightness)
+                    val extendWeather = type.weather && nativeCard && glassDrawn && canvas.isHardwareAccelerated &&
+                        android.os.Build.VERSION.SDK_INT >= 33
                     val isolated=paint.alpha!=255 || contentTint!=null || settings.hasFade ||
                         settings.shade>0 || WidgetElementColors.enabled
                     // A separate tint layer is only needed when the photo fade
@@ -745,6 +770,20 @@ internal object PhotoWidgetMaterial {
                     param.setObjectExtra("photoBounds",bounds);param.setObjectExtra("photoRadius",radius);param.setObjectExtra("photoPath",nativePath)
                     param.setObjectExtra("photoMask",nativeMask)
                     param.setObjectExtra("photoTransform",matrix)
+                    if (extendWeather) {
+                        val artworkBounds = RectF(bounds).apply { matrix.mapRect(this) }
+                        val recording = runCatching { WeatherArtwork.begin(view, artworkBounds, progress) }
+                            .onFailure { error ->
+                                GlassLogger.limited("PhotoWidget", "weather-artwork-unavailable") {
+                                    "Weather artwork extension unavailable: ${error.message}"
+                                }
+                            }.getOrNull()
+                        if (recording != null) {
+                            param.setObjectExtra("weatherRecording", recording)
+                            param.setObjectExtra("weatherCanvas", canvas)
+                            param.args[0] = recording.canvas
+                        }
+                    }
                 }catch(t:Throwable){
                     (param.getObjectExtra("photoSave") as? Int)?.let {saved ->
                         try {canvas.restoreToCount(saved)}catch(_:Throwable){}
@@ -757,8 +796,15 @@ internal object PhotoWidgetMaterial {
                 if(param.getObjectExtra("photoActive")!=true)return
                 drawing.get()?.remove(param.thisObject as? View)
                 val save=param.getObjectExtra("photoSave") as? Int ?: return
-                val canvas=param.args.firstOrNull() as? Canvas ?: return
+                val recorded = param.getObjectExtra("weatherRecording") as? WeatherArtwork.Recording
+                val canvas = param.getObjectExtra("weatherCanvas") as? Canvas
+                    ?: param.args.firstOrNull() as? Canvas ?: return
                 try {
+                    if (recorded != null) {
+                        param.args[0] = canvas
+                        recorded.node.endRecording()
+                        if (!param.hasThrowable()) canvas.drawRenderNode(recorded.node)
+                    }
                     val bounds=param.getObjectExtra("photoBounds") as Rect
                     val settings=param.getObjectExtra("widgetProfile") as WidgetMaterialSettings
                     val progress=param.getObjectExtra("photoReturnProgress") as? Float ?: 1f
@@ -767,13 +813,23 @@ internal object PhotoWidgetMaterial {
                     if(param.getObjectExtra("widgetContentIsolated")==true){elements?.cutOut(canvas);caption?.cutOut(canvas)}
                     (param.getObjectExtra("widgetTintSave") as? Int)?.let(canvas::restoreToCount)
                     // Fade only the isolated widget content, above the glass.
-                    try {if(settings.hasFade){
-                        val maskSave=canvas.save()
-                        try {
-                            canvas.concat(param.getObjectExtra("photoTransform") as Matrix)
-                            PhotoFade.apply(canvas,bounds,settings.fadeHeight,kotlin.math.round(settings.fade*progress).toInt(),settings.fadeSmoothness)
-                        }finally{canvas.restoreToCount(maskSave)}
-                    }}finally{canvas.restoreToCount(save)}
+                    try {
+                        if (settings.hasFade) {
+                            val maskSave = canvas.save()
+                            try {
+                                canvas.concat(param.getObjectExtra("photoTransform") as Matrix)
+                                PhotoFade.apply(
+                                    canvas, bounds, settings.fadeHeight,
+                                    kotlin.math.round(settings.fade * progress).toInt(), settings.fadeSmoothness,
+                                )
+
+                            } finally {
+                                canvas.restoreToCount(maskSave)
+                            }
+                        }
+                    } finally {
+                        canvas.restoreToCount(save)
+                    }
                     if(progress<=0f){caption?.draw(canvas);elements?.draw(canvas,WidgetElementColors.paint);return}
                     val radius=param.getObjectExtra("photoRadius") as Float
                     val outer=canvas.save()
@@ -786,7 +842,7 @@ internal object PhotoWidgetMaterial {
                         else SurfaceMaterial.contour(canvas,bounds,radius,param.getObjectExtra("photoPath") as? Path,
                             param.getObjectExtra("photoMask") as? Bitmap,settings.rim)
                         SurfaceMaterial.edge(canvas,bounds,radius,param.getObjectExtra("photoPath") as? Path,
-                            param.getObjectExtra("photoMask") as? Bitmap,param.thisObject as View,settings.liquid)
+                            param.getObjectExtra("photoMask") as? Bitmap,param.thisObject as View)
                     }finally{canvas.restoreToCount(outer)}
                     // Internal glyphs share one color profile; the launcher caption stays native.
                     caption?.draw(canvas)

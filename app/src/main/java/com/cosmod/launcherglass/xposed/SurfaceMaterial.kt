@@ -180,11 +180,11 @@ internal object SurfaceMaterial {
         }finally{canvas.restoreToCount(save)}
         return true
     }
-    fun edge(canvas:Canvas,bounds:Rect,radius:Float,path:Path?,nativeMask:Bitmap?,view:View,liquid:Boolean){
+    fun edge(canvas:Canvas,bounds:Rect,radius:Float,path:Path?,nativeMask:Bitmap?,view:View){
         if(bounds.isEmpty)return
         val mask=shape(bounds,radius,path,nativeMask=nativeMask).mask
         val density=view.resources.displayMetrics.density
-        EdgeLight.draw(canvas,bounds,mask,view,liquid,surface=GlassSurface.WIDGETS,density=density)
+        EdgeLight.draw(canvas,bounds,mask,view,surface=GlassSurface.WIDGETS,density=density)
     }
     fun contour(canvas:Canvas,bounds:Rect,radius:Float,path:Path?=null,nativeMask:Bitmap?=null,
                 opacity:Int){

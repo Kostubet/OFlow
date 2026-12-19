@@ -740,7 +740,7 @@ internal class GlassPreview(
         bounds.set(crop.left.toInt(),crop.top.toInt(),crop.right.toInt(),crop.bottom.toInt())
         if(widgetScene)com.cosmod.launcherglass.xposed.GlassFrame.draw(canvas,bounds,minOf(w,h)*current.corner*.01f,current.shade,0,current.rimStrength)
         if(edgeScope in 0 until EdgeSettings.count)
-            com.cosmod.launcherglass.xposed.EdgeLight.draw(canvas,bounds,image,null,current.liquid,surface=edgeScope)
+            com.cosmod.launcherglass.xposed.EdgeLight.draw(canvas,bounds,image,null,surface=edgeScope)
     }
 
     @RequiresApi(33)

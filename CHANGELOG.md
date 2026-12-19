@@ -1,8 +1,124 @@
-# OFlow 0.4.15
+# OFlow 0.4.0
 
 [Русский](#русский) · [English](#english)
 
 ## Русский
+
+### Сборка 567
+
+CPI-Kostubet-Edition теперь называется OFlow. Изменения с 0.3.5 (477) включают пре-релиз 0.4.0. Пакет и подпись сохранены. Установите поверх старой версии и перезагрузите устройство для обновления хуков LSPosed.
+
+#### Рабочий стол и анимации
+
+- Размер иконок и папок меняется от 70 до 150% по сетке ColorOS. 100% — системный размер. Масштаб учитывается в доке, при перетаскивании, правке и разблокировке. Настройки телефона не меняются.
+- Размер логотипа регулируется отдельно от подложки в пределах 50–150%. Добавлены тени с выбором цвета, прозрачности, размытия и смещения, окантовка и глубина. У иконок и закрытых папок раздельные скругления.
+- Улучшены перекраска классических, динамических и сторонних иконок и восстановление пропавших логотипов. Учитываются прозрачные поля и градиенты. Сложные рисунки сохраняют оттенки. Результат зависит от иконпака.
+- Исправлены наклон, поворот и рывки при запуске и закрытии приложений в стиле iOS. Окно проходит через центр, значок следует перспективе окна. Скорость наклона и деформации настраивается раздельно, пружина влияет на форму.
+- Папка раскрывается из значка к центру. Стекло, заголовок, страницы и точки движутся вместе. Добавлены сетка 3×3, размытие живого рабочего стола и дока, отдельная сила размытия и выбор из четырёх материалов, системного фона или стиля закрытой папки.
+- В списке приложений и «Категориях» исправлены прямоугольные артефакты и обрезка карточек. У меню приложения и категорий раздельные настройки цвета, формы и оптики. Слои иконок переиспользуются при прокрутке.
+
+#### Стекло и обои
+
+- Блики работают и в Frosted. Добавлены профили для громкости, меню и папок в списке приложений. Разделены ширина блика и зона преломления, обновлены исходные параметры освещения.
+- Доработаны светлые, тёмные и прозрачные значки, градиенты и затемнение обоев. Добавлены цветовой круг, сетка, точные ползунки и сохранённые образцы. Фон виджетов и содержимое окрашиваются отдельно. Иллюстрации погоды доходят до скруглённых краёв.
+- Иконки, папки, док, виджеты и баннеры используют общий кадр живых обоев с учётом прокрутки. Добавлены адаптивное разрешение захвата и запрос до 120 Гц на совместимых устройствах. Частота зависит от экрана, температуры и энергосбережения.
+- Сокращены повторные отрисовки при прокрутке, разблокировке и просмотре настроек. Удалены экспериментальное «Штатное размытие ColorOS», подсветка обоев и размытие строки состояния из промежуточных сборок.
+
+#### Центр управления и SystemUI
+
+- Гибкая сетка ColorOS 17 (бета). Перемещайте и растягивайте плитки, создавайте папки перетаскиванием, добавляйте плитки в пустые ячейки и размещайте яркость и громкость отдельно. Есть анимация, размытие, виброотклик и сброс. Сетка выключена по умолчанию, для переключения перезапустите SystemUI.
+- Объединены страницы верхней и нижней зон, добавлена поддержка двух панелей в альбомной ориентации. Исправлены сохранение размеров, столкновения плиток и сбои редактора и плеера. Широкий плеер поддерживает 4×1 и 4×2, в обоих альтернативных макетах работает полоса перемотки.
+- У шторки и уведомлений раздельная яркость, настройки оптики, размытия компонентов и прозрачности. Доступна оптика 0.3.5. Исправлены контуры плиток, белая заливка активных состояний, мягкий свет и обновление фона.
+- Для баннеров можно выбрать классическое появление или раскрытие от значков уведомлений и выреза камеры. Добавлены пружинная анимация и тестовый баннер. Исправлены скругления, Frosted и фон живых оповещений.
+- Исправлены стекло клавиш PIN в ColorOS 16/17, обновление карточек блокировки при перемещении и двойной контур громкости. У панели громкости отдельный переключатель стекла. Возвращены настройки боковой панели.
+
+#### Камера и вибрация
+
+- Камера поддерживает открытие галереи по умолчанию. Для зума в видео доступны кривая фоторежима, раздельные скорости, разгон, торможение и сброс. Переключение 0,6× / 1× / 3× учитывает текущий масштаб и штатное управление объективами.
+- Добавлено необязательное сглаживание смены объективов после записи с сохранением звука. Оно выключено по умолчанию, требует времени и может не устранить каждый скачок.
+- Haptic Studio позволяет выбрать мелодию звонка, создать или сгенерировать вибрацию, прослушать результат и назначить их вместе. Обновлена совместимость с Telecom 17.8.17.
+
+#### Каталог и настройки
+
+- Переработаны каталог, публикация и карточки конфигураций на COUI. Добавлены предпросмотр параметров, даты публикации, реакции, избранное, публичные профили, обрезка аватара, описание, подписки и статистика.
+- В обсуждениях появились ответы, упоминания с подсказками, сортировка и лайки. Добавлены раздельные права модерации, значки, цветные метки и причины удаления. Исправлено поведение клавиатуры.
+- Уведомления каталога с аватаром и сводкой открывают входящие с настройками канала. Фоновые проверки планирует Android.
+- Обновлены адаптивный значок OFlow с тёмной палитрой, поиск и навигация. Предпросмотры запускаются автоматически, параметры зависят от материала. Возвращены профили и сброс по разделам, добавлены обмен текущими и сохранёнными настройками, импорт JSON с проверкой значений и объяснением ошибок. Устаревшие поля пропускаются.
+- Добавлены быстрые действия перезапуска. «Обновления» сразу открывают проверку и установку. Сохранены уведомления о новых сборках.
+
+### Сборка 566
+
+- Удалены настройки штатного размытия ColorOS. Блики работают и для Frosted. Добавлены профили для панели громкости, меню приложения и папок в списке приложений.
+- Для классических и сторонних значков обработка учитывает прозрачность, поля и градиент фона. Плоские значки используют общую композицию стекла и логотипа при запуске приложения.
+- В разделе «О модуле» обновления сразу открывают экран проверки и установки.
+
+### Сборка 565
+
+Баннеры раскрываются пружинящим движением из-за края над значками или из круга под фронтальной камерой.
+
+### Сборка 564
+
+Добавлен выбор анимации баннера. Классический вариант сохранён, новые варианты раскрываются от значков уведомлений и выреза камеры с размытием при появлении.
+
+### Сборка 563
+
+Баннер сохраняет текущий кадр обоев при краткой задержке следующего кадра. Рабочий стол определяется быстрее при первом появлении уведомления.
+
+### Сборка 562
+
+Баннеры над рабочим столом размывают и преломляют общий кадр за один проход шейдера. Погодные карточки продолжают штатное изображение до скруглённых краёв.
+
+### Сборка 561
+
+Баннеры сохраняют доступ к свежему кадру рабочего стола при смене фокуса. Резервный захват фона баннера обрабатывает меньший буфер. На виджетах погоды переход между иллюстрацией и стеклом сглаживается без дополнительного свечения контура.
+
+### Сборка 560
+
+Баннеры поверх главного экрана используют тот же кадр живых обоев, что и стекло лаунчера. На карточках погоды края иллюстрации плавно переходят в стекло.
+
+### Сборка 559
+
+Стекло виджетов использует границы штатной маски карточки и обновляет фон без повторной отрисовки содержимого при каждом кадре обоев. Захват из зеркала передаёт готовый буфер напрямую и восстанавливает высокое разрешение после просадки.
+
+### Сборка 558
+
+Стекло следует смещению обоев, отправленному лаунчером в Android. Захваченные кадры привязаны к экрану, а SystemUI получает готовый фон баннеров, шторки и экрана блокировки до ближайшей доступной отрисовки. В профиле качества OFlow может брать кадр повышенного разрешения из зеркала слоя живых обоев.
+
+### Сборка 557
+
+Частота захвата устанавливается до создания фабрики ColorOS 17.5.5. При сбое регистрации модуль возвращает прежнее значение.
+
+### Сборка 556
+
+На лаунчере 17.5.5 модуль запрашивает частоту перед регистрацией захвата живых обоев и возвращает прежнее значение после остановки.
+
+### Сборка 555
+
+- Исправлено отключение старого фона папки в лаунчере 17.5.5. Стекло поверх штатного размытия использует текущий кадр живых обоев без отдельной подготовки текстур для каждой поверхности.
+
+### Сборка 554
+
+- На живых обоях стекло и обычное размытие OFlow используют один кадр. Иконки, папки, док и виджеты больше не ждут отдельного размытия каждой поверхности на совместимых устройствах.
+
+### Сборка 553
+
+- Во время движения живых обоев лаунчер запрашивает 120 Гц. Стекло принимает до 120 кадров/с с учётом доступной частоты экрана, настроек энергосбережения и температуры устройства.
+- Убрана дополнительная задержка обновления линзы перед отрисовкой рабочего стола.
+
+### Сборка 552
+
+- При штатном размытии ColorOS исходная линза OFlow снова работает по всей поверхности. Оптимизированы передача кадров обоев и обновление иконок, дока и виджетов.
+
+### Сборка 551
+
+- С включённым размытием ColorOS жидкое стекло снова использует линзу OFlow и её настройки преломления. Убраны масштабирование фона и дополнительная кромка сборки 550.
+- Для преломления на рабочем столе используется общий кадр обоев. В режиме обычного штатного размытия кадр для линзы не нужен.
+
+### Сборка 550
+
+- При запуске и закрытии приложений, а также во время жеста открытия списка приложений лаунчер убирает области штатного размытия рабочего стола.
+- Штатное размытие ColorOS сохраняет выбранную оптику стекла в шторке и боковой панели. Для межоконного размытия добавлены масштабирование фона средствами ColorOS и оптический край линзы. Масштаб одинаков по всей области, поэтому преломление отличается от режима со снимком обоев.
+- При переходе на штатное размытие экран блокировки прекращает захват обоев, если они больше не нужны другим элементам.
 
 ### Сборка 549
 
@@ -734,6 +850,122 @@
 - Основная конфигурация разработки — **OnePlus 13, ColorOS 17**. Набор системных эффектов зависит от версии System UI и лаунчера. Стекло обеих шторок рассчитано на ColorOS 17. Для его работы включите **System UI** в области LSPosed, а для стекла иконок выберите **Flux** в ColorOS. [Инструкция по установке](https://github.com/Kostubet/OFlow/blob/main/INSTALL.md#русский)
 
 ## English
+
+### Build 567
+
+CPI-Kostubet-Edition is now OFlow. Changes since 0.3.5 (477) include the 0.4.0 previews. Same package and signature. Update in place and reboot to reload LSPosed hooks.
+
+#### Launcher
+
+- Scale icons and folders from 70–150% on the ColorOS grid. 100% restores system size. Dock items, wide shortcuts, dragging, editing and unlock follow the selected size without changing system preferences.
+- Scale logos independently from 50% to 150%. Adjust depth, outlines and shadow color, opacity, blur and offset. Icons and closed folders have separate corners.
+- Improved tinting for classic, dynamic and third-party icons. Missing logos can be recovered from original artwork. Processing accounts for padding, gradients and transparency and retains shading in complex images. Results vary by icon pack.
+- Fixed tilt, rotation and jumps in iOS-style transitions. Windows travel through the center, icons follow the perspective, and tilt and deformation have separate speeds and spring response.
+- Folders expand from their icon to the center with synchronized glass, title, pages and dots. Added a 3×3 grid, adjustable live desktop and dock blur, four materials and options to use the system or closed-folder style.
+- Fixed rectangular artifacts and clipping in the drawer and Categories. App menus and category cards have separate tint, shape and optics. Scrolling reuses icon layers.
+
+#### Glass and wallpaper
+
+- Frosted supports edge lighting. Added profiles for volume, app menus and drawer folders. Highlight width and refraction range are independent. Updated lighting defaults.
+- Improved light, dark and clear icons, gradients and wallpaper dimming. Added a color wheel, grid, precise sliders and saved swatches. Widget backgrounds and content have separate tints. Weather art extends to rounded corners.
+- Icons, folders, dock, widgets and banners share a live wallpaper frame aligned with scrolling. Capture resolution adapts to load. Compatible devices request up to 120 Hz subject to display, thermal and power limits.
+- Reduced redraws during scrolling, unlock and previews. Removed the experimental ColorOS native blur option, wallpaper glow and status bar blur from interim builds.
+
+#### SystemUI
+
+- Experimental Flexible Grid for ColorOS 17 supports moving and resizing tiles, drag-to-group folders, empty-cell picking and separate brightness and volume sliders. Includes animation, blur, haptics and reset. Off by default. Restart SystemUI when switching layouts.
+- Unified upper and lower pages and added dual-panel landscape support. Fixed saved sizes, collisions and editor and player crashes. Wide players support 4×1 and 4×2 with seeking in both alternative layouts.
+- Control Center and notifications have separate brightness, optics, component blur and opacity controls, including 0.3.5 optics. Fixed tile contours, active white fills, Soft Light and backdrop refresh.
+- Choose classic banners or spring expansion from notification icons or the camera cutout. Added a test banner. Fixed corners, Frosted and live alert backgrounds.
+- Fixed PIN glass on ColorOS 16/17, moving lock screen cards and duplicate volume outlines. Volume glass has its own switch. Restored sidebar controls.
+
+#### Camera and haptics
+
+- Open the default gallery from Camera. Video zoom supports the Photo curve, separate speeds, easing and reset. Switching between 0.6×, 1× and 3× accounts for the current ratio and native lens control.
+- Optional post-recording lens smoothing preserves audio. It is off by default, takes time and may leave some jumps.
+- Haptic Studio can preview and apply a ringtone with a custom or generated vibration pattern. Updated Telecom 17.8.17 support.
+
+#### Catalog and settings
+
+- Redesigned the COUI catalog, publishing and config details. Added settings previews, dates, reactions, favorites, public profiles, avatar cropping, bios, follows and statistics.
+- Added replies, mention suggestions, sorting, comment likes, separate moderation permissions, badges, colored tags and removal reasons. Fixed keyboard positioning.
+- Catalog alerts show avatars, events and summaries. Tap to open the inbox and access channel settings. Android schedules background checks.
+- Updated the adaptive OFlow icon and dark palette, search and navigation. Previews start automatically and controls follow the material. Restored section presets and resets. Share active or saved settings. JSON import validates values, skips obsolete fields and explains failures.
+- Added restart shortcuts. Updates opens the checker and installer directly and retains build notifications.
+
+### Build 566
+
+- Removed the ColorOS blur option. Frosted supports edge lighting, with new profiles for volume, app menus and drawer folders.
+- Classic and third-party icon processing accounts for transparency, padding and gradients. Flattened icons reuse the desktop composition during app transitions.
+- Updates now opens the checker and installer directly.
+
+### Build 565
+
+Heads-up banners spring in from above the notification icons or morph from a circle below the front camera.
+
+### Build 564
+
+Heads-up banners can keep the classic entrance or expand from the notification icons or camera cutout with motion blur.
+
+### Build 563
+
+Heads-up banners keep the current wallpaper frame through brief delivery gaps and connect to the workspace source sooner.
+
+### Build 562
+
+Heads-up banners blur and refract the shared wallpaper in a single shader pass. Weather widgets extend their artwork to the rounded edges.
+
+### Build 561
+
+Heads-up banners can keep sampling current wallpaper through desktop focus changes. Their fallback capture uses a smaller buffer. Weather artwork fades into the glass without an extra glowing outline.
+
+### Build 560
+
+Heads-up banners on the home screen use the same live wallpaper frame as launcher glass. The edges of native weather artwork fade into the glass.
+
+### Build 559
+
+Widget glass follows the native card mask and updates its backdrop without redrawing widget content for every wallpaper frame. Mirror capture hands off the buffer directly and restores its higher resolution after a slowdown.
+
+### Build 558
+
+Align desktop glass with the wallpaper offsets sent to Android and map captured viewports to screen coordinates. Deliver notification, shade, and lock-screen backdrops before the next available draw. The quality profile can sample the live wallpaper mirror at a higher resolution.
+
+### Build 557
+
+Set the capture rate before constructing the ColorOS 17.5.5 factory and restore the previous rate if registration fails.
+
+### Build 556
+
+On Launcher 17.5.5, request the live wallpaper rate before capture registration and restore the previous rate when capture stops.
+
+### Build 555
+
+- Fixed folder blur cleanup in Launcher 17.5.5. Glass over native blur now samples the current live frame without waiting for separate backdrop textures.
+
+### Build 554
+
+- Live glass and OFlow blur share one wallpaper frame. Icons, folders, dock and widgets can sample it directly on supported devices.
+
+### Build 553
+
+- The launcher requests 120 Hz for moving live wallpapers. Glass can sample up to 120 fps within display, power and thermal limits.
+- Removed an extra scheduling delay before drawing the home screen lens.
+
+### Build 552
+
+- Restored the original full-surface OFlow lens with ColorOS blur. Reduced wallpaper copies and redraws of icons, dock and widgets.
+
+### Build 551
+
+- Liquid glass over ColorOS blur uses the original OFlow lens and refraction settings again. Removed the background zoom and extra rim introduced in build 550.
+- Home screen lenses share one wallpaper frame. Plain native blur needs no lens capture.
+
+### Build 550
+
+- Launcher blur regions now hide during app transitions and while opening the app drawer.
+- ColorOS blur preserves the selected glass optics in the shade and sidebar. Cross-window blur uses ColorOS backdrop scaling and a shaded lens edge. Each region has a single scale, so refraction differs from the wallpaper sampling mode.
+- Switching to native blur stops lock screen wallpaper capture when no other element needs it.
 
 ### Build 549
 

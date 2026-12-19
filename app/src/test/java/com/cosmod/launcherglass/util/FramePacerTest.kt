@@ -3,6 +3,21 @@ import com.cosmod.launcherglass.xposed.SampleFrameClock
 import org.junit.Assert.*
 import org.junit.Test
 class FramePacerTest {
+    @Test fun liveCaptureRestoresLatestLauncherRequestOnlyIfStillOwned() {
+        val frequency = WallpaperFrequency()
+        assertNull(frequency.request(1))
+        assertNull(frequency.restore(1))
+        assertEquals(1, frequency.request(2))
+        assertEquals(1, frequency.request(6))
+        assertNull(frequency.request(1))
+        assertEquals(6, frequency.restore(1))
+        assertNull(frequency.restore(4))
+        frequency.clear()
+        assertNull(frequency.restore(1))
+        assertEquals(1, frequency.request(4))
+        assertNull(frequency.request(-1))
+        assertNull(frequency.restore(1))
+    }
     @Test fun forcedRedrawsCannotBuildUpAFutureDeadline() {
         val clock = SampleFrameClock()
         val start = 1_000_000_000L
@@ -63,5 +78,49 @@ class FramePacerTest {
         assertTrue(pacer.ready(1_000_000L,60))
         assertTrue(pacer.ready(2_000_000L,60,165f))
         assertTrue(pacer.ready(3_000_000L,60,120f))
+    }
+
+    @Test fun liveWallpaperAcceptsEvery120HzFrameWithCallbackJitter() {
+        val cadence = WallpaperCadence()
+        for (frame in 0 until 360) {
+            val jitter = if (frame % 2 == 0) 2_000_000L else 0L
+            val time = 1_000_000_000L + frame * 1_000_000_000L / 120 + jitter
+            assertTrue(cadence.ready(time, 120, 120f))
+            assertFalse(cadence.ready(time + 100_000L, 120, 120f))
+        }
+    }
+
+    @Test fun lateCaptureDoesNotCostTheNextDisplayFrame() {
+        val cadence = WallpaperCadence()
+        repeat(480) { index ->
+            val jitter = if (index % 3 == 0) 5_000_000L else 0L
+            val time = 1_000_000_000L + index * 1_000_000_000L / 120 + jitter
+            assertTrue(cadence.ready(time, 120, 119.98f))
+            assertFalse(cadence.ready(time + 100_000L, 120, 119.98f))
+        }
+    }
+
+    @Test fun liveBlurScalesInSourceSpaceWithoutChangingRadiusForOpacity() {
+        val optics = com.cosmod.launcherglass.xposed.LiveWallpaperOptics
+        assertEquals(0f, optics.radius(0, 1440, true), .001f)
+        assertEquals(16f, optics.radius(16, 800, false), .001f)
+        assertEquals(4.48f, optics.radius(16, 800, true), .001f)
+        assertEquals(8.96f, optics.radius(16, 1600, true), .001f)
+    }
+
+    @Test fun liveWallpaperRetainsPowerAndTemperatureLimits() {
+        assertEquals(120, WallpaperCadence.target(false, false, false))
+        assertEquals(45, WallpaperCadence.target(false, true, false))
+        assertEquals(45, WallpaperCadence.target(false, false, true))
+        assertEquals(30, WallpaperCadence.target(true, true, true))
+        val cadence = WallpaperCadence()
+        val frames = (0 until 240).count { cadence.ready(it * 1_000_000_000L / 120, 30, 120f) }
+        assertEquals(60, frames)
+    }
+
+    @Test fun liveWallpaperDoesNotRound120DownToHalfOf165() {
+        val cadence = WallpaperCadence()
+        val frames = (0 until 495).count { cadence.ready(it * 1_000_000_000L / 165, 120, 165f) }
+        assertEquals(360, frames)
     }
 }

@@ -227,6 +227,13 @@ class ModuleBindingsCoverageTest {
         assertTrue(dockMaterial.hasNewEngine)
         assertEquals(1, dockMaterial.frostedValue)
         assertEquals(2, dockMaterial.liquidValue)
+
+        for (name in listOf("preview.json", "preview_en.json")) {
+            val catalog = assetFile(name).readText()
+            org.junit.Assert.assertFalse(catalog.contains("native_coloros_blur"))
+            org.junit.Assert.assertFalse(catalog.contains("\"to\": \"updates\""))
+            assertTrue(catalog.contains("about-3-2"))
+        }
     }
 
     private fun collectInteractiveIds(pages: JSONArray): Map<String, String> = buildMap {

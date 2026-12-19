@@ -20,6 +20,7 @@ data class ProcessedIcon(
     val bgColor: Int,
     val artwork: Boolean = false,
     val glyphTint: PorterDuffColorFilter? = null,
+    val rasterized: Boolean = false,
 )
 
 internal fun shadedIconGlyph(color: Int, depth: Float): ColorMatrixColorFilter {
@@ -49,7 +50,7 @@ object IconBitmapProcessor {
         if (cached.palette == palette) return cached.colored
         val glyph = Bitmap.createBitmap(icon.glyphBitmap.width, icon.glyphBitmap.height, Bitmap.Config.ARGB_8888)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            colorFilter = if (icon.artwork) shadedIconGlyph(palette.foreground, .32f) else palette.filter
+            colorFilter = if (icon.artwork) shadedIconGlyph(palette.foreground, .72f) else palette.filter
         }
         android.graphics.Canvas(glyph).drawBitmap(icon.glyphBitmap, 0f, 0f, paint)
         return icon.copy(glyphBitmap = glyph, bgColor = if (palette.custom) palette.background else icon.bgColor).also {
@@ -70,7 +71,8 @@ object IconBitmapProcessor {
     }
 
     @Synchronized
-    fun previewLayers(src:Bitmap,opacity:Int):ProcessedIcon?=processIcon(src,opacity,layered=layeredSources[src]==true)
+    fun previewLayers(src: Bitmap, opacity: Int): ProcessedIcon? =
+        drawerLayers(src, opacity, PrefsHelper.nativeClassicIcons, layeredSources[src] == true)
 
     @Synchronized
     fun getOrProcess(src: Bitmap, bgOpacity: Int): ProcessedIcon? {
@@ -91,9 +93,18 @@ object IconBitmapProcessor {
     /** Classic app art may have a gradient backing or a transparent, standalone logo. */
     private fun classicLayers(pixels: IntArray, width: Int, height: Int): ProcessedIcon? {
         val bounds = ClassicIconMatte.bounds(pixels, width) ?: return null
-        val tile = bounds.coversTile(pixels.size)
+        val tile = bounds.isPlate(pixels, width)
         val extracted = if (tile) ClassicIconMatte.extract(pixels, width, bounds) else pixels
-        val glyph = extracted ?: pixels
+        val glyph = Bitmap.createBitmap(extracted ?: pixels, width, height, Bitmap.Config.ARGB_8888)
+        // A photograph has no reliable matte. Keep its detail and expose a glass margin.
+        val logo = if (extracted != null) glyph else {
+            val inset = minOf(width, height) * .105f
+            Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
+                Canvas(it).drawBitmap(glyph, null, RectF(inset, inset, width - inset, height - inset),
+                    Paint(Paint.FILTER_BITMAP_FLAG))
+                glyph.recycle()
+            }
+        }
         val mask = if (tile) IntArray(pixels.size) { i -> (pixels[i] and -0x1000000) or 0xffffff } else null
         val plate = if (mask != null) Bitmap.createBitmap(mask, width, height, Bitmap.Config.ARGB_8888)
             else Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
@@ -104,12 +115,11 @@ object IconBitmapProcessor {
                 else path.addRoundRect(rect, width * .23f, height * .23f, Path.Direction.CW)
                 Canvas(bitmap).drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
             }
-        return ProcessedIcon(Bitmap.createBitmap(glyph, width, height, Bitmap.Config.ARGB_8888), plate,
-            Color.rgb(46, 46, 49), artwork = extracted == null)
+        return ProcessedIcon(logo, plate, Color.rgb(46, 46, 49), artwork = extracted == null, rasterized = true)
     }
 
     internal fun drawerLayers(src: Bitmap, opacity: Int, classic: Boolean, layered: Boolean): ProcessedIcon? =
-        processIcon(src, opacity, classic && !layered, layered, fallbackToClassic = true)
+        processIcon(src, opacity, classic && !layered, layered)
 
     internal fun hasDistinctGlyph(glyph: Bitmap, plate: Bitmap): Boolean {
         var glyphSamples = 0
@@ -146,7 +156,6 @@ object IconBitmapProcessor {
 
     private fun processIcon(
         src: Bitmap, bgOpacity: Int, classic: Boolean = false, layered: Boolean = false,
-        fallbackToClassic: Boolean = false,
     ): ProcessedIcon? {
         if (src.isRecycled) return null
         val width = src.width
@@ -182,9 +191,13 @@ object IconBitmapProcessor {
             if (readable !== src && !readable.isRecycled) readable.recycle()
         }
 
-        if (classic) classicLayers(pixels, width, height)?.let { return it }
+        if (classic) return classicLayers(pixels, width, height)
+        if (!layered) {
+            val bounds = ClassicIconMatte.bounds(pixels, width) ?: return null
+            if (!bounds.isPlate(pixels, width)) return classicLayers(pixels, width, height)
+        }
 
-        fun fallback() = if (fallbackToClassic && !classic) classicLayers(pixels, width, height) else null
+        fun fallback() = classicLayers(pixels, width, height)
 
         // 1. Find dominant opaque color (the background squircle plate)
         val buckets = IntArray(32768)
@@ -315,6 +328,18 @@ object IconBitmapProcessor {
             }
         }
 
+        // A dominant logo colour can be mistaken for the backing on gradients.
+        if (!layered) {
+            var painted = 0
+            var visible = 0
+            for (i in pixels.indices) {
+                if (pixels[i] ushr 24 < 160) continue
+                painted++
+                if (glyphPixels[i] ushr 24 >= 56) visible++
+            }
+            if (visible < painted * .015f || visible > painted * .62f) return fallback()
+        }
+
         try {
             val glyphBmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             glyphBmp.setPixels(glyphPixels, 0, width, 0, 0, width, height)
@@ -333,7 +358,8 @@ object IconBitmapProcessor {
             return ProcessedIcon(
                 glyphBitmap = glyphBmp,
                 plateMaskBitmap = maskBmp,
-                bgColor = bgColorInt
+                bgColor = bgColorInt,
+                rasterized = !layered,
             )
         } catch (t: Throwable) {
             GlassLogger.e("IconProcessor", "Failed to create output bitmaps", t)

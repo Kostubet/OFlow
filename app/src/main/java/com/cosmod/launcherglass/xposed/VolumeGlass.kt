@@ -58,6 +58,7 @@ internal object VolumeGlass {
         val bounds=RectF()
         val tint=Paint(Paint.ANTI_ALIAS_FLAG)
         val rim=VolumeRim()
+        val edge = android.graphics.Path()
         var corner=0f
         var nativeBlur:Int?=null
         var appliedBlur:Int?=null
@@ -222,6 +223,7 @@ internal object VolumeGlass {
     }
 
     fun configure(active:Boolean,prefs:Bundle,loader:ClassLoader?){
+        EdgeLight.update(prefs)
         enabled = active
         val nextRadius = prefs.getInt("volume_glass_blur",14).coerceIn(0,32)
         val nextBlur = KyantGlassEngine.optics(GlassSurface.VOLUME).blur
@@ -430,7 +432,13 @@ internal object VolumeGlass {
             }
             SurfaceTints.draw(canvas, rect, nativeRadius, GlassSurface.VOLUME)
             plate.rim.draw(canvas,rect,nativeRadius,stroke,rimStrength)
-        }finally {canvas.restoreToCount(saved)}
+        } finally {
+            canvas.restoreToCount(saved)
+            // A full track clips out all of the unfilled glass, but still has an edge.
+            plate.edge.rewind()
+            plate.edge.addRoundRect(rect, nativeRadius, nativeRadius, android.graphics.Path.Direction.CW)
+            EdgeLight.drawPath(canvas, plate.edge, rect, view, 1f, com.cosmod.launcherglass.ui.EdgeSettings.volume)
+        }
     }
 }
 

@@ -30,6 +30,7 @@
     "banner_glass_distortion": 85,
     "banner_glass_enabled": true,
     "banner_glass_motion": true,
+    "banner_motion_style": 0,
     "banner_glass_opacity": 0,
     "banner_glass_rim": 55,
     "banner_glass_width": 42,

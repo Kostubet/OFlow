@@ -175,6 +175,10 @@ class HookEntry : IXposedHookLoadPackage {
                         "onCreate",
                         android.os.Bundle::class.java,
                         object : XC_MethodHook() {
+                            override fun beforeHookedMethod(param: MethodHookParam) {
+                                com.cosmod.launcherglass.util.LiveBlurEngine.onLauncherCreated()
+                            }
+
                             override fun afterHookedMethod(param: MethodHookParam) {
                                 val act = param.thisObject as? Activity ?: return
                                 GlassLogger.i("HookEntry", "Launcher.onCreate() activity intercepted!")

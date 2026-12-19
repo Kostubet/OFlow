@@ -309,8 +309,7 @@
             "id": "about-3-2",
             "kind": "arrowRow",
             "label": "Updates",
-            "icon": "Download",
-            "to": "updates"
+            "icon": "Download"
           },
           {
             "id": "about-3-3",
@@ -646,39 +645,6 @@
             "kind": "basicRow",
             "label": "Hardware platform",
             "supporting": "@ui_device_board"
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "id": "updates",
-    "title": "Updates",
-    "sections": [
-      {
-        "caption": "",
-        "items": [
-          {
-            "id": "updates-2-0",
-            "kind": "basicRow",
-            "label": "OFlow",
-            "supporting": "@ui_module_version_build"
-          },
-          {
-            "id": "updates-2-1",
-            "kind": "switchRow",
-            "label": "New release notifications",
-            "checked": true
-          }
-        ]
-      },
-      {
-        "caption": "",
-        "items": [
-          {
-            "id": "updates-3-0",
-            "kind": "button",
-            "label": "Check for updates"
           }
         ]
       }
@@ -2733,6 +2699,23 @@
             "id": "banners-banner_glass_motion",
             "kind": "switchRow",
             "label": "Animate entry and exit"
+          },
+          {
+            "id": "banners-banner_motion_style",
+            "kind": "dropdownRow",
+            "label": "Entrance style",
+            "tabs": [
+              {
+                "label": "Classic"
+              },
+              {
+                "label": "From notification icons"
+              },
+              {
+                "label": "From camera cutout"
+              }
+            ],
+            "selected": 0
           },
           {
             "id": "banners-banner_motion_soft",
@@ -6396,6 +6379,201 @@
           },
           {
             "id": "restore-edge_page_indicator_dark_overlap",
+            "kind": "switchRow",
+            "label": "Overlap edge"
+          }
+        ]
+      },
+      {
+        "caption": "Volume panel",
+        "items": [
+          {
+            "id": "restore-edge_volume_enabled",
+            "kind": "switchRow",
+            "label": "Edge lighting"
+          },
+          {
+            "id": "restore-edge_volume_strength",
+            "kind": "sliderRow",
+            "label": "Highlight strength"
+          },
+          {
+            "id": "restore-edge_volume_motion",
+            "kind": "switchRow",
+            "label": "Dynamic highlight"
+          },
+          {
+            "id": "restore-edge_volume_direction",
+            "kind": "sliderRow",
+            "label": "Light direction"
+          },
+          {
+            "id": "restore-edge_volume_width",
+            "kind": "sliderRow",
+            "label": "Highlight width"
+          },
+          {
+            "id": "restore-edge_volume_softness",
+            "kind": "sliderRow",
+            "label": "Edge softness"
+          },
+          {
+            "id": "restore-edge_volume_spread",
+            "kind": "sliderRow",
+            "label": "Highlight length"
+          },
+          {
+            "id": "restore-edge_volume_dark_enabled",
+            "kind": "switchRow",
+            "label": "Dark outline"
+          },
+          {
+            "id": "restore-edge_volume_dark_opacity",
+            "kind": "sliderRow",
+            "label": "Outline opacity"
+          },
+          {
+            "id": "restore-edge_volume_dark_width_qdp",
+            "kind": "sliderRow",
+            "label": "Outline width"
+          },
+          {
+            "id": "restore-edge_volume_dark_softness",
+            "kind": "sliderRow",
+            "label": "Outline softness"
+          },
+          {
+            "id": "restore-edge_volume_dark_overlap",
+            "kind": "switchRow",
+            "label": "Overlap edge"
+          }
+        ]
+      },
+      {
+        "caption": "App menu",
+        "items": [
+          {
+            "id": "restore-edge_app_menu_enabled",
+            "kind": "switchRow",
+            "label": "Edge lighting"
+          },
+          {
+            "id": "restore-edge_app_menu_strength",
+            "kind": "sliderRow",
+            "label": "Highlight strength"
+          },
+          {
+            "id": "restore-edge_app_menu_motion",
+            "kind": "switchRow",
+            "label": "Dynamic highlight"
+          },
+          {
+            "id": "restore-edge_app_menu_direction",
+            "kind": "sliderRow",
+            "label": "Light direction"
+          },
+          {
+            "id": "restore-edge_app_menu_width",
+            "kind": "sliderRow",
+            "label": "Highlight width"
+          },
+          {
+            "id": "restore-edge_app_menu_softness",
+            "kind": "sliderRow",
+            "label": "Edge softness"
+          },
+          {
+            "id": "restore-edge_app_menu_spread",
+            "kind": "sliderRow",
+            "label": "Highlight length"
+          },
+          {
+            "id": "restore-edge_app_menu_dark_enabled",
+            "kind": "switchRow",
+            "label": "Dark outline"
+          },
+          {
+            "id": "restore-edge_app_menu_dark_opacity",
+            "kind": "sliderRow",
+            "label": "Outline opacity"
+          },
+          {
+            "id": "restore-edge_app_menu_dark_width_qdp",
+            "kind": "sliderRow",
+            "label": "Outline width"
+          },
+          {
+            "id": "restore-edge_app_menu_dark_softness",
+            "kind": "sliderRow",
+            "label": "Outline softness"
+          },
+          {
+            "id": "restore-edge_app_menu_dark_overlap",
+            "kind": "switchRow",
+            "label": "Overlap edge"
+          }
+        ]
+      },
+      {
+        "caption": "App drawer folders",
+        "items": [
+          {
+            "id": "restore-edge_drawer_folders_enabled",
+            "kind": "switchRow",
+            "label": "Edge lighting"
+          },
+          {
+            "id": "restore-edge_drawer_folders_strength",
+            "kind": "sliderRow",
+            "label": "Highlight strength"
+          },
+          {
+            "id": "restore-edge_drawer_folders_motion",
+            "kind": "switchRow",
+            "label": "Dynamic highlight"
+          },
+          {
+            "id": "restore-edge_drawer_folders_direction",
+            "kind": "sliderRow",
+            "label": "Light direction"
+          },
+          {
+            "id": "restore-edge_drawer_folders_width",
+            "kind": "sliderRow",
+            "label": "Highlight width"
+          },
+          {
+            "id": "restore-edge_drawer_folders_softness",
+            "kind": "sliderRow",
+            "label": "Edge softness"
+          },
+          {
+            "id": "restore-edge_drawer_folders_spread",
+            "kind": "sliderRow",
+            "label": "Highlight length"
+          },
+          {
+            "id": "restore-edge_drawer_folders_dark_enabled",
+            "kind": "switchRow",
+            "label": "Dark outline"
+          },
+          {
+            "id": "restore-edge_drawer_folders_dark_opacity",
+            "kind": "sliderRow",
+            "label": "Outline opacity"
+          },
+          {
+            "id": "restore-edge_drawer_folders_dark_width_qdp",
+            "kind": "sliderRow",
+            "label": "Outline width"
+          },
+          {
+            "id": "restore-edge_drawer_folders_dark_softness",
+            "kind": "sliderRow",
+            "label": "Outline softness"
+          },
+          {
+            "id": "restore-edge_drawer_folders_dark_overlap",
             "kind": "switchRow",
             "label": "Overlap edge"
           }

@@ -5,13 +5,19 @@ import android.graphics.ColorSpace
 import android.graphics.HardwareRenderer
 import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
+import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.RenderEffect
 import android.graphics.RenderNode
+import android.graphics.Shader
 import android.hardware.HardwareBuffer
 import android.media.ImageReader
 import android.os.SystemClock
 import com.cosmod.launcherglass.xposed.ColorDepthEffect
 import com.cosmod.launcherglass.xposed.PrefsHelper
+import kotlin.math.roundToInt
 
 /** Accessed only by CosmodWallpaper's single worker, never by the UI thread. */
 object GpuWallpaperBlur {
@@ -21,16 +27,30 @@ object GpuWallpaperBlur {
         private val node = RenderNode(name)
         private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
         private val destination = RectF()
+        private val zoomSrcRect = Rect()
         private var effectRadius = -1f
         private var effectOpacity = -1
         private var effectTone = Int.MIN_VALUE
         private var effectVibrancy = -1
         private var effectDepthBits = -1
         private var effectDepthStage = -1
+        private var effectTileMode = Shader.TileMode.CLAMP
+        private var effectGlaze = 0
         private var outputWidth = 0
         private var outputHeight = 0
 
-        fun render(source: Bitmap, width: Int, height: Int, radius: Float,level:Int=50,vibrancy:Int=0,opacity:Int=100): Bitmap {
+        fun render(
+            source: Bitmap,
+            width: Int,
+            height: Int,
+            radius: Float,
+            level: Int = 50,
+            vibrancy: Int = 0,
+            opacity: Int = 100,
+            tileMode: Shader.TileMode = Shader.TileMode.CLAMP,
+            glazeArgb: Int = 0,
+            zoomFactor: Float = 1f,
+        ): Bitmap {
             // ColorOS UniRender supports this GPU entry point directly, while
             // a standalone ImageReader renderer can submit no output at all.
             if (hardwareBitmapMethod != null) {
@@ -39,7 +59,7 @@ object GpuWallpaperBlur {
                     outputWidth = width
                     outputHeight = height
                 }
-                record(source, width, height, radius,level,vibrancy,opacity)
+                record(source, width, height, radius, level, vibrancy, opacity, tileMode, glazeArgb, zoomFactor)
                 return hardwareBitmapMethod.invoke(null, node, width, height) as? Bitmap
                     ?: error("GPU $name produced no hardware bitmap")
             }
@@ -56,7 +76,7 @@ object GpuWallpaperBlur {
                 }
                 node.setPosition(0, 0, width, height)
             }
-            record(source, width, height, radius,level,vibrancy,opacity)
+            record(source, width, height, radius, level, vibrancy, opacity, tileMode, glazeArgb, zoomFactor)
             val result = renderer!!.createRenderRequest().setWaitForPresent(true).syncAndDraw()
             val image = images.acquireLatestImage() ?: error("GPU $name produced no image (sync=$result)")
             image.use {
@@ -74,22 +94,58 @@ object GpuWallpaperBlur {
             }
         }
 
-        private fun record(source: Bitmap, width: Int, height: Int, radius: Float,level:Int,vibrancy:Int,opacity:Int) {
-            val actualRadius=radius
-            val bits=if(material)PrefsHelper.colorDepthBits else 24
-            val stage=if(material)PrefsHelper.colorDepthStage else ColorDepthEffect.FINISHED_PLATE
-            if (effectRadius != actualRadius || effectOpacity != opacity || effectTone != level || effectVibrancy != vibrancy || effectDepthBits!=bits || effectDepthStage!=stage) {
-                val vivid=BackdropVibrancy.effect(vibrancy)
-                val color=if(material)ColorDepthEffect.at(vivid,ColorDepthEffect.BEFORE_BLUR)else vivid
-                val blur=GlassBlur.effect(actualRadius,opacity,color)
-                val toned=ShadowTone.effect(blur,level)
-                node.setRenderEffect(if(material)ColorDepthEffect.at(toned,ColorDepthEffect.AFTER_BLUR)else toned)
-                effectRadius = actualRadius;effectOpacity=opacity;effectTone=level;effectVibrancy=vibrancy;effectDepthBits=bits;effectDepthStage=stage
+        private fun record(
+            source: Bitmap,
+            width: Int,
+            height: Int,
+            radius: Float,
+            level: Int,
+            vibrancy: Int,
+            opacity: Int,
+            tileMode: Shader.TileMode,
+            glazeArgb: Int,
+            zoomFactor: Float,
+        ) {
+            val actualRadius = radius
+            val bits = if (material) PrefsHelper.colorDepthBits else 24
+            val stage = if (material) PrefsHelper.colorDepthStage else ColorDepthEffect.FINISHED_PLATE
+            if (effectRadius != actualRadius || effectOpacity != opacity || effectTone != level ||
+                effectVibrancy != vibrancy || effectDepthBits != bits || effectDepthStage != stage ||
+                effectTileMode != tileMode || effectGlaze != glazeArgb) {
+                val vivid = BackdropVibrancy.effect(vibrancy)
+                val color = if (material) ColorDepthEffect.at(vivid, ColorDepthEffect.BEFORE_BLUR) else vivid
+                val blur = GlassBlur.effect(actualRadius, opacity, color, tileMode)
+                val glazed = if (glazeArgb != 0) {
+                    val filter = PorterDuffColorFilter(glazeArgb, PorterDuff.Mode.SRC_ATOP)
+                    if (blur != null) RenderEffect.createColorFilterEffect(filter, blur)
+                    else RenderEffect.createColorFilterEffect(filter)
+                } else blur
+                val toned = ShadowTone.effect(glazed, level)
+                node.setRenderEffect(if (material) ColorDepthEffect.at(toned, ColorDepthEffect.AFTER_BLUR) else toned)
+                effectRadius = actualRadius
+                effectOpacity = opacity
+                effectTone = level
+                effectVibrancy = vibrancy
+                effectDepthBits = bits
+                effectDepthStage = stage
+                effectTileMode = tileMode
+                effectGlaze = glazeArgb
             }
             val canvas = node.beginRecording(width, height)
             try {
                 destination.set(0f, 0f, width.toFloat(), height.toFloat())
-                canvas.drawBitmap(source, null, destination, paint)
+                if (zoomFactor > 1.001f && source.width > 2 && source.height > 2) {
+                    val cropW = (source.width / zoomFactor).coerceAtLeast(1f)
+                    val cropH = (source.height / zoomFactor).coerceAtLeast(1f)
+                    val left = ((source.width - cropW) * 0.5f).roundToInt().coerceIn(0, source.width - 1)
+                    val top = ((source.height - cropH) * 0.5f).roundToInt().coerceIn(0, source.height - 1)
+                    val right = (left + cropW.roundToInt()).coerceIn(left + 1, source.width)
+                    val bottom = (top + cropH.roundToInt()).coerceIn(top + 1, source.height)
+                    zoomSrcRect.set(left, top, right, bottom)
+                    canvas.drawBitmap(source, zoomSrcRect, destination, paint)
+                } else {
+                    canvas.drawBitmap(source, null, destination, paint)
+                }
             } finally { node.endRecording() }
         }
 
@@ -138,6 +194,47 @@ object GpuWallpaperBlur {
     fun blurDock(source:Bitmap,width:Int,height:Int,radius:Float,opacity:Int=100)=dockTarget.render(source,width,height,radius,opacity=opacity)
 
     fun blurPhoto(source:Bitmap,width:Int,height:Int,radius:Float,opacity:Int=100)=photoTarget.render(source,width,height,radius,opacity=opacity)
+    fun blurWithColorOs(
+        source: Bitmap,
+        width: Int,
+        height: Int,
+        sigma: Float,
+        mix: Int,
+        tileMode: Shader.TileMode,
+        glazeArgb: Int,
+        zoomFactor: Float,
+        level: Int = PrefsHelper.blurLightening,
+        vibrancy: Int = PrefsHelper.blurVibrancy,
+        slot: Int = 0,
+    ): Bitmap {
+        val target = when (slot) {
+            1 -> folderTarget
+            2 -> dockTarget
+            3 -> photoTarget
+            else -> blurTarget
+        }
+        val start = SystemClock.uptimeMillis()
+        val result = target.render(
+            source = source,
+            width = width,
+            height = height,
+            radius = sigma,
+            level = level,
+            vibrancy = vibrancy,
+            opacity = mix,
+            tileMode = tileMode,
+            glazeArgb = glazeArgb,
+            zoomFactor = zoomFactor,
+        )
+        if (slot == 0) {
+            elapsedMs += SystemClock.uptimeMillis() - start
+            count++
+            if (count == 1 || count % 60 == 0) {
+                GlassLogger.i("GpuBlur", "ColorOS GPU blur: ${width}x$height, frames=$count, avg=${elapsedMs / count}ms")
+            }
+        }
+        return result
+    }
     fun closePhoto()=photoTarget.close()
 
     fun fingerprint(source: Bitmap): Long {

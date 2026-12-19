@@ -28,7 +28,7 @@ internal object LockscreenBackdrop {
         val wallpaperTone:IconPalette.WallpaperTone?,val live:Boolean=false,val livePackage:String?=null,
         val captureSurface:SurfaceControl?=null)
     const val COLORFUL_ENGINE="com.heytap.colorfulengine"
-    private val main=Handler(Looper.getMainLooper())
+    private val main = Handler.createAsync(Looper.getMainLooper())
     private val workerDelegate=lazy {Executors.newSingleThreadExecutor()}
     private val worker by workerDelegate
     private var jobRunning=false

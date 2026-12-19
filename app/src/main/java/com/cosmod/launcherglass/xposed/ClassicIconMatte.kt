@@ -5,7 +5,20 @@ import kotlin.math.abs
 /** Separates simple launcher plates without projecting the color of a logo across a row. */
 internal object ClassicIconMatte {
     data class Bounds(val left: Int, val top: Int, val right: Int, val bottom: Int, val opaque: Int) {
-        fun coversTile(pixelCount: Int) = opaque.toLong() * 100 >= pixelCount.toLong() * 54
+        // Measure the painted area, so launcher padding does not turn a tile into a logo.
+        fun isPlate(pixels: IntArray, width: Int): Boolean {
+            val w = right - left + 1
+            val h = bottom - top + 1
+            if (minOf(w, h) < 12 || minOf(w, h) * 5 < maxOf(w, h) * 4 ||
+                opaque < w * h * .72f) return false
+            // A ring or a cut-out mark is not a suitable refraction mask.
+            var holes = 0
+            for (row in 2..8) for (col in 2..8) {
+                val index = (top + row * h / 10) * width + left + col * w / 10
+                if (pixels[index] ushr 24 < 160 && ++holes > 2) return false
+            }
+            return true
+        }
     }
 
     fun bounds(pixels: IntArray, width: Int): Bounds? {
@@ -88,6 +101,36 @@ internal object ClassicIconMatte {
             }
         }
         // Photographic icons and multicolored tiles retain their native artwork.
-        return foreground.takeIf { visible >= bounds.opaque * .02f && visible <= bounds.opaque * .51f }
+        if (visible < bounds.opaque * .02f || visible > bounds.opaque * .51f) return null
+        // Glitter and JPEG specks on textured plates are disconnected from the mark.
+        // Leave small icons alone, where a dot can be the entire width of a stroke.
+        if (bounds.opaque >= 10000) removeSpecks(foreground, width, bounds.opaque / 1000)
+        return foreground
+    }
+
+    private fun removeSpecks(pixels: IntArray, width: Int, limit: Int) {
+        val visited = BooleanArray(pixels.size)
+        val queue = IntArray(pixels.size)
+        for (start in pixels.indices) {
+            if (visited[start] || pixels[start] ushr 24 < 12) continue
+            var end = 1
+            var head = 0
+            queue[0] = start
+            visited[start] = true
+            while (head < end) {
+                val i = queue[head++]
+                val x = i % width
+                for (y in maxOf(0, i / width - 1)..minOf(pixels.size / width - 1, i / width + 1)) {
+                    for (col in maxOf(0, x - 1)..minOf(width - 1, x + 1)) {
+                        val j = y * width + col
+                        if (!visited[j] && pixels[j] ushr 24 >= 12) {
+                            visited[j] = true
+                            queue[end++] = j
+                        }
+                    }
+                }
+            }
+            if (end < limit) for (i in 0 until end) pixels[queue[i]] = 0
+        }
     }
 }

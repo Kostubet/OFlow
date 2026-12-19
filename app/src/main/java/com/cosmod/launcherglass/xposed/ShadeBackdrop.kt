@@ -31,7 +31,7 @@ internal class ShadeBackdrop(context: Context, private val onHidden: (View) -> U
 
     private val power = context.getSystemService(PowerManager::class.java)
     private val keyguard = context.getSystemService(KeyguardManager::class.java)
-    private val main = Handler(Looper.getMainLooper())
+    private val main = Handler.createAsync(Looper.getMainLooper())
     private val worker by lazy { Executors.newSingleThreadExecutor { Thread(it,"CPI-ShadeBackdrop") } }
     private val readers = WeakHashMap<View,Reader>()
     private val visibleRect = Rect()

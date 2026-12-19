@@ -8,6 +8,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Matrix
+import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -18,10 +19,12 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.view.Display
 import android.view.View
+import android.view.ViewOutlineProvider
 import android.view.ViewTreeObserver
 import android.view.animation.LinearInterpolator
 import com.cosmod.launcherglass.util.GlassLogger
 import com.cosmod.launcherglass.BuildConfig
+import com.cosmod.launcherglass.ui.BannerMotionSettings
 import com.cosmod.launcherglass.ui.BannerTestNotification
 import com.cosmod.launcherglass.ui.NativePreviewScenes.Scene
 import com.cosmod.launcherglass.ui.SurfaceTintSettings
@@ -48,6 +51,7 @@ internal object NotificationBannerGlass {
     private var dedicatedMotion = false
     private var stackGate: StackGate? = null
     private var animate = true
+    private var entranceStyle = BannerMotionSettings.Style.CLASSIC
     private var softMotion=false
     private var opacity = 42
     private var corner = 38
@@ -130,6 +134,10 @@ internal object NotificationBannerGlass {
     private val softHeights = Curve(.72f,.85f,1.033f,.998f,1f)
     private val softOffsets = Curve(-.53f,-.39f,-.10f,.006f,0f)
     private val entranceAlphas = Curve(.16f, .53f, .99f, 1f, 1f)
+    private val grownWidths = Curve(0f, .27f, .87f, 1.025f, 1f)
+    private val grownHeights = Curve(0f, .71f, 1.055f, .989f, 1f)
+    private val softGrownWidths = Curve(0f, .22f, .80f, 1.014f, 1f)
+    private val softGrownHeights = Curve(0f, .46f, 1.033f, .998f, 1f)
     private val bounds = RectF()
     private val edge = Path()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -159,6 +167,13 @@ internal object NotificationBannerGlass {
         var baseX = row.scaleX
         var baseY = row.scaleY
         var baseTranslation = row.translationY
+        var baseTranslationX = row.translationX
+        var appliedTranslationX = baseTranslationX
+        var originResolved = false
+        var origin: BannerEntranceOrigin? = null
+        var cameraOutline: CameraOutline? = null
+        val position = IntArray(2)
+        val outlineBounds = RectF()
         var baseAlpha = row.alpha
         var appliedX = baseX
         var appliedY = baseY
@@ -169,6 +184,36 @@ internal object NotificationBannerGlass {
         var lastProgress = -1f
         var smoothedY = baseTranslation
         var blur = 0
+    }
+
+    private class CameraOutline(row: View) : ViewOutlineProvider() {
+        private val previous = row.outlineProvider
+        private val wasClipped = row.clipToOutline
+        private val path = Path()
+
+        fun update(row: View, bounds: RectF, rounding: Float, morph: Float) {
+            path.rewind()
+            val circle = 1f - morph
+            val radiusX = (bounds.width() * .5f) * circle + rounding * morph
+            val radiusY = (bounds.height() * .5f) * circle + rounding * morph
+            path.addRoundRect(bounds, radiusX, radiusY, Path.Direction.CW)
+            if (row.outlineProvider !== this) {
+                row.outlineProvider = this
+                row.clipToOutline = true
+            } else {
+                row.invalidateOutline()
+            }
+        }
+
+        override fun getOutline(view: View, outline: Outline) {
+            outline.setPath(path)
+        }
+
+        fun restore(row: View) {
+            if (row.outlineProvider !== this) return
+            row.outlineProvider = previous
+            row.clipToOutline = wasClipped
+        }
     }
 
     private class Shadow(row: View) {
@@ -223,6 +268,7 @@ internal object NotificationBannerGlass {
         }
         enabled = active && installed
         animate = prefs.getBoolean("banner_glass_motion", true)
+        entranceStyle = BannerMotionSettings.style(prefs.getInt(BannerMotionSettings.STYLE))
         softMotion=prefs.getBoolean("banner_motion_soft",false)
         opacity = prefs.getInt("banner_glass_opacity", 42).coerceIn(0, 100)
         corner = prefs.getInt("banner_glass_corner", 38).coerceIn(0, 50)
@@ -365,7 +411,7 @@ internal object NotificationBannerGlass {
                                 if(isBanner(view) && animate && AlertBackdrop.canSample())safely {startEntrance(parent,view,height)}
                             }
                         }
-                        val fresh=frame?.takeIf {SystemClock.uptimeMillis()-it.time<=250}
+                        val fresh = frame?.takeIf {SystemClock.uptimeMillis()-it.time<=250}
                         if (fresh==null && !BannerTextContrast.has(parent)) {
                             resetShadow(parent)
                             return@safely
@@ -520,7 +566,7 @@ internal object NotificationBannerGlass {
     private fun drawGlass(canvas:Canvas,view:View,row:View,frame:AlertBackdrop.Frame?,height:Int,referenceHeight:Int):Boolean {
         bounds.set(0f, 0f, view.width.toFloat(), height.toFloat())
         val radius = bannerCornerRadius(view.width, height, referenceHeight, corner)
-        val live=frame!=null && AlertGlassLens.renderBanner(canvas,view,lens,frame,bounds,radius)
+        val live = frame != null && AlertGlassLens.renderBanner(canvas, view, lens, frame, bounds, radius)
         if(!live && !BannerTextContrast.has(row))return false
         val darkTheme=view.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK==Configuration.UI_MODE_NIGHT_YES
         val dark=topDarkness>=45 || if(Color.alpha(plateColor)>=164)plateDark else darkTheme
@@ -612,6 +658,7 @@ internal object NotificationBannerGlass {
             duration = 58500L / openSpeed
             interpolator = LinearInterpolator()
         }
+        val style = entranceStyle
         val entrance = Entrance(animator, row)
         entrancesInFlight[row] = entrance
         entrances++
@@ -638,13 +685,30 @@ internal object NotificationBannerGlass {
             val fraction = (progress - entranceTimes[segment]) / segmentDuration
             fun between(curve: Curve) = curve.at(segment, fraction, segmentDuration)
             val h = actualHeight(background,heightMethod).coerceAtLeast(0)
-            entrance.appliedX = entrance.baseX * between(if(softMotion)softWidths else entranceWidths)
-            entrance.appliedY = entrance.baseY * between(if(softMotion)softHeights else entranceHeights)
-            val settleToNative = settle(((progress - .62f) / .38f).coerceIn(0f, 1f))
-            entrance.appliedTranslation = entrance.smoothedY +
-                (entrance.baseTranslation - entrance.smoothedY) * settleToNative +
-                between(if(softMotion)softOffsets else entranceOffsets) * h
-            entrance.appliedAlpha = entrance.baseAlpha * between(entranceAlphas)
+            if (style != BannerMotionSettings.Style.CLASSIC && !entrance.originResolved && row.width > 0 && h > 0) {
+                entrance.origin = BannerEntranceOrigin.find(row, style)
+                entrance.originResolved = true
+                entrance.origin?.let { origin ->
+                    GlassLogger.i("BannerGlass", "Entrance $style from " + origin.x.roundToInt() + "," + origin.y.roundToInt())
+                }
+            }
+            val origin = entrance.origin
+            if (origin != null && background.width > 0 && background.height > 0 && h > 0) {
+                applyAnchoredEntrance(
+                    row, background, entrance, origin, progress, h, style,
+                    between(if (softMotion) softGrownWidths else grownWidths),
+                    between(if (softMotion) softGrownHeights else grownHeights),
+                    between(entranceAlphas),
+                )
+            } else {
+                entrance.appliedX = entrance.baseX * between(if(softMotion)softWidths else entranceWidths)
+                entrance.appliedY = entrance.baseY * between(if(softMotion)softHeights else entranceHeights)
+                val settleToNative = settle(((progress - .62f) / .38f).coerceIn(0f, 1f))
+                entrance.appliedTranslation = entrance.smoothedY +
+                    (entrance.baseTranslation - entrance.smoothedY) * settleToNative +
+                    between(if(softMotion)softOffsets else entranceOffsets) * h
+                entrance.appliedAlpha = entrance.baseAlpha * between(entranceAlphas)
+            }
             row.scaleX = entrance.appliedX
             row.scaleY = entrance.appliedY
             row.translationY = entrance.appliedTranslation
@@ -673,6 +737,50 @@ internal object NotificationBannerGlass {
         animator.start()
     }
 
+    private fun applyAnchoredEntrance(
+        row: View, background: View, entrance: Entrance, origin: BannerEntranceOrigin, progress: Float,
+        height: Int, style: BannerMotionSettings.Style, growthX: Float, growthY: Float, alpha: Float,
+    ) {
+        if (row.translationX != entrance.appliedTranslationX) entrance.baseTranslationX = row.translationX
+        row.getLocationOnScreen(entrance.position)
+        val width = background.width
+        val visibleHeight = height.coerceAtMost(background.height)
+        val centerX = background.left + width * .5f
+        val centerY = background.top + visibleHeight * .5f
+        val pivotX = centerX - row.pivotX
+        val pivotY = centerY - row.pivotY
+        val baseCenterX = entrance.position[0] + centerX * row.scaleX -
+            (row.translationX - entrance.baseTranslationX) - (row.scaleX - entrance.baseX) * pivotX
+        val baseCenterY = entrance.position[1] + centerY * row.scaleY -
+            (row.translationY - entrance.baseTranslation) - (row.scaleY - entrance.baseY) * pivotY
+        val camera = style == BannerMotionSettings.Style.CAMERA
+        val morph = if (camera) settle(((progress - .08f) / .53f).coerceIn(0f, 1f)) else 1f
+        val widthProgress = growthX * morph
+        val heightProgress = growthY * morph
+        val initialX = (origin.diameter / (width * entrance.baseX.coerceAtLeast(.01f))).coerceAtMost(1f)
+        val initialY = (origin.diameter / (visibleHeight * entrance.baseY.coerceAtLeast(.01f))).coerceAtMost(1f)
+        entrance.appliedX = entrance.baseX * (initialX + (1f - initialX) * widthProgress)
+        entrance.appliedY = entrance.baseY * (initialY + (1f - initialY) * heightProgress)
+        entrance.appliedTranslationX = entrance.baseTranslationX + (origin.x - baseCenterX) * (1f - widthProgress.coerceAtMost(1f)) -
+            (entrance.appliedX - entrance.baseX) * pivotX
+        entrance.appliedTranslation = entrance.baseTranslation + (origin.y - baseCenterY) * (1f - heightProgress.coerceAtMost(1f)) -
+            (entrance.appliedY - entrance.baseY) * pivotY
+        entrance.appliedAlpha = entrance.baseAlpha * alpha
+        row.translationX = entrance.appliedTranslationX
+        if (camera && Build.VERSION.SDK_INT >= 33 && morph < 1f) {
+            val mask = entrance.cameraOutline ?: CameraOutline(row).also { entrance.cameraOutline = it }
+            val left = background.left.toFloat()
+            val top = background.top.toFloat()
+            val rounding = bannerCornerRadius(width, visibleHeight, referenceHeights[background] ?: visibleHeight, corner)
+            val bounds = entrance.outlineBounds
+            bounds.set(left, top, left + width, top + visibleHeight)
+            mask.update(row, bounds, rounding, morph)
+        } else {
+            entrance.cameraOutline?.restore(row)
+            entrance.cameraOutline = null
+        }
+    }
+
     private fun endEntrance(row: View) {
         val entrance = entrancesInFlight.remove(row) ?: return
         val observer = entrance.observer.takeIf { it.isAlive } ?: row.viewTreeObserver
@@ -682,8 +790,12 @@ internal object NotificationBannerGlass {
         entrance.animator.cancel()
         if (row.scaleX == entrance.appliedX) row.scaleX = entrance.baseX
         if (row.scaleY == entrance.appliedY) row.scaleY = entrance.baseY
+        if (entrance.origin != null && row.translationX == entrance.appliedTranslationX) {
+            row.translationX = entrance.baseTranslationX
+        }
         if (row.translationY == entrance.appliedTranslation) row.translationY = entrance.baseTranslation
         if (row.alpha == entrance.appliedAlpha) row.alpha = entrance.baseAlpha
+        entrance.cameraOutline?.restore(row)
         if (entrance.blur != 0) row.setRenderEffect(null)
         row.invalidate()
     }

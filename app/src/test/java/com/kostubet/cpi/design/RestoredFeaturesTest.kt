@@ -96,7 +96,7 @@ class RestoredFeaturesTest {
                 it.id.endsWith("_edge_light") || it.id.endsWith("_edge_width") || it.id.contains("_highlight_") ||
                 it.id.contains("black_outline") || it.id.startsWith("restore-edge_") })
             assertEquals(4, outsideLight.count { it.id.startsWith("light-ui_logo_outline") })
-            assertEquals(88, bindings(pages.single { it.id == "light" }).size)
+            assertEquals(88 + 3 * 12, bindings(pages.single { it.id == "light" }).size)
             assertTrue(outsideLight.any { it.id == "export-config-share" && it.kind == "button" })
             assertEquals(100, SettingsDefaults.integer("icon_logo_size"))
         }

@@ -79,6 +79,7 @@ internal object DockMaterial {
             restoreClip()
             placeIn(null,null)
             surfaces.remove(view)
+            refreshAttachedFlag()
         }
         fun refresh(){
             dirty=true
@@ -87,6 +88,7 @@ internal object DockMaterial {
                 restoreClip()
                 placeIn(null,null)
             }
+            refreshAttachedFlag()
             owner.get()?.postInvalidateOnAnimation()
             hostView()?.postInvalidateOnAnimation()
         }
@@ -94,6 +96,11 @@ internal object DockMaterial {
 
     private val surfaces=WeakHashMap<View,Surface>()
     private val hosted=WeakHashMap<View,Surface>()
+    @Volatile internal var hasAttachedSurface = false
+        private set
+    private fun refreshAttachedFlag() {
+        hasAttachedSurface = surfaces.keys.any { it.isAttachedToWindow }
+    }
     private data class UnlockTuning(val speed:Float=1f,val softness:Float=0f,val travel:Float=1f,
         val impulse:Float=0f,val blurDp:Int=0)
     @Volatile private var unlock=UnlockTuning()
@@ -482,7 +489,7 @@ internal object DockMaterial {
                 val view=param.thisObject as? ViewGroup ?: return
                 val state=surfaces[view] ?: run {
                     if(!isDock(view) || !view.isAttachedToWindow)return
-                    Surface(view).also {surfaces[view]=it}
+                    Surface(view).also {surfaces[view]=it; refreshAttachedFlag()}
                 }
                 if(state.drawing || !enabled())return
                 val canvas=param.args.firstOrNull() as? Canvas ?: return

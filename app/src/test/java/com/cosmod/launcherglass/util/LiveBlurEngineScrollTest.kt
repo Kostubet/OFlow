@@ -16,30 +16,14 @@ class LiveBlurEngineScrollTest {
     }
 
     @Test
-    fun `selectRatio prioritizes fresh computed launcher offset over delayed native callback`() {
-        val selected = WallpaperScrollMath.selectRatio(
-            nowMs = 1_080L,
-            scrolling = true,
-            computed = 0.62f,
-            computedAt = 1_060L,
-            native = 0.50f,
-            nativeAt = 1_068L,
-            workspaceOffset = 0.48f,
-        )
-        assertEquals(0.62f, selected, 0.0001f)
+    fun `selectRatio follows the wallpaper update during launcher interpolation`() {
+        assertEquals(0.50f, WallpaperScrollMath.selectRatio(native = 0.50f, computed = 0.62f, workspaceOffset = 0.64f), 0.0001f)
+        assertEquals(0.64f, WallpaperScrollMath.selectRatio(native = 0.64f, computed = 0.62f, workspaceOffset = 0.64f), 0.0001f)
     }
 
     @Test
-    fun `selectRatio falls back to newer native offset once settled`() {
-        val selected = WallpaperScrollMath.selectRatio(
-            nowMs = 1_400L,
-            scrolling = false,
-            computed = 0.62f,
-            computedAt = 1_060L,
-            native = 0.65f,
-            nativeAt = 1_120L,
-            workspaceOffset = 0.48f,
-        )
-        assertEquals(0.65f, selected, 0.0001f)
+    fun `selectRatio uses launcher and workspace fallbacks until wallpaper offsets arrive`() {
+        assertEquals(0.62f, WallpaperScrollMath.selectRatio(native = null, computed = 0.62f, workspaceOffset = 0.64f), 0.0001f)
+        assertEquals(0.64f, WallpaperScrollMath.selectRatio(native = null, computed = null, workspaceOffset = 0.64f), 0.0001f)
     }
 }

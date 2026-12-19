@@ -36,24 +36,19 @@ object LiveBlurEngine {
     @Volatile private var nativeWallpaperOffset:Float?=null
     @Volatile private var workspaceOffset=0f
     @Volatile private var computedWallpaperOffset:Float?=null
-    @Volatile private var nativeWallpaperAt=0L
-    @Volatile private var computedWallpaperAt=0L
-    val wallpaperScrollRatio:Float get() = WallpaperScrollMath.selectRatio(
-        nowMs = SystemClock.uptimeMillis(),
-        scrolling = isWorkspaceScrolling,
-        computed = computedWallpaperOffset,
-        computedAt = computedWallpaperAt,
-        native = nativeWallpaperOffset,
-        nativeAt = nativeWallpaperAt,
-        workspaceOffset = workspaceOffset,
-    )
+    val wallpaperScrollRatio: Float
+        get() = WallpaperScrollMath.selectRatio(nativeWallpaperOffset, computedWallpaperOffset, workspaceOffset)
+
+    fun resetWallpaperOffsets() {
+        nativeWallpaperOffset = null
+        computedWallpaperOffset = null
+    }
 
     fun onLauncherWallpaperOffset(offset:Float){
         if(!offset.isFinite() || offset !in 0f..1f)return
         if(computedWallpaperOffset==offset)return
         computedWallpaperOffset=offset
-        computedWallpaperAt=SystemClock.uptimeMillis()
-        lastWorkspaceScrollMs=computedWallpaperAt
+        lastWorkspaceScrollMs=SystemClock.uptimeMillis()
         lastMotionTimeMs=lastWorkspaceScrollMs
         IconGlassHook.requestLiveFrame(immediate=true)
     }
@@ -61,7 +56,6 @@ object LiveBlurEngine {
     fun onWallpaperOffset(offset:Float){
         if(!offset.isFinite() || offset !in 0f..1f)return
         val now=SystemClock.uptimeMillis()
-        nativeWallpaperAt=now
         if(nativeWallpaperOffset==offset)return
         nativeWallpaperOffset=offset
         lastWorkspaceScrollMs=now
@@ -84,11 +78,29 @@ object LiveBlurEngine {
      * so per-frame work gated by it always stops on a stationary screen.
      */
     val hasRecentMotion: Boolean
+        get() = hasUserOrTransitionMotion || isWallpaperMoving
+
+    /** Active user touch, workspace paging, unlock, or transition animation (excludes passive live wallpaper). */
+    val hasUserOrTransitionMotion: Boolean
         get() {
             val now = SystemClock.uptimeMillis()
             return activePointerCount > 0 || now - lastMotionTimeMs < 600L || now < transitionRefreshUntilMs ||
-                isWallpaperMoving || transitionVisible()
+                transitionVisible() || isUnlockMotion
         }
+
+    @Volatile private var wallpaperSampleSerial: Long = 0L
+    private var consumedWallpaperSampleSerial: Long = 0L
+
+    internal fun markWallpaperSamplePending() {
+        wallpaperSampleSerial++
+    }
+
+    internal fun consumePendingWallpaperSample(): Boolean {
+        val current = wallpaperSampleSerial
+        if (current == consumedWallpaperSampleSerial) return false
+        consumedWallpaperSampleSerial = current
+        return true
+    }
     val isWorkspaceScrolling: Boolean
         get() = WallpaperScrollMath.isScrolling(SystemClock.uptimeMillis(), lastWorkspaceScrollMs)
 
@@ -152,10 +164,13 @@ object LiveBlurEngine {
     }
 
     fun onWallpaperFrameReady() = onMainThread {
-        if (!PrefsHelper.enabled || !PrefsHelper.wallpaperEffectsEnabled || !isResumed || isAppLaunchInProgress || deferWorkspaceSampling) return@onMainThread
+        if (!PrefsHelper.enabled || !PrefsHelper.wallpaperEffectsEnabled ||
+            !isResumed || isAppLaunchInProgress || deferWorkspaceSampling) return@onMainThread
+        markWallpaperSamplePending()
         if (PrefsHelper.blurMode == SettingsProvider.BLUR_MODE_LIVE) {
-            IconGlassHook.requestLiveFrame(immediate=true)
-            if (!isTickerRunning.get()) {
+            // Already on the UI thread. Join the next traversal without an extra animation callback.
+            IconGlassHook.requestLiveFrame(immediate = true)
+            if (!isTickerRunning.get() && hasUserOrTransitionMotion) {
                 lastMotionTimeMs = SystemClock.uptimeMillis()
                 startTickerIfNeeded()
             }
@@ -169,6 +184,11 @@ object LiveBlurEngine {
     @Volatile private var drawerProgress = 1f // Native controller: 1 = closed, 0 = open.
     @Volatile private var drawerMotionUntil=0L
     private var drawerRefreshQueued=false
+    internal fun onLauncherCreated() {
+        drawerProgress = 1f
+        isWorkspaceBlurSuspended = false
+    }
+
     val isDrawerTransitioning get()=SystemClock.uptimeMillis()<drawerMotionUntil
     @Volatile private var draggingItem=false
     val deferWorkspaceSampling get()=isDrawerTransitioning || (draggingItem && !isWorkspaceScrolling)
@@ -213,6 +233,7 @@ object LiveBlurEngine {
         // Direction also covers user-controlled gestures, reversals and canceled
         // openings. Resume on the first closing frame, before the drawer lands.
         when {
+            next == 1f -> setWorkspaceBlurSuspended(false)
             next < drawerProgress -> setWorkspaceBlurSuspended(true)
             next > drawerProgress -> setWorkspaceBlurSuspended(false)
         }
@@ -383,6 +404,7 @@ object LiveBlurEngine {
             mainHandler.removeCallbacks(tickerRunnable);isTickerRunning.set(false)
             isMoving=false;isWallpaperMoving=false;activePointerCount=0
             isEditing=false;isAppLaunchInProgress=false;isWorkspaceBlurSuspended=false;draggingItem=false
+            onLauncherCreated()
             transitionRefreshUntilMs=0L
             return@onMainThread
         }
@@ -418,6 +440,7 @@ object LiveBlurEngine {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 LauncherWallpaperCapture.startMotionWatch()
+                LauncherWallpaperCapture.onWorkspaceInteraction()
                 activePointerCount = 1
                 startTickerIfNeeded()
             }
@@ -426,6 +449,7 @@ object LiveBlurEngine {
                 startTickerIfNeeded()
             }
             MotionEvent.ACTION_MOVE -> {
+                LauncherWallpaperCapture.onWorkspaceInteraction()
                 startTickerIfNeeded()
             }
             MotionEvent.ACTION_POINTER_UP -> {
@@ -449,6 +473,7 @@ object LiveBlurEngine {
         isAppLaunchInProgress=false
         lastMotionTimeMs = SystemClock.uptimeMillis()
         lastWorkspaceScrollMs = lastMotionTimeMs
+        LauncherWallpaperCapture.onWorkspaceInteraction()
 
         val childCount = (view as? ViewGroup)?.childCount ?: 3
         val maxScroll = (maxOf(1, childCount - 1) * view.width).coerceAtLeast(1)
@@ -491,27 +516,12 @@ object LiveBlurEngine {
 
 internal object WallpaperScrollMath {
     const val SCROLL_WINDOW_MS = 240L
-    const val COMPUTED_PRIORITY_WINDOW_MS = 120L
-    const val NATIVE_LEAD_MS = 16L
 
     fun isScrolling(nowMs: Long, lastScrollMs: Long): Boolean =
         lastScrollMs > 0L && nowMs - lastScrollMs < SCROLL_WINDOW_MS
 
-    fun selectRatio(
-        nowMs: Long,
-        scrolling: Boolean,
-        computed: Float?,
-        computedAt: Long,
-        native: Float?,
-        nativeAt: Long,
-        workspaceOffset: Float,
-    ): Float {
-        if (computed != null && scrolling && nowMs - computedAt <= COMPUTED_PRIORITY_WINDOW_MS &&
-            nativeAt <= computedAt + NATIVE_LEAD_MS
-        ) {
-            return computed
-        }
-        return if (native != null && nativeAt >= computedAt) native
-        else computed ?: native ?: workspaceOffset
-    }
+    // ColorOS can interpolate the requested destination on its wallpaper thread.
+    // Use the offset from its WallpaperManager call once that hook has run.
+    fun selectRatio(native: Float?, computed: Float?, workspaceOffset: Float): Float =
+        native ?: computed ?: workspaceOffset
 }
