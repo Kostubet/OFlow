@@ -1075,7 +1075,7 @@ internal object LockscreenGlass {
         val stockTop=if(same)previous!!.stockTop else current[0]
         val stockBottom=if(same)previous!!.stockBottom else current[4]
         // A zero-radius compositor update is ignored by ColorOS.
-        val radius=(minOf(view.width,height)*corner/100f).coerceAtLeast(.01f)
+        val radius=minOf(minOf(view.width,height)*corner/100f,NotificationCornerLimit.of(view)).coerceAtLeast(.01f)
         val top=if(stockTop>0f)radius else 0f
         val bottom=if(stockBottom>0f)radius else 0f
         if(current[0]==top && current[4]==bottom)return
