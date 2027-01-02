@@ -350,6 +350,7 @@ internal object NotificationBannerGlass {
                         val bottom = h - maxOf(clipBottom?.getInt(view) ?: 0, overlapBottom?.getInt(view) ?: 0)
                         if (view.width <= 0 || bottom <= top || !view.isShown) return@safely
                         val first = drawn.put(view,true)==null
+                        NotificationCornerLimit.of(view)
                         val reference = referenceHeights[view] ?: if (collapsedHeight == null) {
                             h.also { referenceHeights[view] = it }
                         } else {
